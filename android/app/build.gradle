@@ -9,6 +9,7 @@ def hasReleaseSigning = releaseStorePath && releaseStorePassword && releaseKeyAl
 android {
     namespace = "com.scs.play"
     compileSdk = rootProject.ext.compileSdkVersion
+    sourceSets.main.assets.srcDir 'src/main/nativeAssets'
     defaultConfig {
         applicationId "com.scs.play"
         minSdkVersion rootProject.ext.minSdkVersion

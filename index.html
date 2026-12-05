@@ -8,13 +8,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#162535">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Erwecke den Lichtgarten in zwölf handgebauten Rätseln oder spiele eine schnelle Arcade-Runde. SCS Play funktioniert auch offline.">
+  <meta name="description" content="Erwecke den Lichtgarten in 18 handgebauten Rätseln oder spiele eine schnelle Arcade-Runde. SCS Play funktioniert auch offline.">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
 
   <!-- Open Graph -->
   <meta property="og:title" content="SCS Play &ndash; Prism Worlds">
-  <meta property="og:description" content="Ein Lichtimpuls erweckt den Garten. Zwölf Rätsel und zehn Arcade-Modi für dein Smartphone.">
+  <meta property="og:description" content="Ein Lichtimpuls erweckt den Garten. 18 Rätsel und zehn Arcade-Modi für dein Smartphone.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://theokitsi.github.io/scs-play/img/install/cover.jpg">
   <meta property="og:image:width" content="1200">
@@ -219,7 +219,7 @@
 
       <div class="prism-entry-row"><button type="button" class="prism-entry" id="btnPrismPlay">
         <span class="prism-entry-art" id="prismEntryArt" aria-hidden="true"></span>
-        <span class="prism-entry-copy"><span class="prism-entry-kicker" data-i18n="prism_entry_kicker">LICHTRÄTSEL · OHNE ZEITDRUCK</span><span class="prism-entry-title">Prism Worlds</span><span class="prism-entry-note" id="prismEntryProgress" data-i18n="prism_entry_note">12 Rätsel. Ein Impuls. Eine Kettenreaktion.</span></span>
+        <span class="prism-entry-copy"><span class="prism-entry-kicker" data-i18n="prism_entry_kicker">LICHTRÄTSEL · OHNE ZEITDRUCK</span><span class="prism-entry-title">Prism Worlds</span><span class="prism-entry-note" id="prismEntryProgress">18 Rätsel. Ein Impuls. Eine Kettenreaktion.</span></span>
         <span class="prism-entry-arrow" aria-hidden="true">↗</span>
       </button><button type="button" class="prism-map-link" id="btnPrism" data-i18n="prism_map">Weltkarte</button></div>
 
@@ -379,7 +379,7 @@
           </div>
           <div class="daily-info">
             <span class="daily-title" data-i18n="daily_challenge">T&Auml;GLICHE HERAUSFORDERUNG</span>
-            <span class="daily-reward" id="dailyReward" data-i18n="daily_reward_text">+100 XP</span>
+            <span class="daily-reward" id="dailyReward"></span>
             <span class="daily-streak-pill" id="dailyStreakPill"></span>
           </div>
         </div>
@@ -407,7 +407,7 @@
           </div>
         </div>
         <div class="daily-right">
-          <button id="btnWheel" class="btn btn-wheel-cta" data-i18n="wheel_spin">DREHEN!</button>
+          <button id="btnWheel" class="btn btn-wheel-cta" data-i18n="wheel_open">Rad öffnen</button>
         </div>
         </div>
       </div>
@@ -643,7 +643,14 @@
 
   <!-- Countdown -->
   <div id="countdownOverlay" class="countdown-overlay" role="alert" aria-live="assertive">
-    <span id="countdownNum" class="countdown-num">3</span>
+    <div class="round-marquee">
+      <div class="round-porthole" aria-hidden="true"></div>
+      <div class="round-slate">
+        <div><small id="countdownWorld"></small><strong id="countdownTitle"></strong></div>
+        <span id="countdownNum" class="countdown-num">3</span>
+        <p class="round-count-guide"></p>
+      </div>
+    </div>
   </div>
 
   <!-- Pre-game Mode Instruction Overlay (brain/reflex modes) -->

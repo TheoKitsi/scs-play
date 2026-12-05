@@ -56,7 +56,7 @@ function renderLeaderboard() {
 
   const medalLabels = [t('medal_place_1'), t('medal_place_2'), t('medal_place_3')];
 
-  list.innerHTML = `<div class="records-caption"><strong>${topic}</strong><span>${scores.length} ${t('er_games')}</span></div>` + scores.map((s, i) => {
+  list.innerHTML = `<div class="records-caption"><strong>${topic}</strong><span>${t('records_count', { n: scores.length })}</span></div>` + scores.map((s, i) => {
     const medal = `<span class="lb-rank-num"${i < 3 ? ` aria-label="${medalLabels[i]}"` : ''}>${String(i + 1).padStart(2, '0')}</span>`;
     const relDate = relativeDate(s.date);
 

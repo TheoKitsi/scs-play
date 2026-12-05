@@ -67,7 +67,7 @@ function playDesignDemo() {
   previewAnimations = [
     scene.querySelector('.design-slot--2').animate([
       { outline: '2px solid transparent' }, { outline: '2px solid transparent', offset: .68 },
-      { outline: '2px solid #2ed573', offset: .84 }, { outline: '2px solid transparent' },
+       { outline: '2px solid var(--target-color)', offset: .84 }, { outline: '2px solid transparent' },
     ], { duration: 750 }),
     trace.animate([
       { clipPath: phone ? 'inset(0 0 76% 0)' : 'inset(0 0 0 50%)', opacity: 0 },
@@ -82,7 +82,7 @@ function playDesignDemo() {
   });
 }
 
-function showDesignPreview(type, id) {
+function showDesignPreview(type, id, opener) {
   if (!previewRoot) {
     previewRoot = document.createElement('div');
     previewRoot.id = 'designPreviewOverlay';
@@ -90,7 +90,10 @@ function showDesignPreview(type, id) {
     previewRoot.hidden = previewRoot.inert = true;
     previewRoot.setAttribute('aria-labelledby', 'designPreviewTitle');
     previewRoot.setAttribute('aria-describedby', 'designPreviewNote');
-    previewRoot.innerHTML = '<section class="app-dialog-panel"><div class="collection-preview-kicker"></div><h2 id="designPreviewTitle"></h2><div id="designPreviewScene"></div><div class="collection-pair"></div><p id="designPreviewNote"></p><p id="designPreviewMotionNote" hidden></p><div class="collection-preview-actions"><button type="button" id="btnPlayDesignDemo" class="btn btn-secondary"></button><button type="button" id="btnCloseDesignPreview" class="btn btn-secondary"></button></div></section>';
+    previewRoot.innerHTML = `<section class="app-dialog-panel"><div class="collection-preview-body">
+      <div class="collection-preview-kicker"></div><h2 id="designPreviewTitle"></h2><div id="designPreviewScene"></div>
+      <div class="collection-pair"></div><p id="designPreviewNote"></p><p id="designPreviewMotionNote" hidden></p></div>
+      <div class="collection-preview-actions"><button type="button" id="btnPlayDesignDemo" class="btn btn-secondary"></button><button type="button" id="btnCloseDesignPreview" class="btn btn-primary"></button></div></section>`;
     document.body.appendChild(previewRoot);
     previewRoot.querySelector('#btnCloseDesignPreview').addEventListener('click', () => closeDesignPreview());
     previewRoot.querySelector('#btnPlayDesignDemo').addEventListener('click', playDesignDemo);
@@ -98,7 +101,7 @@ function showDesignPreview(type, id) {
     window.addEventListener('scs:screenchange', () => closeDesignPreview(false));
     const syncMotion = () => {
       stopPreviewMotion();
-      previewRoot.querySelector('#designPreviewMotionNote').hidden = !document.body.hasAttribute('data-reduced-motion');
+      previewRoot.querySelector('#designPreviewMotionNote').hidden = !previewMotionBlocked();
     };
     window.addEventListener('scs:motionpreference', syncMotion);
     window.addEventListener('scs:perftier', syncMotion);
@@ -115,10 +118,11 @@ function showDesignPreview(type, id) {
   previewRoot.querySelector('#designPreviewScene').innerHTML = designPreview(type, id, app.save.getActiveTheme(), app.save.getSetting('colorblind'), app.save.getActiveTrail());
   previewRoot.querySelector('#designPreviewNote').textContent = t('design_preview_detail');
   previewRoot.querySelector('#designPreviewMotionNote').textContent = t('design_demo_static');
-  previewRoot.querySelector('#designPreviewMotionNote').hidden = !document.body.hasAttribute('data-reduced-motion');
+  previewRoot.querySelector('#designPreviewMotionNote').hidden = !previewMotionBlocked();
   previewRoot.querySelector('#btnCloseDesignPreview').textContent = t('dialog_ok');
   stopPreviewMotion();
-  openModal(previewRoot, { initialFocus: '#btnCloseDesignPreview', onDismiss: () => closeDesignPreview() });
+  openModal(previewRoot, { returnFocus: opener, initialFocus: '#btnCloseDesignPreview', onDismiss: () => closeDesignPreview() });
+  previewRoot.querySelector('.collection-preview-body').scrollTop = 0;
 }
 
 function updateShopLives() {
@@ -184,7 +188,7 @@ function renderUnlockItems(type, focusItemId = null) {
   }).join('');
 
   $$('[data-preview-id]', list).forEach(button => {
-    button.addEventListener('click', () => showDesignPreview(type, button.dataset.previewId));
+    button.addEventListener('click', () => showDesignPreview(type, button.dataset.previewId, button));
   });
 
   /* Activate owned items */
@@ -214,7 +218,11 @@ function renderUnlockItems(type, focusItemId = null) {
         await appDialog({ title: t('store'), message: t('fire_not_enough', { cost, balance }) });
         return;
       }
-      const confirmed = await appDialog({ title: t('dialog_purchase'), message: t('fire_purchase_confirm', { item: itemName, cost }), confirmLabel: t('dialog_unlock'), cancelLabel: t('dialog_cancel') });
+      const confirmed = await appDialog({
+        returnFocus: btn, title: t('dialog_purchase'), message: t('fire_purchase_confirm', { item: itemName, cost }),
+        balance: { label: t('fire_after_purchase'), value: `${balance} → ${balance - cost}` },
+        confirmLabel: t('dialog_unlock'), cancelLabel: t('dialog_cancel'),
+      });
       if (!confirmed) return;
       /* A dialog is asynchronous: another local action may already own it. */
       if (designState(type, items.find(item => item.id === id)).state !== 'available') {

@@ -64,6 +64,7 @@
 #prism[data-pw-region="1"] {--pw-mint:#d6e2fa; background:radial-gradient(ellipse at 50% 20%,#374656,#171d2a 77%)}
 #prism[data-pw-region="2"] {--pw-mint:#ffe1b1; background:radial-gradient(ellipse at 50% 20%,#52404a,#1e202c 77%)}
 .pw-stats {border-block-end:1px solid #665c68; padding-block-end:5px}
+.pw-arena:has(.pw-loading) canvas {visibility:hidden}
 .pw-stats strong,.pw-aim-readout {font-variant-numeric:tabular-nums}
 #pwCrystalSeals {display:flex; align-items:center; gap:3px; min-height:8px}
 #pwCrystalSeals i {width:7px; height:7px; color:var(--energy); font:700 9px/8px system-ui}
@@ -150,5 +151,29 @@
 @media(forced-colors:active) {
   .pw-map-pins button::before,.pw-node-mark {background:Canvas; border-color:ButtonText}
   .pw-level--next,.pw-target-picker button[aria-pressed=true],.pw-colors button[aria-pressed=true] {outline:3px double Highlight; outline-offset:-3px}
+}
+/* Keep the launcher and the far end of its ray visible together on short
+   landscape screens, including laptops. The controls scroll independently. */
+@media (orientation:landscape) and (min-width:480px) and (max-height:500px),
+       (orientation:landscape) and (min-width:800px) and (max-height:800px) {
+  #prism[data-pw-view=game] .pw-shell {
+    display:grid; grid-template-rows:auto minmax(0,1fr); gap:6px; height:100%;
+    padding:calc(env(safe-area-inset-top) + 4px) max(10px,env(safe-area-inset-right))
+            calc(env(safe-area-inset-bottom) + 5px) max(10px,env(safe-area-inset-left));
+  }
+  #prism[data-pw-view=game] .pw-header {margin:0; padding:0}
+  .pw-play-view {container-type:size; width:100%; min-height:0; padding:0}
+  .pw-play-layout {
+    display:grid; height:100%; grid-template-columns:minmax(0,.9fr) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr); gap:12px; align-items:center;
+  }
+  .pw-arena {width:min(100%,75cqh); min-width:0; justify-self:center}
+  .pw-console {display:block; align-self:stretch; overflow:auto; overscroll-behavior:contain; padding:6px 10px}
+}
+@media (orientation:landscape) and (min-width:480px) and (max-height:500px) {
+  .pw-stats {padding-bottom:4px; margin-bottom:6px}
+  .pw-stats>div {flex-direction:row; align-items:baseline; gap:6px}
+  .pw-stats strong {font-size:1.05rem}
+  .pw-status {min-height:1.4em; margin:4px 0 8px}
 }
 body[data-reduced-motion] #prism *,body[data-reduced-motion] #prism *::before {transition:none!important; animation:none!important; scroll-behavior:auto}

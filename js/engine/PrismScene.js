@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PRISM_COLORS } from '../game/prism/levels.js';
 import { linkedCrystals, PrismSimulation, tracePulse } from '../game/prism/PrismSimulation.js';
-import { renderSurface } from './renderSurface.js';
+import { destroyArenaGame, renderSurface } from './renderSurface.js';
 import { MATERIAL_ASSETS } from './materialAssets.js';
 import { createStudioMaterial, preloadStudioMaterial } from './studioMaterial.js';
 import { prismArchitecture } from './studioArchitecture.js';
@@ -161,15 +161,14 @@ class PrismScene extends Phaser.Scene {
     this.drawGuide();
     let origin = null;
     this.input.on('pointerdown', pointer => {
-      if (this.frozen || this.simulation.phase !== 'ready') return;
-      origin = { x: pointer.x, y: pointer.y };
+      if (origin || this.frozen || this.simulation.phase !== 'ready') return;
+      origin = { x: pointer.x, y: pointer.y, id: pointer.id };
       const point = pointer.positionToCamera(this.cameras.main);
       origin.thumb = Math.hypot(point.x - this.simulation.level.launch.x, point.y - this.simulation.level.launch.y) < 45;
       origin.point = point;
       if (!origin.thumb) this.setAim(point);
     });
-    this.input.on('pointermove', pointer => {
-      if (!origin || !pointer.isDown) return;
+    const aimGesture = pointer => {
       const p = pointer.positionToCamera(this.cameras.main);
       if (!origin.thumb) { this.setAim(p); return; }
       const dx = p.x - origin.point.x, dy = p.y - origin.point.y;
@@ -178,25 +177,32 @@ class PrismScene extends Phaser.Scene {
       const launch = this.simulation.level.launch;
       const k = Math.min(180 / -dy, 176 / Math.max(1, Math.abs(dx)));
       this.setAim({ x: launch.x + dx * k, y: launch.y + dy * k });
+    };
+    this.input.on('pointermove', pointer => {
+      if (origin?.id === pointer.id && pointer.isDown) aimGesture(pointer);
     });
     this.input.on('pointerup', pointer => {
-      const start = origin;
-      origin = null;
+      if (origin?.id !== pointer.id) return;
       const scale = this.cameras.main.zoom;
-      if (start && (!start.thumb || pointer.y < start.y - 4 * scale) &&
-          Math.hypot(pointer.x - start.x, pointer.y - start.y) / scale >= 14) this.fire();
+      if ((!origin.thumb || pointer.y < origin.y - 4 * scale) &&
+          Math.hypot(pointer.x - origin.x, pointer.y - origin.y) / scale >= 14) {
+        // Fast flicks can end between two move samples.
+        aimGesture(pointer);
+        this.fire();
+      }
+      origin = null;
     });
     this.input.on('gameout', () => { origin = null; });
     this.cancelPointer = () => { origin = null; };
     this.game.canvas.addEventListener('pointercancel', this.cancelPointer);
     this.game.canvas.addEventListener('webglcontextlost', this.callbacks.contextLost);
-    this.events.once('shutdown', () => {
-      this.game.canvas.removeEventListener('pointercancel', this.cancelPointer);
-      this.game.canvas.removeEventListener('webglcontextlost', this.callbacks.contextLost);
-      this.impacts.length = 0;
-      this.endCompletion(false);
-    });
+    let firstFrame = true;
     this.onRendered = () => {
+      if (firstFrame) {
+        if (this.game.renderer.gl?.isContextLost()) return;
+        firstFrame = false;
+        this.callbacks.ready(this);
+      }
       // The first render list can still contain the now-hidden baked sprites.
       // Paint the new visibility/symbol state once before sleeping, rather than
       // leaving old artwork over the mesh until the next aim/pause interaction.
@@ -205,10 +211,25 @@ class PrismScene extends Phaser.Scene {
       if (changed && !this.frozen) return;
       if (!this.needsFrames()) this.game.loop.sleep();
     };
+    // The driver can lose the context during preload, before the scene's
+    // loss listener exists. Repaint the idle garden when Phaser restores it.
+    const restored = () => this.requestRender();
+    this.game.canvas.addEventListener('webglcontextrestored', restored);
     this.game.events.on(Phaser.Core.Events.POST_RENDER, this.onRendered);
-    this.events.once('shutdown', () => this.game.events.off(Phaser.Core.Events.POST_RENDER, this.onRendered));
+    const detach = () => {
+      this.events.off('shutdown', detach);
+      this.events.off('destroy', detach);
+      this.game.canvas.removeEventListener('pointercancel', this.cancelPointer);
+      this.game.canvas.removeEventListener('webglcontextlost', this.callbacks.contextLost);
+      this.game.canvas.removeEventListener('webglcontextrestored', restored);
+      this.game.events.off(Phaser.Core.Events.POST_RENDER, this.onRendered);
+      this.impacts.length = 0;
+      this.endCompletion(false);
+    };
+    // Level changes stop the scene; leaving the garden can destroy it directly.
+    this.events.once('shutdown', detach);
+    this.events.once('destroy', detach);
     this.resizeSurface?.();
-    this.callbacks.ready(this);
     this.notify();
   }
 
@@ -482,10 +503,11 @@ class PrismScene extends Phaser.Scene {
   }
 
   selectColor(color) {
-    if (!this.objects || this.frozen || !this.simulation.selectColor(color)) return;
+    if (!this.objects || this.frozen || !this.simulation.selectColor(color)) return false;
     this.clearContact();
     this.drawObjects(); this.drawGuide(); this.notify();
     this.requestRender();
+    return true;
   }
 
   fire() {
@@ -718,7 +740,7 @@ class PrismScene extends Phaser.Scene {
 }
 
 export function createPrismArena(parent, level, callbacks, policy) {
-  const scene = new PrismScene(level, callbacks, policy);
+  let scene = new PrismScene(level, callbacks, policy);
   const surface = () => renderSurface(parent.clientWidth || 420, parent.clientHeight || 560, scene.policy.tier, devicePixelRatio);
   const size = surface();
   const game = new Phaser.Game({
@@ -736,13 +758,14 @@ export function createPrismArena(parent, level, callbacks, policy) {
     } },
   });
   let resizeFrame = 0, disposed = false;
-  scene.resizeSurface = () => {
+  const resizeSurface = () => {
     if (disposed || !game.isBooted || !scene.cameras?.main) return;
     const size = surface();
     if (game.scale.width !== size.width || game.scale.height !== size.height) game.scale.resize(size.width, size.height);
     scene.cameras.main.setViewport(0, 0, size.width, size.height).setOrigin(0, 0).setZoom(size.width / 420);
     scene.requestRender();
   };
+  scene.resizeSurface = resizeSurface;
   const scheduleResize = () => {
     if (!resizeFrame && !disposed) resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; scene.resizeSurface(); });
   };
@@ -754,13 +777,25 @@ export function createPrismArena(parent, level, callbacks, policy) {
   const refreshBounds = () => { if (game.isBooted) game.scale.updateBounds(); };
   scroller?.addEventListener('scroll', refreshBounds, { passive: true });
   window.addEventListener('resize', scheduleResize, { passive: true });
-  return { game, scene, destroy() {
+  return { game, get scene() { return scene; }, changeLevel(level, callbacks, policy) {
+    // Keep the canvas and its GPU context through a campaign. The stage lives
+    // in the new level's layout, while simulation, input and art start fresh.
+    game.scene.stop('prism-arena');
+    game.scene.remove('prism-arena');
+    for (const key of ['prism-radiance', 'twilight', 'bud', 'bloom', 'prism-terrace', 'prism-sky']) {
+      if (game.textures.exists(key)) game.textures.remove(key);
+    }
+    scene = new PrismScene(level, callbacks, policy);
+    scene.resizeSurface = resizeSurface;
+    game.scene.add('prism-arena', scene, true);
+    game.loop.wake();
+  }, destroy() {
     if (disposed) return;
     disposed = true; observer.disconnect();
     scroller?.removeEventListener('scroll', refreshBounds);
     window.removeEventListener('resize', scheduleResize);
     if (resizeFrame) cancelAnimationFrame(resizeFrame);
     scene.endCompletion(false);
-    game.loop.wake(); game.destroy(true);
+    destroyArenaGame(game);
   } };
 }

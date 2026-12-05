@@ -432,7 +432,7 @@ function renderWheelStatus() {
     card.classList.toggle('wheel-done', finished);
     card.classList.toggle('wheel-bonus-live', bonusReady);
   }
-  if (btn) btn.textContent = bonusSpin ? t('wheel_bonus_spin') : finished ? t('wheel_used') : t('wheel_spin');
+  if (btn) btn.textContent = t('wheel_open');
   if (reward) {
     if (finished) reward.textContent = t('wheel_used');
     else if (bonusReady) reward.textContent = t('wheel_bonus_ready');
@@ -502,6 +502,7 @@ function showWheel() {
   // browser Back could leave the app before the modal back handler runs.
   history.pushState({ ...history.state, scsWheel: true }, '', location.href);
   openModal(overlay, {
+    returnFocus: $('#btnWheel'),
     initialFocus: '#btnWheelClose',
     canDismiss: () => {
       if (spinning) {
@@ -542,7 +543,7 @@ export function bindWheel() {
   const done = document.createElement('button');
   done.type = 'button';
   done.id = 'btnWheelDone';
-  done.className = 'btn btn-secondary';
+  done.className = 'btn btn-primary';
   done.dataset.i18n = 'dialog_ok';
   done.textContent = t('dialog_ok');
   done.hidden = true;

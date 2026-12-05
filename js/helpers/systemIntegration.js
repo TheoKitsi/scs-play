@@ -6,6 +6,7 @@ import { cancelHaptics } from './haptics.js';
 import { appDialog } from './appDialog.js';
 
 let wakeLock = null;
+let nativeInactive = false;
 let deferredInstall = null;
 const INSTALL_DISMISS_KEY = 'scs_install_dismissed';
 
@@ -81,7 +82,10 @@ export function initOfflineIndicator() {
   function hideToast() {
     clearTimeout(hideTimer);
     toast.classList.remove('active');
-    if (msgEl) msgEl.textContent = '';
+    if (msgEl) {
+      delete msgEl.dataset.i18n;
+      msgEl.textContent = '';
+    }
   }
   function showToast(isOnline) {
     if (document.hidden) { pendingState = isOnline; return; }
@@ -89,7 +93,10 @@ export function initOfflineIndicator() {
     toast.classList.toggle('online', isOnline);
     toast.classList.add('active');
     if (icon) icon.textContent = isOnline ? '✓' : '!';
-    if (msgEl) msgEl.textContent = isOnline ? t('online_msg') : t('offline_msg');
+    if (msgEl) {
+      msgEl.dataset.i18n = isOnline ? 'online_msg' : 'offline_msg';
+      msgEl.textContent = t(msgEl.dataset.i18n);
+    }
     clearTimeout(hideTimer);
     hideTimer = setTimeout(hideToast, 6500);
   }
@@ -106,14 +113,22 @@ export function initOfflineIndicator() {
   if (navigator.onLine === false) showToast(false);
 }
 
+export function isAppInactive() {
+  return document.hidden || nativeInactive;
+}
+
+function syncVisibility(pauseGame) {
+  const hidden = isAppInactive();
+  if (hidden) {
+    cancelHaptics();
+    if (app.currentScreen === 'game' && app.game?.running && !app.game.paused) pauseGame();
+  }
+  app.audio?.setVisibility?.(hidden);
+  window.dispatchEvent(new Event('scs:visibilitychange'));
+}
+
 export function initVisibilityPause(pauseGame) {
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) cancelHaptics();
-    if (document.hidden && app.currentScreen === 'game' && app.game?.running && !app.game.paused) {
-      pauseGame();
-    }
-    app.audio?.setVisibility?.(document.hidden);
-  });
+  document.addEventListener('visibilitychange', () => syncVisibility(pauseGame));
 }
 
 export function checkOrientation() {
@@ -242,7 +257,8 @@ export function initBackButton({ pauseGame, quitGame, showHome, backFromSettings
       if ($('#hub [data-action="collection"][aria-current]')) { $('#hub [data-action="play"]').click(); return; }
       return false;
     }
-    const isRootScreen = app.currentScreen === 'home' || app.currentScreen === 'boot' || app.currentScreen === 'auth';
+    if (app.currentScreen === 'home') { $('#catalogHub').click(); return; }
+    const isRootScreen = app.currentScreen === 'boot' || app.currentScreen === 'auth';
     if (!app.currentScreen || isRootScreen) return false;
     if (app.currentScreen === 'game') {
       if (app.game.running && !app.game.paused) pauseGame();
@@ -257,12 +273,9 @@ export function initBackButton({ pauseGame, quitGame, showHome, backFromSettings
     import('../services/NativeLifecycle.js').then(({ bindNativeLifecycle }) => bindNativeLifecycle({
       back: handleBack,
       active: isActive => {
-        app.audio?.setVisibility?.(!isActive);
-        if (!isActive) {
-          cancelHaptics();
-          window.dispatchEvent(new Event('scs:native-pause'));
-          if (app.currentScreen === 'game' && app.game?.running && !app.game.paused) pauseGame?.();
-        }
+        nativeInactive = !isActive;
+        syncVisibility(pauseGame);
+        if (!isActive) window.dispatchEvent(new Event('scs:native-pause'));
       },
     })).catch(() => { /* Web/unsupported plugin must never block the game. */ });
   }
@@ -284,6 +297,11 @@ export function initGestureNavInset() {
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
                 (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (!isAndroid && !isIOS) return;
+  if (window.Capacitor?.getPlatform?.() === 'android') {
+    document.documentElement.classList.add('native-android');
+    document.documentElement.style.setProperty('--gesture-nav-inset', 'env(safe-area-inset-bottom, 0px)');
+    return;
+  }
 
   const mqFull = matchMedia('(display-mode: fullscreen)');
   const mqStandalone = matchMedia('(display-mode: standalone)');

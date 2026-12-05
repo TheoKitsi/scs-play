@@ -3,7 +3,7 @@
 ## Shipped source scope
 
 - Phaser 4.2.1 / MIT; original JavaScript/vector artwork, no external asset or AI-image service.
-- Twelve handcrafted puzzles across three garden regions, with colour/symbol matching, connected crystal chains, mirrors, colour rings, switches and light barriers.
+- 18 handcrafted puzzles across three garden regions, with colour/symbol matching, connected crystal chains, mirrors, colour rings, switches and light barriers. The last six remix the two-frequency puzzle after the original twelve; existing saves continue at the first new puzzle.
 - Aim by tapping, launch with the labelled button, or drag and release. Keyboard arrows and Space/Enter plus a named target picker are alternatives.
 - No countdown. Free undo/retry, three-star efficiency goals, visible restoration, sequential campaign unlocks and persistent best solutions.
 - DE/EN, reduced-motion support, bounded impact effects and a low-tier 30 FPS renderer cap. These are implementation policies, not a physical-device FPS guarantee.

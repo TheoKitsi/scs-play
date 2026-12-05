@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#23384c"/><stop offset="1" stop-color="#425361"/></linearGradient>
+    <linearGradient id="brass" x2="1" y2="1"><stop stop-color="#f3d9a1"/><stop offset=".5" stop-color="#ac8d61"/><stop offset="1" stop-color="#e5c494"/></linearGradient>
+    <path id="ticks" d="M0-111v9m0 204v9M-111 0h9m204 0h9" fill="none" stroke="#e7d2ab" stroke-width="2"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h640v360H0z"/>
+  <g stroke="#b1cdc4" fill="none" opacity=".3"><ellipse cx="320" cy="182" rx="292" ry="92" transform="rotate(-17 320 182)"/><path d="M0 217 640 99M0 259 640 141"/><circle cx="320" cy="178" r="146" stroke-dasharray="2 8"/></g>
+  <g transform="translate(320 178)">
+    <circle cy="6" r="122" fill="#152631"/><circle r="120" fill="#314956" stroke="url(#brass)" stroke-width="8"/>
+    <circle r="96" fill="#293d4b" stroke="#a6957f" stroke-width="2"/><circle r="77" fill="none" stroke="#82968b"/>
+    <use href="#ticks"/><use href="#ticks" transform="rotate(15)"/><use href="#ticks" transform="rotate(30)"/><use href="#ticks" transform="rotate(45)"/><use href="#ticks" transform="rotate(60)"/><use href="#ticks" transform="rotate(75)"/>
+    <g fill="none" stroke="url(#brass)" transform="rotate(-30)"><ellipse rx="39" ry="93" stroke-width="5"/><ellipse rx="93" ry="34" stroke-width="3"/></g>
+    <g transform="rotate(36)"><path d="m0-89 16 86-16 13-16-13z" fill="#dfb883"/><path d="M0-89V9l-16-12z" fill="#fae2b2"/><path d="m0 86-13-79L0-4l13 11z" fill="#749b9f"/></g><circle r="11" fill="url(#brass)" stroke="#37454c" stroke-width="3"/>
+  </g>
+  <g fill="#e1cfb1"><circle cx="115" cy="98" r="3"/><circle cx="174" cy="68" r="2"/><circle cx="506" cy="240" r="3"/><circle cx="554" cy="176" r="2"/></g>
+  <path d="M38 43h72m-72 0v12m492 250h74m-1 0v-12" fill="none" stroke="#d6c6ab"/>
+</svg>

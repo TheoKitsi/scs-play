@@ -27,14 +27,16 @@ export class SwipeHandler {
     this._active = false;
     this._bound = false;
     this._isTouch = false;
+    this._lastTouchEnd = -Infinity;
 
     this._onStart = this._start.bind(this);
     this._onMove  = this._move.bind(this);
     this._onEnd   = this._end.bind(this);
     this._onCancel = this._cancel.bind(this);
+    this._onMouseLeave = () => { if (!this._isTouch) this._cancel(); };
     this._onKeyDown = this._keyDown.bind(this);
     this._onAccessibleClick = this._accessibleClick.bind(this);
-    this._invalidateGeometry = () => { this._hitRects = null; };
+    this._invalidateGeometry = () => { this._hitRects = null; this._previewDrop(null); };
     this._invalidateGeometry();
   }
 
@@ -59,6 +61,7 @@ export class SwipeHandler {
     this.el.addEventListener('mousedown',  this._onStart, { passive: true });
     this.el.addEventListener('mousemove',  this._onMove,  { passive: true });
     this.el.addEventListener('mouseup',    this._onEnd,   { passive: true });
+    this.el.addEventListener('mouseleave', this._onMouseLeave);
     window.addEventListener('keydown', this._onKeyDown);
     this.el.addEventListener('click', this._onAccessibleClick);
     window.addEventListener('resize', this._invalidateGeometry, { passive: true });
@@ -76,6 +79,7 @@ export class SwipeHandler {
     this.el.removeEventListener('mousedown',  this._onStart);
     this.el.removeEventListener('mousemove',  this._onMove);
     this.el.removeEventListener('mouseup',    this._onEnd);
+    this.el.removeEventListener('mouseleave', this._onMouseLeave);
     window.removeEventListener('keydown', this._onKeyDown);
     this.el.removeEventListener('click', this._onAccessibleClick);
     window.removeEventListener('resize', this._invalidateGeometry);
@@ -83,7 +87,7 @@ export class SwipeHandler {
     window.removeEventListener('scroll', this._invalidateGeometry, true);
     this.invalidateGeometry();
     this._bound = false;
-    this._active = false;
+    this._cancel();
   }
 
   _keyDown(e) {
@@ -119,9 +123,12 @@ export class SwipeHandler {
 
   _start(e) {
     if (this._active) return;
-    if (e.touches) this._isTouch = true;
-    else if (this._isTouch) return;
-    const p = e.touches ? e.touches[0] : e;
+    const control = e.target?.closest?.('button, input, select, a, [role="dialog"]');
+    if (control && !control.matches('.corner-shape, #centerPlatform')) return;
+    if (!e.touches && ((e.button ?? 0) !== 0 || e.sourceCapabilities?.firesTouchEvents ||
+        (!e.sourceCapabilities && performance.now() - this._lastTouchEnd < 400))) return;
+    this._isTouch = Boolean(e.touches);
+    const p = e.changedTouches?.[0] || e.touches?.[0] || e;
     this._finger = p.identifier;
     this._sx = p.clientX;
     this._sy = p.clientY;
@@ -134,17 +141,20 @@ export class SwipeHandler {
 
   _move(e) {
     if (!this._active) return;
-    if (this._isTouch && !e.touches) return;
+    if (this._isTouch !== Boolean(e.touches)) return;
     const p = e.touches ? fingerIn(e.touches,this._finger) : e;
     if (!p) return;
+    const dragging = Math.hypot(p.clientX - this._sx, p.clientY - this._sy) >= CONFIG.SWIPE_MIN_DISTANCE;
+    this._previewDrop(dragging ? this._hitTestCorner(p.clientX, p.clientY, 0) : null);
     if (this.onTrailMove) this.onTrailMove(p.clientX, p.clientY);
   }
 
   _end(e) {
-    if (this._isTouch && !e.changedTouches) return;
+    if (this._isTouch !== Boolean(e.changedTouches)) return;
     if (!this._active) return;
     const p = e.changedTouches ? fingerIn(e.changedTouches,this._finger) : e;
     if (!p) return;
+    this._previewDrop(null);
     this._active = false;
     const dx = p.clientX - this._sx;
     const dy = p.clientY - this._sy;
@@ -152,7 +162,8 @@ export class SwipeHandler {
     const dist = Math.sqrt(dx * dx + dy * dy);
 
     if (e.changedTouches) {
-      setTimeout(() => { this._isTouch = false; }, 400);
+      this._lastTouchEnd = performance.now();
+      this._isTouch = false;
     }
 
     // Dropping on a key is an explicit choice, not a directional flick. Slow
@@ -188,10 +199,19 @@ export class SwipeHandler {
   _cancel(e) {
     if (!this._active) return;
     if (e?.changedTouches && !fingerIn(e.changedTouches,this._finger)) return;
+    this._previewDrop(null);
     this._active = false;
     this._isTouch = false;
     this._gestureStimulusId = undefined;
     if (this.onTrailEnd) this.onTrailEnd();
+  }
+
+  // Only the key under the player's finger is marked, never the expected one.
+  _previewDrop(dir) {
+    if ((this._dropTarget?.dataset.dir ?? null) === dir) return;
+    this._dropTarget?.classList.remove('drag-over');
+    this._dropTarget = dir ? this.el.querySelector(`.corner-shape[data-dir="${dir}"]`) : null;
+    this._dropTarget?.classList.add('drag-over');
   }
 
   /* ─── Hit-test visible corner shapes ─── */

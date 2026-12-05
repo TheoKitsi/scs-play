@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { arenaWorld } from '../renderers/arenaWorld.js';
-import { renderSurface } from './renderSurface.js';
+import { destroyArenaGame, renderSurface } from './renderSurface.js';
 import { MATERIAL_ASSETS } from './materialAssets.js';
 import { createStudioMaterial, preloadStudioMaterial } from './studioMaterial.js';
 import { arcadeFrame } from './studioArchitecture.js';
@@ -54,11 +54,18 @@ function polygon(x, y, w, h, cut = 15) {
     { x: x - w / 2, y: y + h / 2 - c }, { x: x - w / 2, y: y - h / 2 + c }];
 }
 
-function energyRails(g, l, r, cy, level, ink, colors) {
-  // Quantized and peripheral, never a direction hint.
+function energyRails(g, l, r, cy, level, ink, colors, family) {
+  // Both banks display the same earned energy. Their fittings belong to the
+  // instrument: tape windows, register ticks, signal needles or lens studs.
   for (const xx of [l + 4, r - 4]) for (let i = 0; i < 5; i++) {
-    g.lineStyle(2, i <= level ? ink : colors.rail, i <= level ? 0.7 : 0.16);
-    g.lineBetween(xx, cy + 30 - i * 13, xx, cy + 23 - i * 13);
+    const yy = cy + 26 - i * 13, on = i <= level;
+    g.fillStyle(colors.ink, .8);
+    g.fillRoundedRect(xx - 4, yy - 5, 8, 10, 3);
+    g.lineStyle(1.5, on ? ink : colors.rail, on ? .9 : .4);
+    if (family === 'memory') g.strokeRoundedRect(xx - 2, yy - 3, 4, 6, 1);
+    else if (family === 'think') g.lineBetween(xx - 2, yy, xx + 2, yy);
+    else if (family === 'reflex') g.lineBetween(xx - 2, yy + 2, xx + 2, yy - 2);
+    else g.strokeCircle(xx, yy, 2);
   }
 }
 
@@ -128,7 +135,7 @@ class ArcadeScene extends Phaser.Scene {
       }
       this.solid.setEnabled(this.owner.tier === 'high');
       this.solid.setLight(geo.width * .2, geo.height * .2, 220, 1.5);
-      energyRails(rails, l, r, cy, level, ink, palette);
+      energyRails(rails, l, r, cy, level, ink, palette, world.family);
       return;
     } else {
       g.fillStyle(0x060f1c, 0.4); g.fillEllipse(x, bottom + 18, w * 0.95, 38);
@@ -192,7 +199,7 @@ class ArcadeScene extends Phaser.Scene {
       p.fillStyle(palette.ink, 0.8); p.fillRoundedRect(t.x - t.w / 2 - inset, t.y - t.h / 2 + 8, t.w + inset * 2, t.h + inset * 2, 15);
       p.lineStyle(1, palette.rail, 0.3); p.strokeRoundedRect(t.x - t.w / 2 - inset, t.y - t.h / 2 - inset, t.w + inset * 2, t.h + inset * 2, 15);
     }
-    energyRails(rails, l, r, cy, level, ink, palette);
+    energyRails(rails, l, r, cy, level, ink, palette, world.family);
   }
 
   hit(direction, quality) {
@@ -327,7 +334,7 @@ export function createArcadeArena(root, mode, onContextLost, depthEnabled = fals
     if (resizeFrame) cancelAnimationFrame(resizeFrame);
     resetDepth();
     scene?.impacts.splice(0); scene?.response.clear();
-    game?.loop?.wake(); game?.destroy(true);
+    destroyArenaGame(game);
     live = false; owner.live = false; scene = game = null;
     layer.remove(); delete root.dataset.arcadeEngine; delete root.dataset.arenaMaterial;
     delete root.dataset.arenaSolid;

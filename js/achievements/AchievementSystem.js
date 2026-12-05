@@ -4,20 +4,20 @@
    Categories, tiers, progress tracking, i18n (DE/EN).
    ================================================================ */
 
+import { BRAIN_MODES, REFLEX_MODES } from '../game/roundRules.js';
+
 // ── Mode & Play-Type Constants ──────────────────────────────────
 const ALL_MODES      = ['klassik','beginner','expert','ultra','mathe','worte','memo','sequenz','stroop','fokus','chaos','hauptstaedte','algebra','wissen'];
 const SORT_MODES     = ['klassik','beginner','expert','ultra'];
-const BRAIN_MODES    = ['mathe','worte','hauptstaedte','algebra','wissen'];
 const MEMORY_MODES   = ['memo','sequenz'];
-const REFLEX_MODES   = ['stroop','fokus','chaos'];
 const ALL_PLAY_TYPES = ['blitz','classic','endless','competition'];
 
 const MODE_NAMES = {
-  de: { klassik:'Klassik', beginner:'Formen', expert:'Expert', ultra:'Ultra',
+  de: { klassik:'Farben', beginner:'Formen', expert:'Expert', ultra:'Ultra',
         mathe:'Mathe', worte:'Wörter', memo:'Memo', sequenz:'Sequenz',
         stroop:'Stroop', fokus:'Fokus', chaos:'Chaos',
         hauptstaedte:'Hauptstädte', algebra:'Algebra', wissen:'Wissen' },
-  en: { klassik:'Classic', beginner:'Shapes', expert:'Expert', ultra:'Ultra',
+  en: { klassik:'Colors', beginner:'Shapes', expert:'Expert', ultra:'Ultra',
         mathe:'Math', worte:'Words', memo:'Memo', sequenz:'Sequence',
         stroop:'Stroop', fokus:'Focus', chaos:'Chaos',
         hauptstaedte:'Capitals', algebra:'Algebra', wissen:'Knowledge' }

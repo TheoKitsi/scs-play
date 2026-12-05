@@ -124,6 +124,14 @@
   box-shadow:0 0 0 4px #131e2b,0 0 0 5px #8290a566;
 }
 #tutorial .tut-corner-glow {outline:3px solid var(--entry-paper);outline-offset:2px}
+/* Use the same receiver and two rows of answer keys as the phone arena. */
+@media (orientation:portrait) and (max-width:699px) {
+  #tutorial :is(.tut-mock-corners,.tut-try-corners) {
+    inset:42% 6% 6%; display:grid; grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(2,1fr); gap:5px 8px;
+  }
+  #tutorial :is(.tut-corner,.tut-try-corner) {position:static; width:100%; height:100%; min-height:0; padding:3px}
+  #tutorial :is(.tut-mock-center,.tut-try-center) {top:21%; width:52px; height:52px; border-radius:12px}
+}
 #tutorial .tut-try-area .tut-tc-ul {
   border-color:#d6f6e9;
   box-shadow:0 0 0 3px #17263a,0 0 0 4px #aec6c3;

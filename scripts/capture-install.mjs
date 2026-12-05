@@ -39,7 +39,7 @@ try {
     g.save();g.beginPath();g.roundRect(737,42,415,545,[105,105,28,28]);g.clip();g.drawImage(arena,737,42,415,545);g.restore();
     g.fillStyle='#ffdeb1';g.font='600 30px Outfit,sans-serif';g.fillText('SCS PLAY',64,106);
     g.fillStyle='#fff3de';g.font='94px Georgia,serif';g.fillText('Der Lichtgarten',61,319,642);
-    g.fillStyle='#ffdeb1';g.fillRect(66,364,65,3);g.font='36px Outfit,sans-serif';g.fillText('12 Rätsel  /  10 Arcade-Modi',64,428);
+    g.fillStyle='#ffdeb1';g.fillRect(66,364,65,3);g.font='36px Outfit,sans-serif';g.fillText('18 Rätsel  /  10 Arcade-Modi',64,428);
     return canvas.toDataURL('image/jpeg',.88).split(',')[1];
   },gardenFrame.toString('base64'));
   await writeFile(`${dir}/cover.jpg`,Buffer.from(cover,'base64'));

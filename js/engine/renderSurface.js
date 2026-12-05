@@ -8,3 +8,18 @@ export function renderSurface(width, height, tier = 'high', density = 1) {
   const ratio = Math.min(Math.max(1, Number(density) || 1), ceiling, Math.sqrt(budget / (w * h)), 3072 / Math.max(w, h));
   return { width: Math.max(1, Math.floor(w * ratio)), height: Math.max(1, Math.floor(h * ratio)), zoom: ratio };
 }
+
+export function destroyArenaGame(game) {
+  if (!game) return;
+  game.events.once('destroy', () => {
+    // Phaser removes listeners and deletes GPU resources after this event.
+    // Release the retired context afterwards, without waiting for browser GC.
+    const gl = game.renderer?.gl;
+    if (gl) queueMicrotask(() => {
+      if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
+    });
+  });
+  // wake() can immediately render one frame and go to sleep again.
+  game.destroy(true);
+  if (game.loop.started && !game.loop.running) game.loop.wake();
+}

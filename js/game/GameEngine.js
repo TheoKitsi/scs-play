@@ -4,10 +4,9 @@
    rush, fever, adaptive difficulty,
    math / word / memo modes.
    ═══════════════════════════════════════════════ */
-import { CONFIG } from '../config.js';
+import { CONFIG, COLORBLIND_PATTERNS } from '../config.js';
+import { BRAIN_MODES, REFLEX_MODES, roundDuration, competitionTarget, challengeDay } from './roundRules.js';
 import { getRoundRewards } from '../services/ProgressionService.js';
-
-const COLORBLIND_PATTERNS = ['diagonal-stripes', 'dots', 'crosshatch', 'horizontal-stripes'];
 
 function colorblindMetadata(index) {
   return {
@@ -26,8 +25,7 @@ function mulberry32(seed) {
   };
 }
 function todaySeed() {
-  const d = new Date();
-  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+  return Number(challengeDay().replaceAll('-', ''));
 }
 function shuffle(arr, rng) {
   const a = [...arr];
@@ -210,11 +208,11 @@ export class GameEngine {
   }
 
   get isBrainMode() {
-    return this.mode === 'mathe' || this.mode === 'worte' || this.mode === 'hauptstaedte' || this.mode === 'algebra' || this.mode === 'wissen';
+    return BRAIN_MODES.includes(this.mode);
   }
 
   get isReflexMode() {
-    return this.mode === 'stroop' || this.mode === 'fokus' || this.mode === 'chaos';
+    return REFLEX_MODES.includes(this.mode);
   }
 
   get isMemoMode() {
@@ -286,32 +284,14 @@ export class GameEngine {
   }
 
   _getDuration() {
-    switch (this.playType) {
-      case 'classic':     return (this.isBrainMode || this.isReflexMode)
-        ? (CONFIG.DURATION_CLASSIC_BRAIN || CONFIG.DURATION_CLASSIC)
-        : CONFIG.DURATION_CLASSIC;
-      case 'endless':     return CONFIG.DURATION_ENDLESS;
-      case 'competition': {
-        const table = (this.isBrainMode || this.isReflexMode)
-          ? (CONFIG.DURATION_COMPETITION_BRAIN || CONFIG.DURATION_COMPETITION)
-          : CONFIG.DURATION_COMPETITION;
-        return table[this.competitionLevel] || 30;
-      }
-      case 'blitz':
-      default:
-        if (this.mode === 'wissen' && CONFIG.WISSEN_GLOBAL_TIMER) {
-          return CONFIG.WISSEN_GAME_DURATION || 60;
-        }
-        return (this.isBrainMode || this.isReflexMode)
-          ? (CONFIG.DURATION_BLITZ_BRAIN || CONFIG.DURATION_BLITZ)
-          : CONFIG.DURATION_BLITZ;
-    }
+    return roundDuration(this.mode, this.playType, this.competitionLevel);
   }
 
   start(mode = 'beginner', playType = 'blitz', options = {}) {
     this.reset();
-    if (options.daily) {
-      const daily = GameEngine.dailyConfig();
+    const daily = options.daily ? (options.dailyConfig || GameEngine.dailyConfig()) : null;
+    this.dailyKey = daily?.day;
+    if (daily) {
       mode = daily.mode;
       playType = daily.playType;
     }
@@ -325,12 +305,7 @@ export class GameEngine {
 
     if (playType === 'competition') {
       this.competitionLevel = options.competitionLevel || 0;
-      const baseTarget = CONFIG.COMPETITION_SCORE_TARGETS[this.competitionLevel] || 2000;
-      /* Scale targets down for slower modes (brain/reflex produce fewer answers) */
-      const categoryScale = (this.isBrainMode || this.isReflexMode) ? 0.7
-                           : (this.isMemoMode || this.isSequenzMode) ? 0.8
-                           : 1.0;
-      this.competitionTarget = Math.round(baseTarget * categoryScale);
+      this.competitionTarget = competitionTarget(mode, this.competitionLevel);
     }
 
     const dur = this._getDuration();
@@ -340,7 +315,7 @@ export class GameEngine {
       this.endlessLives = CONFIG.ENDLESS_MAX_MISSES;
     }
 
-    this.rng = this.isDaily ? mulberry32(todaySeed()) : mulberry32(Date.now() & 0xFFFFFFFF);
+    this.rng = mulberry32(daily ? daily.seed : Date.now() & 0xFFFFFFFF);
     const stageOffset = this.playType === 'competition'
       ? (CONFIG.COMPETITION_DIFFICULTY_OFFSETS?.[this.competitionLevel] || 0)
       : 0;
@@ -2383,7 +2358,7 @@ export class GameEngine {
       accuracy: Math.round(accuracy * 100),
       correct: this.correct, wrong: this.wrong, total: this.total,
       avgReaction, streakBonus, accBonus, xp: totalXp,
-      mode: this.mode, playType: this.playType, isDaily: this.isDaily,
+      mode: this.mode, playType: this.playType, isDaily: this.isDaily, dailyKey: this.dailyKey,
       roundId: this.roundId, practice: this.practice,
       competitionLevel: this.competitionLevel,
       competitionTarget: this.competitionTarget,
@@ -2443,8 +2418,9 @@ export class GameEngine {
 
   static dailyConfig() {
     const modes = CONFIG.MODE_ORDER.filter(mode => mode !== 'sequenz');
-    return { mode: modes[todaySeed() % modes.length], playType: 'blitz', seed: todaySeed() };
+    const day = challengeDay(), seed = Number(day.replaceAll('-', ''));
+    return { mode: modes[seed % modes.length], playType: 'blitz', day, seed };
   }
   static todaySeed() { return todaySeed(); }
-  static todayKey()  { return new Date().toISOString().slice(0, 10); }
+  static todayKey()  { return challengeDay(); }
 }

@@ -83,9 +83,13 @@ try {
       assert.equal(await page.locator('#pwCrystals').innerText(), '0/3');
       const firstArena = await page.locator('#pwArena canvas').boundingBox();
       assert.ok(firstArena.width >= 360, 'The garden fills the phone width');
+      const retired = await page.locator('#pwArena canvas').elementHandle();
       await page.locator('#pwMenu').click();
+      await page.waitForFunction(canvas => !canvas.parentElement, retired);
+      await retired.evaluate(canvas => canvas.dispatchEvent(new Event('webglcontextrestored')));
+      await retired.dispose();
       await page.locator('#hub [data-action=catalog]').click();
-      assert.match(await page.locator('#prismEntryProgress').innerText(), /12/);
+      assert.match(await page.locator('#prismEntryProgress').innerText(), /1\/18/);
       assert.doesNotMatch(await page.locator('#btnPrismPlay').innerText(), /ENGINE/);
       // A real preference stays usable in-session when storage is unavailable,
       // with a visible retry instead of an unhandled rejected event listener.
@@ -115,7 +119,7 @@ try {
       await page.locator('#settings .btn-back-bottom').click();
       await open(page);
       assert.equal(await page.locator('[data-pw-level]:not(:disabled)').count(), 1, 'Only the first puzzle is unlocked');
-      assert.equal(await page.locator('.pw-level-name').count(), 12, 'Every puzzle has a visible authored title');
+      assert.equal(await page.locator('.pw-level-name').count(), PRISM_LEVELS.length, 'Every puzzle has a visible authored title');
       assert.deepEqual(await page.locator('.pw-world-art [data-pw-region]').evaluateAll(nodes => nodes.map(n => [Number(n.dataset.pwRegion), Number(n.dataset.restored)]).sort((a, b) => a[0] - b[0])), [[0, 0], [1, 0], [2, 0]], 'A fresh map has no invented restoration');
       await page.screenshot({ path: resolve(out, `${name}-map-new.png`) });
       await page.locator('#pwContinue').click(); await ready(page);
@@ -142,8 +146,10 @@ try {
       await page.keyboard.press('Escape');
       await page.waitForSelector('#pwDialog', { state: 'hidden' });
 
+      const campaignCanvas = await page.locator('#pwArena canvas').elementHandle();
       for (let index = 0; index < PRISM_LEVELS.length; index++) {
         await ready(page);
+        assert.ok(await campaignCanvas.evaluate(el => el === document.querySelector('#pwArena canvas')), 'Next level reuses the active renderer');
         if (index === 10) {
           const hint = page.locator('.pw-hint');
           assert.equal(await hint.locator('.pw-tip').isVisible(), false, 'Late puzzle does not disclose its route by default');
@@ -174,16 +180,20 @@ try {
         const save = await stored(page), level = PRISM_LEVELS[index];
         assert.equal(save.levels[level.id].stars, 3, `${name}: earned ${level.id}`);
         assert.equal(save.levels[level.id].bestShots, level.par);
-        assert.equal(await page.locator(`.pw-result-art [data-pw-region="${level.zone}"]`).getAttribute('data-restored'), String(PRISM_LEVELS.slice(0, index + 1).filter(l => l.zone === level.zone).length), 'Result artwork reflects the genuinely earned region');
+        const restored = PRISM_LEVELS.slice(0, index + 1).filter(l => l.zone === level.zone).length;
+        const island = page.locator(`.pw-result-art [data-pw-region="${level.zone}"]`);
+        assert.equal(await island.getAttribute('data-restored'), String(restored));
+        assert.equal(await island.locator('image').getAttribute('x'), String(-640 * restored), 'Each earned puzzle reveals a different island frame');
         assert.match(await page.locator('.pw-efficiency').innerText(), new RegExp(String(level.par)), 'The earned result explains pulse efficiency');
         if ([1, 4, 7, 10, 11].includes(index)) await page.screenshot({ path: resolve(out, `${name}-earned-${index + 1}.png`) });
         receipts.push({ browser: name, level: level.id, ...save.levels[level.id] });
         await page.locator('#pwNext').click();
       }
       await page.waitForSelector('.pw-map-view');
-      assert.equal(await page.locator('.pw-level--done').count(), 12);
-      assert.deepEqual(await page.locator('.pw-world-art [data-pw-region]').evaluateAll(nodes => nodes.map(n => Number(n.dataset.restored))), [4, 4, 4]);
-      assert.deepEqual(await page.locator('.pw-region-heading [data-pw-region]').evaluateAll(nodes => nodes.map(n => Number(n.dataset.restored))), [4, 4, 4], 'Region cards and map share earned states');
+      await campaignCanvas.dispose();
+      assert.equal(await page.locator('.pw-level--done').count(), PRISM_LEVELS.length);
+      assert.deepEqual(await page.locator('.pw-world-art [data-pw-region]').evaluateAll(nodes => nodes.map(n => Number(n.dataset.restored))), [6, 6, 6]);
+      assert.deepEqual(await page.locator('.pw-region-heading [data-pw-region]').evaluateAll(nodes => nodes.map(n => Number(n.dataset.restored))), [6, 6, 6], 'Region cards and map share earned states');
       await page.screenshot({ path: resolve(out, `${name}-map-restored.png`) });
       const earned = JSON.stringify(await stored(page));
       // Replay cannot farm stars or mutate arcade currency.
@@ -199,6 +209,7 @@ try {
       assert.equal(await page.locator('#pwPulses').innerText(), '1');
       await shoot(page, PRISM_SOLUTIONS[0][0]);
       await page.waitForSelector('#pwNext:not(:disabled)');
+      assert.match(await page.locator('#pwDialogMessage').innerText(), /3\/3/);
       assert.equal(JSON.stringify(await stored(page)), earned, 'A worse replay keeps the existing best');
       // Inject a storage failure, not a score/result. The win is still played.
       await page.locator('#pwResultReplay').click(); await ready(page);
@@ -229,14 +240,15 @@ try {
         if (width === 320) assert.ok(await page.locator('#pwFire').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'Launch remains above the fold on a small phone');
         await page.screenshot({ path: resolve(out, `${name}-${width}-${font}.png`), fullPage: true });
         await page.locator('#pwBack').click();
+        assert.equal(await page.locator(':focus').getAttribute('data-pw-level'), '4', 'Returning to the map restores the selected puzzle');
       }
       await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
       await page.setViewportSize({ width: 412, height: 915 });
       await page.locator('#pwBack').click();
       await page.locator('#hub [data-action=catalog]').click();
       await page.waitForSelector('#home.active');
-      assert.match(await page.locator('#prismEntryProgress').innerText(), /36\/36/);
-      assert.equal(await page.locator('#prismEntryArt [data-pw-region="2"]').getAttribute('data-restored'), '4', 'Home shares the final earned region');
+      assert.match(await page.locator('#prismEntryProgress').innerText(), /54\/54/);
+      assert.equal(await page.locator('#prismEntryArt [data-pw-region="2"]').getAttribute('data-restored'), '6', 'Home shares the final earned region');
       assert.equal(await page.locator('#prism canvas').count(), 0, 'Leaving releases the arena');
       // Previously earned data, but all visual state and code are loaded offline.
       await page.evaluate(async () => { await navigator.serviceWorker.ready; });
@@ -250,7 +262,7 @@ try {
       await page.reload({ waitUntil: 'load' });
       await page.locator('#hub [data-action=resume]').click();
       await ready(page);
-      assert.match(await page.locator('.pw-level-heading').innerText(), /01\s*\/\s*12/, 'Completed offline campaign replays directly from Home');
+      assert.match(await page.locator('.pw-level-heading').innerText(), /01\s*\/\s*18/, 'Completed offline campaign replays directly from Home');
       await page.locator('#pwBack').click();
       await page.locator('[data-pw-level="4"]').click(); await ready(page);
       await shoot(page, PRISM_SOLUTIONS[4][0]);
@@ -274,7 +286,7 @@ try {
       assert.equal(await shared.locator('.pw-result-art [data-pw-region="2"]').getAttribute('data-restored'), '0', 'Shared wins never fake regional restoration');
       await free.close();
       assert.deepEqual(errors, [], `${name}: zero runtime/console errors`);
-      console.log(`PASS ${name}: 12 genuinely completed levels, replay/reload/offline, touch, pause, reflow and shared challenge`);
+      console.log(`PASS ${name}: ${PRISM_LEVELS.length} genuinely completed levels, replay/reload/offline, touch, pause, reflow and shared challenge`);
     } finally { await context.close(); await browser.close(); }
   }
   await writeFile(resolve(out, 'earned-campaign.json'), JSON.stringify(receipts, null, 2));

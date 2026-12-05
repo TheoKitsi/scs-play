@@ -1,12 +1,12 @@
 # SCS Play
 
-SCS Play is a mobile-first offline game for Web/PWA and Capacitor Android. **Prism Worlds** adds a Phaser 4 action-puzzle adventure: aim energy pulses, trigger crystal chains, use mirrors, colour rings and switches, and restore three illustrated floating gardens across twelve handcrafted puzzles. **Prism Arcade** upgrades all ten existing reflex, math, memory and attention modes with engine-rendered stages while retaining their rules and saves.
+SCS Play is a mobile-first offline game for Web/PWA and Capacitor Android. **Prism Worlds** adds a Phaser 4 action-puzzle adventure: aim energy pulses, trigger crystal chains, use mirrors, colour rings and switches, and restore three illustrated floating gardens across 18 handcrafted puzzles. **Prism Arcade** upgrades all ten existing reflex, math, memory and attention modes with engine-rendered stages while retaining their rules and saves.
 
 ## In-game details
 
 All ten public arcade modes have individual playfield treatments: sample strips in Colours, die-cut silhouettes in Shapes, an eight-bearing compass in Expert, a calculator in Math, a reading card in Knowledge, concealed cards in Memo, an input counter in Sequence, matte ink in Stroop, a center sight in Focus and a persistent rule in Chaos. In a scored round, **Round details** can show the last manually missed task, the selected answer and the correct answer. The example is held only in memory. Tap hit testing prioritizes the visible key over adjacent padding.
 
-The twelve Prism puzzles each have a bilingual objective and mechanism-specific fittings. The pulse path records actual contacts, including mirror turns, tuning rings, crystal chains and barriers. `npm run arena-experience-release-test` checks real target clearance on small phones; `npm run prism-release-test` plays the campaign.
+The Prism puzzles each have a bilingual objective and mechanism-specific fittings. The pulse path records actual contacts, including mirror turns, tuning rings, crystal chains and barriers. `npm run arena-experience-release-test` checks real target clearance on small phones; `npm run prism-release-test` plays the campaign.
 
 ## Prism Worlds
 
@@ -62,7 +62,7 @@ npm run visual-review
 | --- | --- |
 | `npm run build:prod` | Bundle JS/CSS into `docs/` with size budgets. |
 | `npm run build` | Build the web assets for Capacitor development sync. |
-| `npm run prism-logic-test` | All twelve authored puzzle solutions, collision/chain rules, undo, migration and save rollback. |
+| `npm run prism-logic-test` | All authored puzzle solutions, collision/chain rules, undo, migration and save rollback. |
 | `npm run prism-release-test` | Naturally played compiled campaign, persistence failures/retry, offline/reload, responsive controls and shared challenges. Supports `SCS_BROWSERS`. |
 | `npm run arcade-engine-release-test` | Real input in all ten Phaser-backed modes, fixed geometry, Memo concealment, reduced-motion Sequence cues, pause/disposal, depth and graphics-fallback fixtures. Supports `SCS_BROWSERS`. |
 | `npm run materials:generate` | Reproduce 17 original WebP artworks plus one lossless, four-profile normal/roughness PNG atlas. |

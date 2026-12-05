@@ -5,6 +5,11 @@
    ═══════════════════════════════════════════════════════ */
 export const DEBUG = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 
+export const COLORBLIND_MARKS = {
+  'diagonal-stripes': '///', dots: '•••', crosshatch: '+++', 'horizontal-stripes': '===',
+};
+export const COLORBLIND_PATTERNS = Object.keys(COLORBLIND_MARKS);
+
 export const CONFIG = {
   /* ─── Timer (per play type) ─── */
   GAME_DURATION: 30,                  // default (Blitz)

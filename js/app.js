@@ -3,7 +3,7 @@
    Wires all modules, binds events, boots.
    ═══════════════════════════════════════ */
 import { haptic } from './helpers/haptics.js';
-import { DEBUG }            from './config.js';
+import { CONFIG, DEBUG }    from './config.js';
 import { t }                from './i18n.js';
 import { $, $$, showScreen } from './helpers/dom.js';
 import { closeModal }        from './helpers/modal.js';
@@ -64,7 +64,11 @@ function bindStatTooltips() {
     el.addEventListener('click', () => { const key = el.dataset.tooltip; if (key) _showTooltip(key, el); });
   });
   $('#xpSection')?.addEventListener('click', () => _showTooltip('tooltip_level'));
-  $('#homeLivesBadge')?.addEventListener('click', () => appDialog({ title: t('reserve_lives'), message: t('reserve_lives_help') }));
+  $('#homeLivesBadge')?.addEventListener('click', event => appDialog({
+    returnFocus: event.currentTarget,
+    title: t('reserve_lives'), message: t('reserve_lives_help'),
+    balance: { label: t('lives_balance'), value: `${app.save.getLives()} / ${CONFIG.LIVES_MAX}` },
+  }));
 }
 
 /* ═══════ Navigation wrappers ═══════ */
@@ -72,6 +76,7 @@ let trialReturnMode = null;
 let quickSelection = null;
 let hubSection = 'play', catalog = new URL(location.href).searchParams.get('view') === 'arcade';
 let hubTicket = 0;
+const profileEntry = { avatarSelect: '#btnAvatar', engagementReport: '#btnEngagementReport' };
 async function openShelf(load, render, title) {
   const from = app.currentScreen, ticket = ++hubTicket;
   try {
@@ -101,6 +106,12 @@ const goHub = async (section = 'play') => {
   });
 };
 const navShowHome  = () => {
+  const opener = profileEntry[app.currentScreen];
+  if (opener && app.game?.paused) {
+    showScreen('settings', app);
+    requestAnimationFrame(() => { if (app.currentScreen === 'settings') $(opener)?.focus(); });
+    return;
+  }
   if (quickSelection) {
     Object.assign(app, quickSelection); quickSelection = null;
     delete $('#game').dataset.quickColors;
@@ -285,21 +296,23 @@ function bindEvents() {
     navShowAuth();
   });
   $('#btnInstallPWA')?.addEventListener('click',   () => app.promptInstall());
-  $('#btnEngagementReport')?.addEventListener('click', async () => {
-    const { showEngagementReport } = await import('./screens/EngagementReportScreen.js');
-    showEngagementReport();
+  window.addEventListener('scs:screenchange', ({ detail: { id } }) => {
+    if (profileEntry[id]) {
+      $(`#${id} .btn-back-bottom`).textContent = app.game?.paused ? `← ${t('settings')}` : t('nav_back_home');
+    }
   });
+  $('#btnEngagementReport')?.addEventListener('click', () =>
+    openShelf(() => import('./screens/EngagementReportScreen.js'), screen => screen.showEngagementReport(), 'engagement_report_title'));
 
   /* ─ Avatar ─ */
   let avatarSaveBound = false;
-  const openAvatar = async () => {
-    const avatarScreen = await import('./screens/AvatarScreen.js');
+  const openAvatar = () => openShelf(() => import('./screens/AvatarScreen.js'), avatarScreen => {
     if (!avatarSaveBound) {
       avatarScreen.bindAvatarSave(navShowHome);
       avatarSaveBound = true;
     }
     avatarScreen.showAvatarSelect(navShowStore);
-  };
+  }, 'avatar_title');
   $('#btnAvatar')?.addEventListener('click', openAvatar);
   $('#homeAvatar')?.addEventListener('click', openAvatar);
 
@@ -311,7 +324,7 @@ function bindEvents() {
   /* ─ Results & navigation ─ */
   $('#btnHome')?.addEventListener('click',    () => { app.engagement?.trackPostGameAction('home', wasLastGameGood()); navShowHome(); });
   $('#btnOneMore')?.addEventListener('click', () => { app.engagement?.trackPostGameAction('retry', wasLastGameGood()); app.engagement?.trackGameStart(); navStartGame(false, false); });
-  $('#btnShare')?.addEventListener('click',   () => { app.engagement?.trackPostGameAction('share', wasLastGameGood()); shareScore(app.lastResultStats, getBodyFx); });
+  $('#btnShare')?.addEventListener('click', event => { app.engagement?.trackPostGameAction('share', wasLastGameGood()); shareScore(app.lastResultStats, getBodyFx, event.currentTarget); });
   $('#btnPracticeResult')?.addEventListener('click', () => {
     const stats = app.lastResultStats;
     if (!stats || app.currentScreen !== 'results' || app.continueStats || !save.isModeUnlocked(stats.mode)) return;

@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
+import { hasFullTouchTarget } from './lib/touch-target.mjs';
 
 const server = process.env.SCS_BASE ? null : await startStaticServer({ root: 'docs', port: 0 });
 const base = process.env.SCS_BASE || server.baseUrl;
@@ -70,14 +71,17 @@ try {
           await page.waitForFunction(() => document.activeElement.id === 'btnCloseDesignPreview');
           const state = await page.locator('#designPreviewScene .design-preview').evaluate(el => {
             const css = getComputedStyle(el), rect = el.getBoundingClientRect();
-            const close = document.querySelector('#btnCloseDesignPreview').getBoundingClientRect();
+            const button = document.querySelector('#btnCloseDesignPreview');
+            const close = button.getBoundingClientRect();
             return { palette: ['--bg', '--surface', '--primary'].map(token => css.getPropertyValue(token).trim()),
               isolated: document.querySelector('#appMain').inert, within: rect.x >= 0 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight,
-              target: close.width >= 44 && close.height >= 44, static: el.getAnimations({ subtree: true }).length === 0,
+              target: { width: close.width, height: close.height, layoutWidth: button.offsetWidth, layoutHeight: button.offsetHeight },
+              static: el.getAnimations({ subtree: true }).length === 0,
               paints: [...el.querySelectorAll('[id]')].every(node => document.querySelectorAll(`[id="${node.id}"]`).length === 1) };
           });
           assert.deepEqual(state.palette, expected[type === 'themes' ? id : 'default'], `${type}/${id}: preview uses real theme declarations`);
-          for (const key of ['isolated', 'within', 'target', 'static', 'paints']) assert.equal(state[key], true, `${view.width} ${type}/${id}: ${key}`);
+          assert.ok(hasFullTouchTarget(state.target), `${view.width} ${type}/${id}: close target ${JSON.stringify(state.target)}`);
+          for (const key of ['isolated', 'within', 'static', 'paints']) assert.equal(state[key], true, `${view.width} ${type}/${id}: ${key}`);
           assert.match(await page.locator('#designPreviewTitle').textContent(), /^Vorschau:/);
           await page.keyboard.press('Tab');
           assert.equal(await page.evaluate(() => document.activeElement.id), reduced ? 'btnCloseDesignPreview' : 'btnPlayDesignDemo');

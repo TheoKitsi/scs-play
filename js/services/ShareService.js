@@ -6,6 +6,19 @@
 import { t, getLanguage } from '../i18n.js';
 import { appDialog } from '../helpers/appDialog.js';
 
+// Returning from the system chooser (including Back) completes this interaction.
+export async function tryNativeShare(payload) {
+  if (!window.Capacitor?.isNativePlatform?.()) return false;
+  try {
+    const { Share } = await import('@capacitor/share');
+    await Share.share({ ...payload, dialogTitle: payload.title });
+    return true;
+  } catch (error) {
+    return error?.name === 'AbortError' || error?.message === 'Share canceled' ||
+      error?.message === "Can't share while sharing is in progress";
+  }
+}
+
 function generateShareText(stats) {
   const mode = (stats.mode || 'klassik').toLowerCase();
   const modeName = t(`mode_${mode}`);
@@ -30,7 +43,7 @@ function generateShareText(stats) {
   return lines.join('\n');
 }
 
-export async function shareScore(stats, getBodyFx) {
+export async function shareScore(stats, getBodyFx, opener = document.activeElement) {
   if (!stats) return;
   const text = generateShareText(stats);
   const title = t('share_title') || 'SCS Play';
@@ -63,12 +76,12 @@ export async function shareScore(stats, getBodyFx) {
     let ok = false;
     try { ok = document.execCommand('copy'); } catch (_) {}
     ta.remove();
+    opener?.focus({ preventScroll: true });
     return ok;
   }
 
+  if (await tryNativeShare({ title, text })) return;
   const strategies = [
-    { test: () => window.Capacitor?.Plugins?.Share,
-      run:  async () => { await window.Capacitor.Plugins.Share.share({ title, text, dialogTitle: title }); } },
     { test: () => navigator.share,
       run: async () => {
         let file;
@@ -94,5 +107,5 @@ export async function shareScore(stats, getBodyFx) {
   }
 
   // The manual-copy dialog is the complete fallback, not a second notification.
-  await appDialog({ title: t('share_title'), message: t('share_copy_prompt'), copyText: text });
+  await appDialog({ returnFocus: opener, title: t('share_title'), message: t('share_copy_prompt'), copyText: text });
 }

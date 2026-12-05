@@ -23,6 +23,10 @@ try {
     await page.waitForFunction(()=>__SCS_QA__.gameState().correct > 0);
   }
   await page.goto(server.baseUrl); await page.locator('#pwMenu').tap();
+  await pick('catalog');
+  await page.locator('#home.active').waitFor();
+  await page.goBack();
+  await page.locator('#hub.active [data-action="catalog"]').waitFor();
   await page.setViewportSize({width:320,height:568});
   await page.evaluate(()=>{document.documentElement.style.fontSize='24px';});
   async function clearDock(action) {
@@ -39,9 +43,30 @@ try {
   await pick('records');
   await page.locator('#lbModeSelect').selectOption('mathe');
   await page.locator('#btnLbPlayNow').tap(); await game('mathe');
-  await page.locator('#btnPause').tap(); await page.locator('#btnPauseQuit').tap();
+  await page.locator('#btnPause').tap();
+  await page.locator('#btnPauseSettings').tap();
+  await page.locator('#btnEngagementReport').tap();
+  await page.locator('#engagementReport.active .btn-back-bottom').tap();
+  await page.locator('#btnAvatar').tap();
+  await page.locator('#avatarSelect.active').waitFor();
+  await page.goBack();
+  await page.locator('#settings.active .btn-back-bottom').tap();
+  await page.locator('#pauseOverlay.active #btnPauseQuit').tap();
   await page.locator('#hub [data-action=collection][aria-current]').waitFor();
-  await pick('play'); await pick('memo'); await game('memo');
+  await pick('play'); await pick('memo');
+  await page.locator('#countdownOverlay.active').waitFor();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(3200); // Longer than the uninterrupted countdown.
+  assert.equal(await page.evaluate(() => __SCS_QA__.gameState().running), false);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal(await page.locator('#countdownNum').innerText(), '3');
+  await game('memo');
   await page.locator('.corner-shape.memo-revealing:visible').first().waitFor();
   const shown = await rects();
   await page.locator('.corner-shape.memo-covered:visible').first().waitFor();

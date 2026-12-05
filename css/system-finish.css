@@ -1,4 +1,15 @@
 /* System surfaces. Load after the shared mobile and arcade sheets. */
+.native-android::before, .native-android::after {
+  content: ""; position: fixed; inset-inline: 0; z-index: 2147483647;
+  background: #080c14; pointer-events: none;
+}
+.native-android::before { top: 0; height: env(safe-area-inset-top) }
+.native-android::after { bottom: 0; height: env(safe-area-inset-bottom) }
+.legal-reader {
+  position: fixed; inset: 0; z-index: 10000; background: #080c14;
+  padding: var(--safe-top) var(--safe-right) var(--bottom-inset) var(--safe-left);
+}
+.legal-reader iframe { display: block; width: 100%; height: 100%; border: 0 }
 html:where(:has(#settings.active, #appDialog.active)) { font-size: 100% }
 :is(#settings,#appDialog,#pwaInstallBanner,#landscapeWarning)[hidden],
 :is(#settings,#appDialog) [hidden] { display: none !important }
@@ -64,6 +75,12 @@ html:where(:has(#settings.active, #appDialog.active)) { font-size: 100% }
 #appDialog h2 { font: 400 1.8rem/1.14 Georgia,serif; letter-spacing: -.035em; margin: 0 }
 #appDialogMessage { margin-block: .7rem 0; font-size: 1rem; line-height: 1.55; white-space: pre-line }
 #appDialogMessage:empty { display: none }
+#appDialogBalance {
+  display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.3em .8em;
+  margin:1em 0 0; padding:.7em .8em; background:var(--card); border-inline-start:3px solid var(--primary-glow);
+}
+#appDialogBalance dt {color:var(--text-dim); font-size:.9rem}
+#appDialogBalance dd {margin:0; color:var(--text); font-weight:650; font-variant-numeric:tabular-nums}
 #appDialogCopy { display: block; min-height: 6rem; height: min(24dvh,11rem); resize: vertical; margin-top: .75rem; font-size: 1rem }
 #appDialog .app-dialog-actions { padding: .8rem 1rem; border-top: 1px solid var(--outline); gap: .5rem; background: var(--card) }
 #appDialog .app-dialog-actions button { flex: 1 1 7rem; min-width: 0; min-height: 48px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35 }

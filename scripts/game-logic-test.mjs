@@ -489,6 +489,28 @@ for (const x of [100,71,10]) {
   input._end({clientX:x,clientY:30});
 }
 assert.deepEqual(drops,[['ur',3]],'Only dropping inside the key submits the originally touched task; padding and long holds do not');
+const pauseButton = { closest() { return this; }, matches() { return false; } };
+input._start({target:pauseButton,touches:[{identifier:1,clientX:10,clientY:30}]});
+assert.equal(input._active,false,'A press on Pause must not become an arcade answer');
+input._start({button:2,clientX:10,clientY:30});
+assert.equal(input._active,false,'Secondary mouse clicks are not game inputs');
+const outsideFinger = {identifier:4,clientX:250,clientY:180}, arenaFinger = {identifier:5,clientX:30,clientY:30};
+input._start({touches:[outsideFinger,arenaFinger],changedTouches:[arenaFinger]});
+assert.equal(input._finger,5,'Track the finger that started inside the arena');
+input.onCornerTap = dir => assert.equal(dir,'ul');
+input._end({changedTouches:[arenaFinger]});
+input._start({clientX:30,clientY:30,sourceCapabilities:{firesTouchEvents:true}});
+assert.equal(input._active,false,'Compatibility mouse events must not answer the same tap twice');
+input._start({clientX:30,clientY:30,sourceCapabilities:{firesTouchEvents:false}});
+assert.equal(input._active,true,'A real mouse can be used immediately after touch');
+const classes = new Set();
+const rightKey = { dataset:{dir:'ur'}, classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)} };
+inputElement.querySelector = selector => selector.includes('"ur"') ? rightKey : null;
+input._move({clientX:104,clientY:30});
+assert.ok(classes.has('drag-over'), 'Dragging over the actual key previews the drop');
+input._onMouseLeave();
+assert.equal(input._active,false);
+assert.equal(classes.size,0,'Leaving the mouse surface cancels the gesture and its preview');
 
 input.mode = 'ultra';
 assert.equal(input._classify(100, -47), 'ene', 'Ultra ENE must match its visible right-edge slot');
@@ -699,9 +721,19 @@ assert.equal(migrated.getPB('klassik', 'blitz'), 500);
 assert.equal(migrated.getPB('klassik', 'classic'), 900);
 assert.equal(migrated.getPB('klassik'), 900, 'All-time PB should remain available for overview UI');
 
+const overnight = { isDaily: true, dailyKey: '2021-01-02', playType: 'blitz', mode: 'mathe',
+  score: 230, elapsed: 40, correct: 7, total: 8, streak: 3, roundId: 'overnight-daily' };
+await migrated.addScore(overnight);
+assert.equal(migrated.getPB('mathe', 'daily_2021-01-02'), 230);
+assert.equal(migrated.hasDailyToday(), false, 'Finishing after UTC midnight leaves the new challenge available');
+assert.equal((await migrated.claimDailyReward(overnight)).fire, 1);
+assert.equal(await migrated.claimDailyReward(overnight), null, 'The same challenge pays out only once');
+
 migrated.data.competitionLevel = 0;
 migrated.data.competitionStars = [];
 migrated.data.ultraUnlockedViaCompetition = false;
+assert.equal(await migrated.completeCompetitionLevel(2, 3), false, 'Future stages cannot award stars');
+assert.deepEqual(migrated.data.competitionStars, []);
 assert.equal(await migrated.completeCompetitionLevel(0, 0), false, 'A failed stage must not advance Competition');
 assert.equal(migrated.data.competitionLevel, 0);
 for (let level = 0; level < CONFIG.COMPETITION_LEVELS; level++) {

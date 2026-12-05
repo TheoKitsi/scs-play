@@ -15,6 +15,7 @@ import { getOrSeedQuests, recordGameResult as recordQuestProgress, autoClaim as 
 import { isQualifiedRound, getRoundRequirements } from '../services/ProgressionService.js';
 import { arenaWorld } from '../renderers/arenaWorld.js';
 import { roundHighlight, practiceSuggestion } from '../helpers/roundSummary.js';
+import { recordRuleset } from '../game/roundRules.js';
 import { missReceipt } from './gameHud/roundGuide.js';
 
 let _resultGeneration = 0;
@@ -73,7 +74,7 @@ export async function showResults(stats, canContinue = false) {
   const resultGeneration = cancelResultWork();
   const { save, audio, effects, engagement } = app;
   app.lastResultStats = stats;
-  const ruleset = stats.isDaily ? `daily_${new Date().toISOString().slice(0, 10)}` : stats.playType;
+  const ruleset = recordRuleset(stats);
   const previousPB = save.getPB(stats.mode, ruleset) || 0;
   // Keep an existing continuation card stable while its one receipt is saved.
   $('#resPhase3').inert = true;
@@ -95,6 +96,7 @@ export async function showResults(stats, canContinue = false) {
 
   let isNewPB = false, leveledUp = false, unlocked = [], fireEarned = 0, gameXPEarned = 0;
   let completedGoal = false, ultraUnlocked = false, duplicate = false;
+  let dailyReward = null;
   if (!canContinue) {
     await save.withBatch(async () => {
       const scoreResult = await save.addScore(stats);
@@ -114,6 +116,7 @@ export async function showResults(stats, canContinue = false) {
         if (stats.isDaily) {
           const reward = await save.claimDailyReward(stats);
           if (reward) {
+            dailyReward = reward;
             leveledUp = leveledUp || reward.leveledUp;
             gameXPEarned += reward.xp;
             fireEarned += reward.fire;
@@ -133,8 +136,7 @@ export async function showResults(stats, canContinue = false) {
   const world = arenaWorld(stats.mode);
   $('#results').dataset.world = world.id;
   $('#results').dataset.worldFamily = world.family;
-  const cover = {klassik:'optics',memo:'archive',mathe:'calculus'}[world.id] || 'harbour';
-  $('#ticketScene').src = `img/scenery/${cover}.webp`;
+  $('#ticketScene').src = world.room;
   const scroll = $('#results .results-scroll');
   if (!inPlace) scroll.scrollTop = 0;
 
@@ -146,7 +148,8 @@ export async function showResults(stats, canContinue = false) {
     : stats.playType === 'competition' ? 'competition' : stats.isDaily ? 'daily' : isNewPB ? 'record' : 'complete';
   setText('#resSummary', t(canContinue ? (save.getLives() > 0 ? 'result_continue_help' : 'result_no_lives')
     : empty ? 'result_empty_help' : 'result_round_help', { correct: stats.correct, total: stats.total }));
-  const highlight = !canContinue && !empty && (stats.streak >= 5 || isNewPB)
+  const recordDelta = isNewPB && previousPB > 0 && stats.score > previousPB;
+  const highlight = !canContinue && !empty && (stats.streak >= 5 || recordDelta)
     ? roundHighlight(stats, isNewPB ? previousPB : 0) : '';
   setText('#resHighlight', highlight);
   $('#resHighlight').hidden = !highlight;
@@ -163,7 +166,7 @@ export async function showResults(stats, canContinue = false) {
   const headingEl = $('[data-i18n="game_over"]');
   if (headingEl) {
     if (canContinue) {
-      headingEl.textContent = t('continue_title');
+      headingEl.textContent = t(save.getLives() > 0 ? 'continue_title' : 'round_time_up');
     } else if (empty) {
       headingEl.textContent = t('result_empty_title');
     } else if (stats.isDaily && isQualifiedRound(stats)) {
@@ -175,14 +178,14 @@ export async function showResults(stats, canContinue = false) {
 
   /* Daily Challenge banner in results */
   let dailyBanner = $('#resDailyBanner');
-  if (stats.isDaily && !canContinue && isQualifiedRound(stats)) {
+  if (dailyReward) {
     if (!dailyBanner) {
       dailyBanner = document.createElement('div');
       dailyBanner.id = 'resDailyBanner';
       dailyBanner.className = 'results-daily-banner';
       $('#resPhase1').after(dailyBanner);
     }
-    dailyBanner.textContent = t('result_daily_recorded');
+    dailyBanner.textContent = t('daily_reward_received', dailyReward);
     dailyBanner.style.display = '';
   } else if (dailyBanner) {
     dailyBanner.style.display = 'none';
@@ -310,6 +313,10 @@ export async function showResults(stats, canContinue = false) {
         description.textContent = lives > 0 ? t('continue_desc', { n: CONFIG.CONTINUE_EXTRA_TIME }) : '';
       }
       const btnUse = $('#btnResContinueUse');
+      const finish = $('#btnResContinueNo');
+      finish.classList.toggle('btn-primary', lives <= 0);
+      finish.classList.toggle('btn-ghost', lives > 0);
+      finish.classList.toggle('btn-sm', lives > 0);
       if (lives > 0) {
         if (btnUse) { btnUse.style.display = ''; btnUse.textContent = `${t('continue_btn')} (${t('continue_lives', { n: lives })})`; }
       } else {
@@ -322,7 +329,7 @@ export async function showResults(stats, canContinue = false) {
   }
 
   const milestone = !canContinue && !duplicate
-    ? ultraUnlocked ? t('competition_ultra_unlocked')
+    ? ultraUnlocked ? t('competition_finished')
       : stats.playType === 'competition' ? `${t('competition_level', { n: stats.competitionLevel + 1 })} · ${t(stats.competitionWon ? 'competition_complete' : 'competition_failed')}`
         : leveledUp ? `${t('level_up')} ${save.getLevelName()}`
         : unlocked.length ? `${t('achievement')} ${save.getAchievementName(unlocked[0])}`
@@ -332,7 +339,7 @@ export async function showResults(stats, canContinue = false) {
   const milestoneEl = $('#resMilestone');
   if (milestoneEl) {
     milestoneEl.textContent = milestone;
-    milestoneEl.hidden = !milestone;
+    milestoneEl.hidden = !milestone || (recordDelta && milestone === t('result_pb_improved'));
   }
   if (milestone && (stats.playType !== 'competition' || stats.competitionWon)) {
     if (stats.playType === 'competition' && !ultraUnlocked) audio.competitionWin();

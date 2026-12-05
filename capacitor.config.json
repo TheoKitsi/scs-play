@@ -3,7 +3,8 @@
   "appName": "SCS Play",
   "webDir": "docs",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "appStartPath": "/native-start.html"
   },
   "android": {
     "backgroundColor": "#080C14",
@@ -20,9 +21,8 @@
       "androidSpinnerStyle": "small",
       "spinnerColor": "#9D4EDD"
     },
-    "StatusBar": {
-      "style": "DARK",
-      "backgroundColor": "#080C14"
+    "SystemBars": {
+      "style": "DARK"
     },
     "Keyboard": {
       "resize": "none"

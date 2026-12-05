@@ -15,7 +15,7 @@ export function prismIsland(progress, zone = null, atlas = false) {
   const island = (index, x = 0, y = 0, width = 640, height = 480) => `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="0 0 640 480" overflow="hidden" data-pw-region="${index}" data-restored="${regions[index]}">
     <g fill="#223b4b"><path d="m205 260 112-30 116 30-40 65-82 23-87-32Z"/><path d="m205 260 112-30 116 30-116 34Z" fill="#57776f"/>
       ${index === 2 ? '<circle cx="320" cy="262" r="18" fill="none" stroke="#b59f72" stroke-width="3"/>' : index === 1 ? '<path d="M291 267v-23l20 5v23Zm40 0v-23l20 5v23Z" fill="#99b6bc"/>' : '<path d="m320 242 12 22-12 13-12-13Z" fill="#9aafa1"/>'}
-    </g><image href="${MATERIAL_ASSETS.islands[index]}" x="${-regions[index] * 640}" width="3200" height="480"/></svg>`;
+    </g><image href="${MATERIAL_ASSETS.islands[index]}" x="${-regions[index] * 640}" width="4480" height="480"/></svg>`;
   if (Number.isInteger(zone) && zone >= 0 && zone <= 2) return `<svg class="pw-islands pw-islands--region" viewBox="0 0 640 480" aria-hidden="true" focusable="false">${island(zone)}</svg>`;
   return `<svg class="pw-islands" viewBox="0 0 600 400" aria-hidden="true" focusable="false">
     ${atlas ? `<g fill="none" stroke="#bccdc6" opacity=".18">

@@ -21,6 +21,23 @@
 #game .btn-pause{border-radius:12px 5px}
 #game .hud-timer{letter-spacing:-.065em}
 #game .timer-critical{border-block-end:2px solid currentColor}
+/* A drag previews the chosen key; the solid/double result mark comes only
+   after release. Outside the face so ink, covered cards and labels stay intact. */
+#game .corner-shape.drag-over:not(.sequenz-flash):not(:focus-visible){outline:2px dashed var(--text);outline-offset:2px}
+/* The mark sits above the point of contact. The chosen pad and its label
+   stay still; even without motion or colour, the two stamps differ. */
+#game .corner-shape:not(.memo-covered):is(.corner-correct,.corner-wrong)::after {
+  inset:1px 1px auto auto;
+  width:20px; height:20px;
+  border-radius:50%;
+}
+#game .corner-shape:not(.memo-covered).corner-wrong::after {border-radius:3px}
+@media (prefers-reduced-motion:no-preference) {
+  body:not([data-reduced-motion])[data-perf-mode="high"] #game .corner-shape:not(.memo-covered).corner-correct::after {
+    animation:answer-stamp .14s ease-out;
+  }
+}
+@keyframes answer-stamp {from{transform:translateY(3px) scale(.8)}to{transform:none}}
 #arenaPhase .arena-phase-meter{left:24%;width:52%;bottom:-3px;mask:repeating-linear-gradient(90deg,#000 0 17%,transparent 17% 20%)}
 #arenaPhase:is([data-phase="watch"],[data-phase="recall"]) .hud-label{color:var(--primary-glow)}
 #arenaPhase[data-phase="fever"] .arena-phase-meter i{background:var(--gold)}
@@ -59,6 +76,13 @@
 .mode-preview--klassik .preview-object--3,.mode-preview--klassik .preview-object--4{bottom:9%}
 .mode-preview--klassik .preview-sample{position:absolute;left:36%;top:34%;width:28%;height:32%}
 .preview-sample svg{width:100%;height:100%}
+.preview-print{position:absolute;inset:0 auto auto 1px;padding:0 1px;background:var(--surface);color:var(--text);font:700 .5rem/1 monospace}
+@media(orientation:portrait) and (max-width:699px){
+  .mode-preview--klassik .preview-sample{left:34%;top:6%;width:32%;height:33%}
+  .mode-preview--klassik .preview-object{width:36%;height:21%;padding:1%}
+  .mode-preview--klassik .preview-object--1,.mode-preview--klassik .preview-object--2{top:49%}
+  .mode-preview--klassik .preview-object--3,.mode-preview--klassik .preview-object--4{bottom:5%}
+}
 .mode-preview .preview-recall,.mode-preview .preview-sequence i{box-shadow:inset 0 1px #ffffff24,0 4px 10px #0005}
 
 /* Real mesh chassis replace only neutral DOM skins on supported high quality.
@@ -86,13 +110,6 @@
 #game .pause-panel{max-height:calc(100% - 20px);overflow-y:auto;overscroll-behavior:contain}
 #game .pause-panel>*{flex-shrink:0}
 #results .results-panel{position:relative;border-color:var(--outline);border-radius:24px;box-shadow:inset 0 1px #ffffff20,0 20px 60px #0005}
-.pause-world>.mode-preview{width:100%;height:100%}
-.pause-world .preview-object{filter:none}
-.pause-world .preview-equation{font-size:18px}
-.pause-world .preview-question,.pause-world .preview-recall{font-size:26px}
-.pause-world .preview-ink{font-size:24px}
-.pause-world .preview-sequence i{font-size:12px}
-.pause-world .preview-arrows{font-size:14px;gap:2px}
 #results .res-item{background:var(--surface);border:1px solid var(--outline-subtle);box-shadow:inset 0 1px #ffffff12;border-radius:13px}
 #results .results-details{border:1px solid var(--outline);border-radius:14px;background:var(--surface);padding:0 12px}
 #results .results-details>summary{color:var(--text-dim);min-height:46px;display:list-item;padding:13px 2px}
@@ -105,9 +122,6 @@
 #resContinue{box-shadow:inset 0 1px #ffffff14}
 .round-cue-card{background:var(--surface);box-shadow:inset 0 1px #ffffff20,0 12px 40px #0004}
 #roundCueArt{display:block;width:88px;height:66px}
-#roundCueArt .preview-equation,#roundCueArt .preview-ink{font-size:23px}
-#roundCueArt .preview-question,#roundCueArt .preview-recall{font-size:28px}
-#roundCueArt .preview-sequence i{font-size:12px}
 #settings .setting-group{background:linear-gradient(145deg,color-mix(in srgb,var(--card) 94%,var(--text)),var(--surface) 68%);box-shadow:inset 0 1px #ffffff1c;border-radius:18px;border-color:var(--outline);padding-inline:16px}
 #settings .setting-group legend{padding:0 8px;font-size:.83rem;letter-spacing:.04em;color:var(--text-dim)}
 #settings .settings-nav button{background:var(--surface);border-radius:12px;box-shadow:inset 0 1px #ffffff10}

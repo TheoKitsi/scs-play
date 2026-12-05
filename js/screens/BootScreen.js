@@ -77,8 +77,8 @@ export async function boot(showHome, showAuth, showGarden) {
   setText('#bootStatus', t('boot_ready'));
   if (typeof audio.bootJingle === 'function') audio.bootJingle();
 
-  /* Register service worker */
-  if ('serviceWorker' in navigator) {
+  /* The APK already serves offline assets and updates them as a unit. */
+  if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 

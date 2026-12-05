@@ -8,6 +8,7 @@ import app                   from '../appState.js';
 import { applyMotionPreference } from '../helpers/perfMode.js';
 import { livingArena } from '../helpers/livingArena.js';
 import { cancelHaptics } from '../helpers/haptics.js';
+import { closeModal, openModal } from '../helpers/modal.js';
 
 let _settingsBack = null;
 let _backLabelKey = 'nav_back_home';
@@ -61,8 +62,11 @@ function syncPresentationControls() {
     url.searchParams.set('lang', getLanguage());
     url.searchParams.set('from', 'settings');
     link.href = url.href;
-    const newTab = getLanguage() === 'de' ? 'öffnet in neuem Tab' : 'opens in a new tab';
-    link.setAttribute('aria-label', `${link.textContent} (${newTab})`);
+    if (window.Capacitor?.isNativePlatform?.()) link.removeAttribute('aria-label');
+    else {
+      const newTab = getLanguage() === 'de' ? 'öffnet in neuem Tab' : 'opens in a new tab';
+      link.setAttribute('aria-label', `${link.textContent} (${newTab})`);
+    }
   });
 }
 
@@ -141,6 +145,36 @@ export function showSettings(fromPause, showHome, showPausedGame) {
 
 export function bindSettings(showHome) {
   const { save, audio } = app;
+  if (window.Capacitor?.isNativePlatform?.()) {
+    $('.settings-local-data').dataset.i18n = 'settings_local_app_data';
+    $('.legal-links').addEventListener('click', event => {
+      const link = event.target.closest('a');
+      if (!link) return;
+      event.preventDefault();
+      const panel = document.createElement('div');
+      panel.className = 'legal-reader';
+      panel.setAttribute('aria-label', link.textContent);
+      const frame = document.createElement('iframe');
+      frame.title = link.textContent;
+      frame.tabIndex = 0;
+      const close = () => { closeModal(panel); panel.remove(); };
+      frame.addEventListener('load', () => {
+        const doc = frame.contentDocument;
+        doc?.querySelectorAll('[data-legal-back]').forEach(back => {
+          back.onclick = event => { event.preventDefault(); close(); };
+        });
+        doc?.addEventListener('keydown', event => {
+          if (event.key === 'Escape') { event.preventDefault(); close(); }
+        });
+      });
+      const url = new URL(link.href);
+      url.searchParams.delete('from');
+      frame.src = url.href;
+      panel.append(frame);
+      document.body.append(panel);
+      openModal(panel, { returnFocus: link, initialFocus: 'iframe', onDismiss: close });
+    });
+  }
   $('#btnSettingsRetrySave').setAttribute('aria-describedby', 'settingsSaveStatus');
   for (const row of $$('#settings .setting-row')) {
     const input = row.querySelector('input, select');

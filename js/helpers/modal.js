@@ -4,10 +4,30 @@ const FOCUSABLE = [
   'input:not([disabled]):not([type="hidden"])',
   'select:not([disabled])',
   'textarea:not([disabled])',
+  'summary',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
 const stack = [];
+const isolated = new Set();
+
+// Only the current dialog owns background isolation. An upper sheet may be
+// attached to body while its opener is inside a screen (e.g. sharing a win).
+function releaseBackground() {
+  for (const el of isolated) el.inert = false;
+  isolated.clear();
+}
+
+function isolateBackground(element) {
+  for (let node = element; node && node !== document.body; node = node.parentElement) {
+    for (const sibling of node.parentElement?.children || []) {
+      if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
+        sibling.inert = true;
+        isolated.add(sibling);
+      }
+    }
+  }
+}
 
 function getFocusable(modal) {
   return [...modal.querySelectorAll(FOCUSABLE)].filter(el => {
@@ -58,10 +78,11 @@ export function openModal(element, options = {}) {
   const existing = stack.find(entry => entry.element === element);
   if (existing) return true;
 
-  const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  // WebKit can activate a button without focusing it.
+  const returnFocus = options.returnFocus ?? document.activeElement;
+  releaseBackground();
   const previous = topEntry();
-  if (previous) {
-    previous.element.inert = true;
+  if (previous && !previous.element.contains(element)) {
     previous.element.setAttribute('aria-hidden', 'true');
   }
 
@@ -71,7 +92,6 @@ export function openModal(element, options = {}) {
     onDismiss: options.onDismiss,
     canDismiss: options.canDismiss,
     addedTabIndex: !element.hasAttribute('tabindex'),
-    inerted: [...(element.parentElement?.children || [])].filter(sibling => sibling !== element && !sibling.inert),
   };
   stack.push(entry);
 
@@ -82,14 +102,14 @@ export function openModal(element, options = {}) {
   element.setAttribute('aria-hidden', 'false');
   if (entry.addedTabIndex) element.setAttribute('tabindex', '-1');
   element.classList.add('active');
-  entry.inerted.forEach(sibling => { sibling.inert = true; });
+  isolateBackground(element);
 
   requestAnimationFrame(() => {
     if (topEntry() !== entry) return;
     const initial = options.initialFocus
       ? element.querySelector(options.initialFocus)
       : getFocusable(element)[0];
-    (initial || element).focus();
+    (initial && !initial.matches(':disabled') && !initial.closest('[hidden],[inert]') ? initial : element).focus();
   });
   return true;
 }
@@ -108,23 +128,24 @@ export function closeModal(element, { restoreFocus = true } = {}) {
 
   const wasTop = index === stack.length - 1;
   const [entry] = stack.splice(index, 1);
+  releaseBackground();
   element.classList.remove('active');
   element.inert = true;
   element.hidden = true;
   element.setAttribute('aria-hidden', 'true');
-  entry.inerted.forEach(sibling => { sibling.inert = false; });
   if (entry.addedTabIndex) element.removeAttribute('tabindex');
 
   const top = topEntry();
-  if (wasTop && top) {
-    top.element.hidden = false;
-    top.element.inert = false;
+  if (top) {
     top.element.setAttribute('aria-hidden', 'false');
+    if (!wasTop && element.contains(top.returnFocus)) top.returnFocus = entry.returnFocus;
+    isolateBackground(top.element);
   }
   if (restoreFocus) {
     requestAnimationFrame(() => {
-      if (wasTop && top) {
-        if (top.element.contains(entry.returnFocus)) entry.returnFocus.focus();
+      if (!wasTop || topEntry() !== top) return;
+      if (top) {
+        if (top.element.contains(entry.returnFocus) && !entry.returnFocus.matches(':disabled') && !entry.returnFocus.closest('[hidden],[inert]')) entry.returnFocus.focus();
         else (getFocusable(top.element)[0] || top.element).focus();
       } else if (!top && entry.returnFocus?.isConnected) {
         entry.returnFocus.focus();

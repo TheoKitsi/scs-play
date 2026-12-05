@@ -5,6 +5,7 @@
    Competition progress tracking
    ═══════════════════════════════════════ */
 import { CONFIG } from './config.js';
+import { challengeDay, recordRuleset } from './game/roundRules.js';
 import { getLanguage } from './i18n.js';
 import { isModeUnlocked as isModeUnlockedByData } from './helpers/modeUnlockHelper.js';
 import { ensureProgression, getRoundRewards, isQualifiedRound, recordRoundProgress, DAILY_REWARD } from './services/ProgressionService.js';
@@ -360,7 +361,7 @@ export class SaveService {
     this.data[key].sort((a, b) => b.score - a.score);
     this.data[key] = this.data[key].slice(0, 50);
 
-    const ruleset = stats.isDaily ? `daily_${new Date().toISOString().slice(0, 10)}` : (stats.playType || 'blitz');
+    const ruleset = recordRuleset(stats);
     const scopedPBKey = `pb_${stats.mode}_${ruleset}`;
     const previousPB = this.data[scopedPBKey] ?? (stats.isDaily ? 0 : Math.max(0,
       ...this.data[key].filter(score => score !== entry && !score.isDaily && score.playType === ruleset).map(score => score.score || 0)));
@@ -412,10 +413,10 @@ export class SaveService {
 
     recordRoundProgress(this.data, stats);
     if (stats.isDaily && rewards.qualified) {
-      const dayKey = today;
+      const dayKey = stats.dailyKey || today;
       const existing = this.data.dailyChallenges[dayKey];
       if (!existing || stats.score > existing.score) {
-        this.data.dailyChallenges[dayKey] = { score: stats.score, mode: stats.mode };
+        this.data.dailyChallenges[dayKey] = { ...existing, score: stats.score, mode: stats.mode };
       }
     }
     const result = { isNewPB, leveledUp, newLevel: this.data.level, xpEarned: effectiveXP, fireEarned, modeLeveledUp, modeLevel: this.data[modeLevelKey] || 0, qualified: rewards.qualified };
@@ -494,6 +495,8 @@ export class SaveService {
   }
 
   async completeCompetitionLevel(level, stars) {
+    if (!Number.isInteger(level) || !Number.isInteger(stars) || level < 0 ||
+        level >= CONFIG.COMPETITION_LEVELS || level > this.getCompetitionLevel()) return false;
     const safeLevel = Math.max(0, Math.min(CONFIG.COMPETITION_LEVELS - 1, Math.trunc(level)));
     const safeStars = Math.max(0, Math.min(3, Math.trunc(stars)));
     if (safeStars < 1) return false;
@@ -506,7 +509,7 @@ export class SaveService {
     this.data.competitionStars[safeLevel] = Math.max(prev, safeStars);
 
     /* Unlock Ultra through competition (all 10 levels) */
-    this.data.ultraUnlockedViaCompetition = this.data.competitionStars
+    this.data.ultraUnlockedViaCompetition ||= this.data.competitionStars
       .slice(0, CONFIG.COMPETITION_LEVELS)
       .filter(value => value >= 1).length === CONFIG.COMPETITION_LEVELS;
     await this.save();
@@ -592,26 +595,21 @@ export class SaveService {
     return { current, needed, pct: Math.min(1, current / needed) };
   }
 
-  hasDailyToday() {
-    const d = new Date();
-    const key = `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
-    // Also check ISO format for legacy entries
-    const isoKey = d.toISOString().slice(0, 10);
-    return !!(this.data.dailyChallenges[key] || this.data.dailyChallenges[isoKey]);
+  _dailyRecord(day = challengeDay()) {
+    const legacy = day.split('-').map(Number).join('-');
+    return this.data.dailyChallenges[day] || this.data.dailyChallenges[legacy];
   }
-  getDailyScore() {
-    const d = new Date();
-    const key = `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
-    const isoKey = d.toISOString().slice(0, 10);
-    return (this.data.dailyChallenges[key]?.score || this.data.dailyChallenges[isoKey]?.score || 0);
-  }
+  hasDailyToday() { return Boolean(this._dailyRecord()); }
+  getDailyScore() { return this._dailyRecord()?.score || 0; }
 
   /* v23: Claim daily challenge rewards (escalating with streak) */
   async claimDailyReward(stats) {
-    const today = new Date().toISOString().slice(0, 10);
-    if (!stats?.isDaily || !isQualifiedRound(stats) || !this.hasDailyToday()) return null;
-    if (this.data._lastDailyRewardDate === today) return null;
-    this.data._lastDailyRewardDate = today;
+    if (!stats?.isDaily || !isQualifiedRound(stats)) return null;
+    const day = stats.dailyKey || challengeDay();
+    const record = this._dailyRecord(day);
+    if (!record || record.rewardClaimed || this.data._lastDailyRewardDate === day) return null;
+    record.rewardClaimed = true;
+    if (!this.data._lastDailyRewardDate || day > this.data._lastDailyRewardDate) this.data._lastDailyRewardDate = day;
     this.data.fire = (this.data.fire || 0) + DAILY_REWARD.fire;
     const reward = await this.grantXP(DAILY_REWARD.xp);
     return { ...DAILY_REWARD, ...reward };
