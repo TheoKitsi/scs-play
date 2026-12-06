@@ -19,8 +19,8 @@ function unit(from, to) {
 }
 function offset(from, dx, dy) { return { x: from.x + dx, y: from.y + dy }; }
 
-async function check(mode, lang) {
-  const page = await browser.newPage({ viewport: { width: 360, height: 640 }, locale: lang,
+async function check(mode, lang, width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, locale: lang,
     isMobile: true, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
   try {
     const cdp = await page.context().newCDPSession(page);
@@ -32,7 +32,16 @@ async function check(mode, lang) {
     }
     async function expectInput(expected, action, label) {
       await action();
-      assert.deepEqual(await page.evaluate(() => inputLog.splice(0)), expected, `${mode}: ${label}`);
+      const actual = await page.evaluate(() => inputLog.splice(0));
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+        console.error(await page.evaluate(async () => {
+          const { default: { swipe } } = await import('/js/appState.js');
+          return { start: [swipe._sx, swipe._sy], deckBelow: swipe._deckBelow,
+            targets: swipe._hitRects?.map(({dir, rect}) => [dir, rect.toJSON()]),
+            viewport: [innerWidth, innerHeight, visualViewport.scale, visualViewport.offsetLeft, visualViewport.offsetTop] };
+        }));
+      }
+      assert.deepEqual(actual, expected, `${mode} ${width}×${height}: ${label}`);
     }
     async function center(selector) {
       const r = await page.locator(selector).boundingBox();
@@ -72,11 +81,7 @@ async function check(mode, lang) {
     });
 
     if (decks.includes(mode) || mode === 'wissen') {
-      const sizes = mode === 'wissen' ? [[411, 891], [360, 640]] : [[320, 568], [360, 640], [1024, 768]];
-      for (const [width, height] of sizes) {
         const deckBelow = mode === 'wissen' ? height >= 720 : width < 700;
-        await page.setViewportSize({ width, height });
-        await page.clock.runFor(32);
         const from = await center('#centerPlatform');
         const rays = {};
         const state = await page.evaluate(() => __SCS_QA__.gameState());
@@ -98,7 +103,6 @@ async function check(mode, lang) {
         } else {
           await expectInput([['answer', 'ul']], () => stroke(from, offset(from, -36, -3)), 'shallow classic upper-left quadrant');
         }
-      }
     }
     if (mode === 'fokus') {
       const from = await center('#centerPlatform');
@@ -145,6 +149,8 @@ async function check(mode, lang) {
 
 try {
   for (const [i, mode] of [...decks, 'beginner', 'expert', 'wissen', 'sequenz', 'stroop', 'fokus', 'chaos'].entries()) {
-    await check(mode, i % 2 ? 'en' : 'de');
+    const sizes = decks.includes(mode) ? [[320, 568], [360, 640], [1024, 768]]
+      : mode === 'wissen' ? [[411, 891], [360, 640]] : [[360, 640]];
+    for (const [width, height] of sizes) await check(mode, i % 2 ? 'en' : 'de', width, height);
   }
 } finally { await browser.close(); await server.close(); }
