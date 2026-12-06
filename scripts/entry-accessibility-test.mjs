@@ -61,6 +61,11 @@ try {
   await page.locator('#hub [data-action=looks]').tap();
   await page.locator('[data-preview-id=default]').first().tap();
   await pinch(page, client, '#designPreviewNote');
+  // Reading the magnified note can move the action below the visual viewport.
+  // Bring it back into view without resetting the pinch scale.
+  await page.locator('#btnCloseDesignPreview').evaluate(button =>
+    button.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}));
+  assert.ok(await page.evaluate(() => visualViewport.scale > 1.05));
   // CDP input positions are relative to the magnified visual viewport.
   const closePoint = await page.locator('#btnCloseDesignPreview').evaluate(button => {
     const r = button.getBoundingClientRect();
