@@ -330,7 +330,8 @@ try {
         assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().backend), 'canvas');
         assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().material), true);
         const pixel = await page.locator('.arcade-engine-layer canvas').evaluate(c => [...c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height * .68), 1, 1).data]);
-        assert.ok(pixel[2] > pixel[0] + 5 && Math.max(...pixel.slice(0, 3)) < 120 && Math.abs(pixel[3] - 168) <= 1, `Canvas fallback keeps the ocean tint and translucent coastal deck: ${pixel}`);
+        assert.ok(pixel[2] > pixel[0] + 5 && Math.max(...pixel.slice(0, 3)) < 120, `Canvas fallback keeps the ocean tint: ${pixel}`);
+        assert.equal(pixel[3], 255, 'The room must not show through the play surface in Canvas fallback');
         assert.deepEqual(errors, []);
         console.log(`PASS ${name}: Canvas-only ocean tint/pixel fixture`);
       } finally { await canvasContext.close(); }
