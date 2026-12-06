@@ -955,51 +955,6 @@ export class EffectsManager {
   }
 
   /* ══════════════════════════════════════
-     ACHIEVEMENT TOAST
-     ══════════════════════════════════════ */
-  achievementToast(text, category) {
-    const dur = CONFIG.TOAST_DURATION || 4500;
-    // create / locate toast container
-    let container = document.getElementById('toastContainer');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'toastContainer';
-      container.className = 'toast-container';
-      container.setAttribute('role', 'status');
-      container.setAttribute('aria-live', 'polite');
-      document.body.appendChild(container);
-    }
-
-    const el = document.createElement('div');
-    el.className = 'achievement-toast';
-    if (category) el.classList.add(`cat-${category}`);
-    el.style.setProperty('--toast-dur', dur + 'ms');
-    el.style.animationDuration = dur + 'ms';
-    el.innerHTML = `<span class="toast-icon"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-trophy"></use></svg></span><span class="toast-text">${text}</span>`;
-    this._appendNode(container, el);
-
-    // Tap to dismiss
-    el.addEventListener('click', () => {
-      el.style.transition = 'opacity 0.25s, transform 0.25s';
-      el.style.opacity = '0';
-      el.style.transform = 'translateX(100px)';
-      setTimeout(() => this._removeNode(el), 300);
-    });
-
-    // keep at most 3 toasts stacked
-    while (container.children.length > 3) container.removeChild(container.firstChild);
-
-    // If reduced-motion is enabled, avoid animation reliance and remove by timeout
-    if (this.reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el.classList.add('reduced');
-      setTimeout(() => this._removeNode(el), Math.max(1200, dur));
-    } else {
-      // remove after animation completes
-      el.addEventListener('animationend', () => this._removeNode(el));
-    }
-  }
-
-  /* ══════════════════════════════════════
      XP PULSE + CENTER PULSE
      ══════════════════════════════════════ */
   xpPulse(el) {

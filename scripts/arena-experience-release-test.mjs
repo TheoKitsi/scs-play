@@ -16,13 +16,99 @@ const reports = [];
 const modes = (process.env.SCS_ARENA_MODES || 'klassik,beginner,expert,mathe,wissen,memo,sequenz,stroop,fokus,chaos').split(',');
 const smallPhone = { width: 320, height: 568 };
 
+async function checkFocusKeys(page) {
+  const arrowKeys = { 0: 'ArrowRight', 90: 'ArrowDown', 180: 'ArrowLeft', 270: 'ArrowUp' };
+  const positionKeys = { ul: 'KeyQ', ur: 'KeyE', dl: 'KeyZ', dr: 'KeyC' };
+  const numpadKeys = { ul: 'Numpad7', ur: 'Numpad9', dl: 'Numpad1', dr: 'Numpad3' };
+  const seen = new Set();
+  // Keep a real pad focused, as after a keyboard or mouse selection.
+  await page.locator('#game [data-content=fokus][data-dir=ul]').focus();
+  for (let n = 0; n < 40 && seen.size < 12; n++) {
+    const arrow = page.locator('#centerShape .fokus-center path');
+    const transform = await arrow.getAttribute('transform');
+    const [, angle] = /^rotate\((\d+) /.exec(transform);
+    const matchingPad = page.locator(`#game .corner-shape:has(path[transform="${transform}"])`);
+    const position = await matchingPad.getAttribute('data-dir');
+    const key = [arrowKeys[angle], positionKeys[position], numpadKeys[position]].find(k => !seen.has(k)) || arrowKeys[angle];
+    await page.keyboard.press(key);
+    assert.equal(await matchingPad.evaluate(el => el.classList.contains('corner-correct')), true, `${key} selects the displayed center arrow`);
+    seen.add(key);
+    await page.clock.runFor(600);
+  }
+  assert.equal(seen.size, 12, 'Four semantic arrows, four letter keys and four diagonal numpad keys accepted');
+}
+
+async function checkChaosSamples(page) {
+  const samples = await page.evaluate(() => {
+    const center = document.querySelector('#centerShape .chaos-shape');
+    const size = el => el.querySelector('svg').getBoundingClientRect().width;
+    const face = center.querySelector('[data-material-face]').getBoundingClientRect();
+    const corners = [...document.querySelectorAll('#game .chaos-corner-shape')];
+    return {
+      rule: document.querySelector('#game').dataset.focusRule,
+      size: size(center), face: Math.min(face.width, face.height),
+      match: size(corners.find(el => el.dataset.size === center.dataset.size)),
+      marked: [center, ...corners].every(el => {
+        const mark = getComputedStyle(el, '::after');
+        return mark.content !== 'none' && parseFloat(mark.borderBottomWidth) >= 2 &&
+          parseFloat(mark.borderLeftWidth) >= 2 && parseFloat(mark.borderRightWidth) >= 2;
+      }),
+      scale: ['tiny','small','medium','large'].map(s => size(corners.find(el => el.dataset.size === s))),
+    };
+  });
+  assert.ok(samples.scale.every((px, i) => px >= 32 && (!i || px - samples.scale[i - 1] >= 8)), `Four distinct, readable Chaos sizes: ${samples.scale}`);
+  if (samples.rule === 'size') {
+    assert.ok(samples.marked, 'All five size samples have visible measurement brackets');
+    assert.ok(Math.abs(samples.size - samples.match) < 1, 'Same size ruler on keys and plinth');
+  } else {
+    assert.ok(!samples.marked, 'Only the size rule needs measurement brackets');
+    assert.ok(samples.face >= 44, `Decisive ${samples.rule} face measures ${samples.face}px`);
+  }
+  return samples.rule;
+}
+
+async function finishThroughMisses(page, mode, capture) {
+  // Use real inputs and the engine's five round lives. No forced game-over,
+  // injected score or result fixture; only the presentation clock is stepped.
+  for (let misses = 0; misses < 5; misses++) {
+    let target;
+    for (let n = 0; n < 30 && !target; n++) {
+      await page.clock.runFor(100);
+      target = await page.evaluate(() => {
+        const { direction, stimulusAge } = __SCS_QA__.gameState();
+        return direction && stimulusAge >= 180
+          ? [...document.querySelectorAll('#game .corner-shape')].find(el => el.offsetWidth && el.dataset.dir !== direction)?.dataset.dir : null;
+      });
+    }
+    assert.ok(target, 'Each miss needs a new, open answer window');
+    await page.locator(`#game [data-dir="${target}"].corner-shape`).tap();
+    if (!misses) {
+      await page.clock.runFor(40);
+      const stamp = await page.locator('#game .corner-wrong').evaluate(el => getComputedStyle(el, '::after').content);
+      assert.match(stamp, /×/);
+      assert.equal(await page.locator('#gameNotice.visible').isVisible(), true);
+      assert.equal(await page.locator('#game .mode-metric:visible').count(), 0, 'Life notice owns its footer');
+      await capture('wrong');
+    }
+  }
+  await page.clock.runFor(650);
+  await page.locator('#results.active').waitFor();
+  const summary = await page.locator('#resSummary').innerText();
+  assert.match(summary, mode === 'memo' ? /Karten wiedergefunden: 1 \/ 6/ : /Rechnungen gelöst: 1 \/ 6/);
+  await capture('result');
+  await page.locator('#resDetails > summary').evaluate(el => el.click());
+  assert.equal(await page.locator('#resReview').isVisible(), true);
+  assert.match(await page.locator('#resMissSplit').innerText(), /Falsch gewählt: 5 · Ohne Eingabe: 0/);
+}
+
 // Run on the live task at the frozen playhead, before feedback replaces it.
 // Compare rendered lines, not the bounds of full-screen scenery/wrappers.
-async function checkPhoneTask(page, mode, phase) {
-  const issues = await page.evaluate(({ mode, phase, smallPhone }) => {
+async function checkTask(page, mode, phase) {
+  const viewportSize = page.viewportSize();
+  const issues = await page.evaluate(({ mode, phase, viewportSize }) => {
     const game = document.querySelector('#game.active');
     const issues = [];
-    if (innerWidth !== smallPhone.width || innerHeight !== smallPhone.height) issues.push(`Unexpected viewport: ${innerWidth}×${innerHeight}`);
+    if (innerWidth !== viewportSize.width || innerHeight !== viewportSize.height) issues.push(`Unexpected viewport: ${innerWidth}×${innerHeight}`);
     const visible = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const pads = [...game.querySelectorAll('.corner-shape')].filter(visible);
     if (pads.length !== (mode === 'expert' ? 8 : 4)) issues.push(`${pads.length} visible pads`);
@@ -47,7 +133,7 @@ async function checkPhoneTask(page, mode, phase) {
     // A pointer-transparent caption can still cover an answer. A wrapped quiz
     // line can extend beyond its decorative plinth without actually clipping.
     // Measure each text fragment against its clipping ancestors and other tasks.
-    const copy = [...game.querySelectorAll('#deckInstruction, #modeDetail, #gameNotice, #modeRuleLabel, #arenaPhaseLabel')];
+    const copy = [...game.querySelectorAll('#modeIndicator, #modeDetail, #gameNotice, #modeRuleLabel, .hud-score-group, #hudTimer')];
     if (!game.querySelector('#modeDetail')) issues.push('Missing shared #modeDetail host');
     // Status may intentionally share the plinth with a sequence counter. Its
     // text must clear the actual glyphs/shape, not an empty part of the plinth.
@@ -75,7 +161,7 @@ async function checkPhoneTask(page, mode, phase) {
           if (!r.width || !r.height) continue;
           hasText = true;
           const label = `${name(root)} "${node.textContent.trim()}"`;
-          if (outside(r, viewport)) issues.push(`${label} outside viewport`);
+          if (outside(r, viewport)) issues.push(`${label} outside viewport: x=${r.x}, y=${r.y}, w=${r.width}, h=${r.height}`);
           for (let parent = el; parent && parent !== game; parent = parent.parentElement) {
             const style = getComputedStyle(parent), box = parent.getBoundingClientRect();
             if ((/hidden|clip|auto|scroll/.test(style.overflowX) && (r.left < box.left - 1 || r.right > box.right + 1)) ||
@@ -91,11 +177,11 @@ async function checkPhoneTask(page, mode, phase) {
           occupied.push({ root, r });
         }
       }
-      if (mode === 'wissen' && controls.includes(root) && !hasText) issues.push(`${name(root)} has no visible quiz text`);
+      if (['mathe','wissen'].includes(mode) && controls.includes(root) && !hasText) issues.push(`${name(root)} has no visible task text`);
     }
     return issues;
-  }, { mode, phase, smallPhone });
-  assert.deepEqual(issues, [], `${mode}/${phase} at 320×568: task must remain readable and reachable`);
+  }, { mode, phase, viewportSize });
+  assert.deepEqual(issues, [], `${mode}/${phase} at ${viewportSize.width}×${viewportSize.height}: task must remain readable and reachable`);
 }
 
 try {
@@ -119,6 +205,22 @@ try {
               }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
             });
             const page = await context.newPage();
+            const checkRound = !baseline && viewport.width === 360 && ['memo', 'mathe'].includes(mode);
+            if (checkRound) await page.emulateMedia({ reducedMotion: 'reduce' });
+            const capture = async step => {
+              if (out) await page.screenshot({ path: resolve(out, `${engine}-${page.viewportSize().width}-${mode}-${step}.png`) });
+            };
+            const checkEnlargedDialog = async (selector, step) => {
+              await page.setViewportSize(smallPhone);
+              await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+              await page.clock.runFor(64);
+              const dialog = page.locator(selector);
+              const horizontalOverflow = await dialog.evaluate(el => el.scrollWidth - el.clientWidth);
+              assert.ok(horizontalOverflow <= 1, `${step} reflows on a narrow phone`);
+              await capture(`${step}-large-type`);
+              await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+              await page.setViewportSize(viewport);
+            };
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));
             await page.goto(`${base}?view=arcade`, { waitUntil: 'networkidle' });
@@ -146,22 +248,40 @@ try {
             if (await page.locator('#modeInstructionOverlay.active').count()) await page.evaluate(() => document.querySelector('#btnStartAfterInstruction').click());
             let started = false;
             let sawWatch = false;
+            let briefing = '';
             for (let i = 0; i < 100; i++) {
               await page.evaluate(() => {
                 document.querySelector('#modeInstructionOverlay.active #btnStartAfterInstruction')?.click();
                 document.querySelector('#tutorial.active #btnTutorialSkip')?.click();
               });
               await page.clock.runFor(100);
+              if (checkRound && !briefing && await page.locator('#countdownOverlay.active #countdownNum:visible').count()) {
+                briefing = await page.locator('.round-count-guide').innerText();
+                assert.equal(await page.locator('#countdownOverlay[aria-live], #countdownOverlay [aria-live]').count(), 1);
+                assert.equal(await page.locator('#countdownNum').getAttribute('role'), 'timer');
+                 await capture('countdown');
+                 await checkEnlargedDialog('#countdownOverlay', 'countdown');
+                assert.ok(briefing && await page.locator('#countdownNum').innerText(), 'Visible countdown needs a rule and number');
+              }
               if (!baseline && !sawWatch && mode === 'memo' && await page.locator('#resonanceStage[data-phase="watch"]').count()) {
                 sawWatch = true;
+                assert.match(await page.locator('#deckInstruction').innerText(), /Merk dir/);
+                if (checkRound) await capture('watch');
                 if (viewport.width === 360) {
                   await page.setViewportSize(smallPhone);
-                  await checkPhoneTask(page, mode, 'watch');
+                  await checkTask(page, mode, 'watch');
                   await page.setViewportSize(viewport);
                 }
               }
               started = await page.evaluate(mode => __SCS_QA__.gameState().running &&
                 (mode === 'sequenz' ? document.querySelector('.sequenz-flash') != null : __SCS_QA__.gameState().stimulusId != null), mode);
+              if (!baseline && mode === 'mathe' && await page.evaluate(() => __SCS_QA__.gameState().running)) {
+                assert.ok(started, 'Math opens directly on the first playable equation');
+                assert.match((await page.locator('#centerShape .math-eq').innerText()).trim(), /^\d+ [+\u2212×÷] \d+$/);
+                assert.equal(await page.locator('#game .corner-shape:visible .corner-text').count(), 4);
+                await checkTask(page, mode, 'first');
+                await capture('first');
+              }
               if (started) break;
             }
             assert.ok(started, `${mode}: real start/countdown reaches a live task`);
@@ -194,11 +314,52 @@ try {
               assert.equal(view.mode, mode);
               assert.equal(view.overlay, 0, 'No central WATCH/GO or fever celebration obscures tasks');
               assert.ok(view.phase && view.label);
+              assert.equal(await page.locator('#game :is(#deckInstruction,#modeRuleLabel):visible').count(), 1, 'One live task instruction');
+              if (['memo', 'sequenz'].includes(mode)) {
+                assert.equal(view.label, 'Faktor');
+                assert.equal(await page.locator('#gameNotice.visible[data-kind=memory]').count(), 0);
+              }
+              if (checkRound) {
+                assert.ok(briefing, 'Normal start passes through countdown');
+                await page.locator('#btnPause').tap();
+                await page.locator('#pauseOverlay.active').waitFor();
+                const rule = await page.locator('.pause-rule').innerText();
+                assert.equal(rule, mode === 'memo' ? 'Wo war das Symbol?' : briefing);
+                 await capture('pause');
+                 await checkEnlargedDialog('#pauseOverlay .pause-panel', 'pause');
+                await page.locator('#btnResume').tap();
+                assert.equal(await page.locator('#pauseOverlay.active').count(), 0);
+              }
+              if (mode === 'mathe') {
+                const sizes = await page.evaluate(() => ['.math-eq', '.corner-shape[data-content=math] .corner-text', '#modeRuleLabel'].map(s =>
+                  parseFloat(getComputedStyle(document.querySelector(s)).fontSize)));
+                assert.ok(sizes[0] > sizes[1] && sizes[1] >= sizes[2] * 1.8, `Task, answer, guide font hierarchy: ${sizes}`);
+                reports.at(-1).fontPx = sizes;
+              }
               const phone = viewport.width === 360;
               if (phone) {
                 await page.setViewportSize(smallPhone);
-                await checkPhoneTask(page, mode, view.phase);
+                await page.waitForFunction(height => document.querySelector('#game').clientHeight === height, smallPhone.height, { polling: 30, timeout: 3000 });
+                await checkTask(page, mode, view.phase);
+                if (mode === 'chaos') await checkChaosSamples(page);
+                await capture('task');
               }
+              await page.emulateMedia({ reducedMotion: 'reduce' });
+              await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+              for (const size of phone ? [viewport, smallPhone] : [viewport]) {
+                if (phone) await page.setViewportSize(size);
+                await page.waitForFunction(height => document.querySelector('#game').clientHeight === height, size.height, { polling: 30, timeout: 3000 });
+                // Resize clears the canvas before its coalesced measurement
+                // wakes Phaser. Allow the measurement and the next capped
+                // render to finish, including on the 30-FPS fallback.
+                await page.clock.runFor(80);
+                await capture('large-type');
+                await checkTask(page, mode, view.phase);
+                if (mode === 'chaos') await checkChaosSamples(page);
+              }
+              await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+              if (!checkRound) await page.emulateMedia({ reducedMotion: 'no-preference' });
+              await page.clock.runFor(32);
               const answer = async dir => {
                 const pad = page.locator(`#game .corner-shape[data-dir="${dir}"]`);
                 if (!phone) return pad.evaluate(el => el.click());
@@ -220,7 +381,7 @@ try {
                 await page.emulateMedia({ reducedMotion: 'no-preference' });
                 for (let i = 0; i < 100 && !await page.locator('#resonanceStage[data-phase="recall"]').count(); i++) await page.clock.runFor(100);
                 assert.equal(await page.locator('#resonanceStage[data-phase="recall"]').count(), 1);
-                if (phone) await checkPhoneTask(page, mode, 'recall');
+                if (phone) await checkTask(page, mode, 'recall');
                 const watched = await page.evaluate(() => __watchedDirections);
                 assert.equal(watched.length, 3, 'Watch cues remain distinct, including repeated directions');
                 for (const direction of watched) {
@@ -244,6 +405,11 @@ try {
                   state: __SCS_QA__.gameState() }));
                 assert.equal(hit.state.correct, 1, `${mode}: a normal answer drives feedback ${JSON.stringify({ before: state, hit })}`);
                 assert.ok(['good', 'perfect', 'bonus'].includes(hit.kind));
+                if (checkRound) {
+                  await page.clock.runFor(40);
+                  assert.match(await page.locator('#game .corner-correct').evaluate(el => getComputedStyle(el, '::after').content), /✓/);
+                  await capture('correct');
+                }
                 if (mode === 'memo') {
                   const badge = await page.locator('#game .memo-covered.corner-correct').evaluate(el => {
                     const style = getComputedStyle(el, '::after');
@@ -255,8 +421,34 @@ try {
                   assert.ok(Math.abs(badge.width - badge.slot) <= 1, 'Covered-memory answer feedback stays centered, not in a conflicting corner badge');
                 }
                 await page.clock.runFor(500);
+                if (phone && mode === 'fokus') await checkFocusKeys(page);
+                if (phone && mode === 'chaos') {
+                  await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+                  let matched = false;
+                  for (let n = 0; n < 40 && !matched; n++) {
+                    const state = await page.evaluate(() => __SCS_QA__.gameState());
+                    let chosen = state.direction;
+                    if (await page.locator('#centerShape .chaos-shape').count() && await checkChaosSamples(page) === 'size') {
+                      await capture('size-comparison');
+                      const sample = await page.locator('#centerShape .chaos-shape svg').boundingBox();
+                      chosen = await page.locator('#game .chaos-corner-shape svg').evaluateAll((svgs, width) =>
+                        svgs.find(svg => Math.abs(svg.getBoundingClientRect().width - width) < 1).closest('button').dataset.dir, sample.width);
+                      matched = true;
+                    }
+                    await answer(chosen);
+                    assert.equal(await page.evaluate(() => __SCS_QA__.gameState().correct), state.correct + 1);
+                    await page.clock.runFor(600);
+                  }
+                  assert.ok(matched, 'Real touch correctly matched the plinth to a key by rendered size');
+                  await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+                }
               }
-              if (phone) await page.setViewportSize(viewport);
+              if (phone) {
+                await page.setViewportSize(viewport);
+                // Chromium can deliver the dynamic viewport resize after the
+                // DevTools command resolves (not on the virtual game clock).
+                await page.waitForFunction(height => document.querySelector('#game').clientHeight === height, viewport.height, { polling: 30, timeout: 3000 });
+              }
               assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#game .corner-shape,#centerPlatform')].filter(el => el.offsetParent).map(el => {
                 const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height];
               })), geometry, 'Phases/confirmation never move hit rectangles');
@@ -271,6 +463,11 @@ try {
                 return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
               });
               assert.ok(reflow, 'Enlarged phase status stays within a narrow viewport');
+              if (checkRound) {
+                await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+                await page.setViewportSize(viewport);
+                await finishThroughMisses(page, mode, capture);
+              }
             }
             assert.deepEqual(errors, []);
           } finally { await context.close(); }

@@ -1,6 +1,6 @@
 const FOCUSABLE = [
   'button:not([disabled]):not([hidden])',
-  '[href]',
+  'a[href], area[href], iframe',
   'input:not([disabled]):not([type="hidden"])',
   'select:not([disabled])',
   'textarea:not([disabled])',
@@ -32,7 +32,7 @@ function isolateBackground(element) {
 function getFocusable(modal) {
   return [...modal.querySelectorAll(FOCUSABLE)].filter(el => {
     const style = getComputedStyle(el);
-    return !el.matches(':disabled,[tabindex="-1"]') && !el.closest('[inert],[hidden]') &&
+    return el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert],[hidden],[aria-hidden="true"]') &&
       el.getClientRects().length > 0 && style.visibility !== 'hidden';
   });
 }

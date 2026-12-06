@@ -18,6 +18,7 @@ import { AudioManager }     from './audio.js';
 import { AuthService }      from './auth.js';
 import { SaveService }      from './save.js';
 import { GameEngine }       from './game/GameEngine.js';
+import { prismProgress }    from './services/PrismProgress.js';
 import { shareScore }       from './services/ShareService.js';
 import { bindMicroFeedback } from './helpers/microFeedback.js';
 import { ModeMastery }      from './game/ModeMastery.js';
@@ -26,16 +27,14 @@ import app                  from './appState.js';
 /* ─── Screens ─── */
 import { applyLoadedSave, boot } from './screens/BootScreen.js';
 import { bindAuth }         from './screens/AuthScreen.js';
-import { showHome, updateModeSelector, updatePlayTypeSelector }
+import { showHome, openModePicker, focusDailyActions, updateModeSelector, updatePlayTypeSelector }
                             from './screens/HomeScreen.js';
-import { getBodyFx }        from './services/EffectsService.js';
+import { showStatusToast }  from './services/EffectsService.js';
 import { showTutorial, tutorialNext, tutorialPrev, tutorialFinish }
                             from './screens/TutorialScreen.js';
 import { showResults, showContinuePrompt, doContinue, declineContinue,
          wasLastGameGood }
                             from './screens/ResultsScreen.js';
-import { showSettings, bindSettings, backFromSettings }
-                            from './screens/SettingsScreen.js';
 import { bindWheel, updateWheelCard }
                             from './screens/WheelScreen.js';
 
@@ -54,7 +53,7 @@ initPwaInstallPrompt();
 
 /* ═══════ Stat tooltips ═══════ */
 function _showTooltip(i18nKey, el) {
-  getBodyFx().achievementToast(t(i18nKey));
+  showStatusToast(t(i18nKey));
   app.audio.tap();
   if (el) { el.classList.add('stat-tapped'); setTimeout(() => el.classList.remove('stat-tapped'), 300); }
 }
@@ -76,6 +75,8 @@ let trialReturnMode = null;
 let quickSelection = null;
 let hubSection = 'play', catalog = new URL(location.href).searchParams.get('view') === 'arcade';
 let hubTicket = 0;
+let hubOpener = null, profileFromSettings = false;
+let catalogOpener = null;
 const profileEntry = { avatarSelect: '#btnAvatar', engagementReport: '#btnEngagementReport' };
 async function openShelf(load, render, title) {
   const from = app.currentScreen, ticket = ++hubTicket;
@@ -88,26 +89,83 @@ async function openShelf(load, render, title) {
 }
 const showAchievements = () => openShelf(()=>import('./screens/AchievementsScreen.js'),m=>m.showAchievements(),'achievements_short');
 const showLeaderboard = () => openShelf(()=>import('./screens/LeaderboardScreen.js'),m=>m.showLeaderboard(),'leaderboard');
-const goHub = async (section = 'play') => {
+function currentDockTab() {
+  if (app.currentScreen === 'hub') return hubSection;
+  return app.currentScreen === 'prism' && $('#prism').dataset.pwView === 'map' ? 'worlds' : null;
+}
+
+// Only a committed dock selection adds an entry. showScreen can then reuse
+// that entry, including when a browser Back/Forward restores the same tab.
+function pushDockTab(tab) {
+  const origin = currentDockTab();
+  if (!origin || origin === tab) return;
+  const state = { ...history.state };
+  if (state.scsTab !== origin) {
+    state.scsTab = origin;
+    state.scsTabParent = null;
+  }
+  if (origin === 'worlds' || tab === 'worlds') state.scsWorldMenu = catalog ? 'arcade' : hubSection;
+  history.replaceState(state, '', location.href);
+  history.pushState({ ...state, scsScreen: tab === 'worlds' ? 'prism' : 'hub',
+    scsTab: tab, scsTabParent: origin }, '', location.href);
+}
+
+const goHub = async (section = 'play', focusAction = null, dockSelection = false) => {
   const ticket = ++hubTicket, from = app.currentScreen;
-  const { showPlayHub } = await import('./screens/PlayHub.js');
+  let screen;
+  try {
+    screen = await import('./screens/PlayHub.js');
+  } catch {
+    if (ticket !== hubTicket || from !== app.currentScreen) return;
+    if (from === 'boot') {
+      catalog = true; hubSection = section;
+      showHome();
+    }
+    const retry = await appDialog({ title: t('home'), message: t('error_network'),
+      confirmLabel: t('retry'), cancelLabel: t('dialog_cancel') });
+    if (retry && ticket === hubTicket) {
+      // Browsers memoize failed module fetches for the life of the document.
+      // Start a fresh document at the requested destination on explicit retry.
+      const url = new URL(location.href);
+      url.searchParams.delete('prism');
+      url.searchParams.set('view', section);
+      if (url.href === location.href) location.reload();
+      else location.assign(url.href);
+    }
+    return;
+  }
   if (ticket !== hubTicket || from !== app.currentScreen) return;
-  catalog = false; hubSection = section;
-  showPlayHub(section, (action, last) => {
-    if (action === 'catalog') { catalog = true; showHome(); }
-    else if (action === 'worlds') navPrism();
+  if (dockSelection) pushDockTab(section);
+  if (history.state?.scsScreen !== 'hub' || history.state?.scsTab !== section) {
+    history.replaceState({ ...history.state, scsTab: section, scsTabParent: null }, '', location.href);
+  }
+  catalog = false; hubSection = section; hubOpener = null;
+  screen.showPlayHub(section, (action, last) => {
+    hubOpener = action;
+    if (action === 'catalog' || action === 'today') {
+      catalog = true; catalogOpener = null; showHome();
+      if (action === 'catalog') openModePicker(() => goHub(section, action));
+      else requestAnimationFrame(() => { if (app.currentScreen === 'home') focusDailyActions(); });
+    }
+    else if (action === 'worlds') navPrism(null, false, true);
+    else if (action === 'garden') navPrism(null, true);
     else if (action === 'resume' && !last) navPrism(null, true);
-    else if (action === 'play' || action === 'collection') goHub(action);
+    else if (action === 'map') navPrism();
+    else if (action === 'play' || action === 'collection') {
+      if (action !== section) goHub(action, action, true);
+    }
     else if (action === 'records') showLeaderboard();
     else if (action === 'awards') showAchievements();
+    else if (action === 'insights') openShelf(() => import('./screens/EngagementReportScreen.js'),
+      m => m.showEngagementReport(() => goHub('play')), 'engagement_report_title');
     else if (action === 'looks') navShowStore();
-    else if (action === 'settings') showSettings(false, navShowHome);
+    else if (action === 'settings') navSettings();
     else navStartGame(false, false, null, action === 'resume' ? last : {mode:action,type:'blitz'});
-  });
+  }, focusAction);
 };
 const navShowHome  = () => {
   const opener = profileEntry[app.currentScreen];
-  if (opener && app.game?.paused) {
+  if (opener && profileFromSettings) {
     showScreen('settings', app);
     requestAnimationFrame(() => { if (app.currentScreen === 'settings') $(opener)?.focus(); });
     return;
@@ -118,9 +176,32 @@ const navShowHome  = () => {
     delete $('#game').dataset.hubRound;
   }
   if (trialReturnMode) { app.selectedMode = trialReturnMode; trialReturnMode = null; }
-  if (catalog) showHome(); else goHub(hubSection);
+  if (!catalog) return goHub(hubSection, hubOpener);
+  showHome();
+  requestAnimationFrame(() => {
+    if (app.currentScreen !== 'home' || !catalogOpener) return;
+    if (catalogOpener === 'btnDaily' && $('#btnDaily').disabled) focusDailyActions();
+    else document.getElementById(catalogOpener)?.focus();
+  });
 };
 const navShowAuth  = () => showScreen('auth', app);
+let settingsScreen;
+function navSettings(fromPause = false) {
+  const open = () => {
+    if (fromPause && !$('#pauseOverlay').classList.contains('active')) return;
+    if (fromPause) closeModal($('#pauseOverlay'), { restoreFocus: false });
+    settingsScreen.showSettings(fromPause, navShowHome, reopenPausedGame);
+  };
+  if (settingsScreen) {
+    ++hubTicket;
+    return open();
+  }
+  return openShelf(() => import('./screens/SettingsScreen.js'), screen => {
+    screen.bindSettings(navShowHome);
+    settingsScreen = screen;
+    open();
+  }, 'settings');
+}
 let shopBound = false;
 const navShowStore = () => openShelf(()=>import('./screens/StoreScreen.js'),screen=>{
   if (!shopBound) {screen.bindShopTabs();shopBound=true}
@@ -152,18 +233,23 @@ function loadingNotice(label) {
 }
 
 let prismLoading = false;
-const navPrism = async (challengeId = null, play = false) => {
+const navPrism = async (challengeId = null, play = false, dockSelection = false) => {
   const from = app.currentScreen;
   if (prismLoading || !['home', 'hub', 'boot'].includes(from)) return;
   prismLoading = true;
-  const entry = from === 'hub' ? $(`#hub [data-action="${play?'resume':'worlds'}"]`) : from === 'home' ? $(play ? '#btnPrismPlay' : '#btnPrism') : null;
+  const ticket = ++hubTicket;
+  const entry = from === 'hub' ? $(`#hub [data-action="${hubOpener}"]`) : from === 'home' ? $(play ? '#btnPrismPlay' : '#btnPrism') : null;
   entry?.setAttribute('aria-busy', 'true');
   const hideNotice=loadingNotice(t('enter_garden'));
   try {
     const { openPrism } = await import('./screens/PrismScreen.js');
-    if (app.currentScreen === from) openPrism({ onHome: navShowHome, onHub: goHub, onQuickColors: () => navStartGame(), challengeId, play });
+    if (app.currentScreen === from && ticket === hubTicket) {
+      if (dockSelection) pushDockTab('worlds');
+      openPrism({ onHome: navShowHome, onHub: section => goHub(section, section, true),
+        onQuickColors: () => navStartGame(), challengeId, play });
+    }
   } catch {
-    if (app.currentScreen === from) {
+    if (app.currentScreen === from && ticket === hubTicket) {
       if (from === 'boot') navShowHome();
       await appDialog({ title: 'Prism Worlds', message: t('prism_load_error') });
     }
@@ -180,15 +266,20 @@ const navStartGame = async (practice = false, daily = false, trialMode = null, c
       !['blitz','classic','endless','competition'].includes(choice.type) || (choice.type === 'competition' && !app.save.isCompetitionUnlocked()) ||
       (choice.mode === 'sequenz' && choice.type !== 'endless'))) return;
   gameLoading = true;
+  const ticket = ++hubTicket;
   let cancelled = false;
   const cancelOnNavigation = ({ detail }) => { if (detail.id !== from) cancelled = true; };
-  const entry = from === 'hub' ? $('#hub [data-action]:focus') : $(from === 'leaderboard' ? '#btnLbPlayNow' : from === 'prism' ? '#pwQuickColors' : from === 'home' ? '#btnPlay' : practice ? '#btnPracticeResult' : '#btnOneMore');
+  const cancelOnBrowse = () => { cancelled = true; };
+  const modeAtStart = app.selectedMode, typeAtStart = app.selectedPlayType;
+  const entry = from === 'hub' ? $(`#hub [data-action="${hubOpener}"]`) : $(from === 'leaderboard' ? '#btnLbPlayNow' : from === 'prism' ? '#pwQuickColors' : from === 'home' ? '#btnPlay' : practice ? '#btnPracticeResult' : '#btnOneMore');
   entry?.setAttribute('aria-busy', 'true');
   const hideNotice=loadingNotice(t('enter_arcade'));
   window.addEventListener('scs:screenchange', cancelOnNavigation);
+  if (from === 'home') window.addEventListener('scs:home-explore', cancelOnBrowse);
   try {
     const gameScreen = await loadGameScreen();
-    if (!cancelled && app.currentScreen === from && !app.gameStarting) {
+    if (from === 'home' && (app.selectedMode !== modeAtStart || app.selectedPlayType !== typeAtStart)) return;
+    if (!cancelled && ticket === hubTicket && app.currentScreen === from && !app.gameStarting) {
       if (from === 'prism' || from === 'hub' || from === 'leaderboard') {
         if (from === 'leaderboard' && !entry?.isConnected) return;
         if (from === 'prism' && (!entry?.isConnected || $('#pwDialog.active'))) return;
@@ -196,7 +287,6 @@ const navStartGame = async (practice = false, daily = false, trialMode = null, c
         app.selectedMode = choice?.mode || 'klassik'; app.selectedPlayType = choice?.type || 'blitz';
         $('#game').dataset.hubRound = app.selectedMode;
         if (app.selectedMode === 'klassik') $('#game').dataset.quickColors = '';
-        app.engagement?.trackGameStart();
       }
       if (trialMode) {
         if (!practice || !$('#heroSlider .hero-slide[data-pos="current"] [data-trial="' + CSS.escape(trialMode) + '"]')) return;
@@ -206,9 +296,10 @@ const navStartGame = async (practice = false, daily = false, trialMode = null, c
       gameScreen.startGame(practice, daily, navShowTutorial, navShowResults, navShowHome, navShowContinuePrompt);
     }
   } catch {
-    if (!cancelled) await appDialog({ title: 'Prism Arcade', message: t('game_load_error') });
+    if (!cancelled && ticket === hubTicket) await appDialog({ title: 'Prism Arcade', message: t('game_load_error') });
   } finally {
     window.removeEventListener('scs:screenchange', cancelOnNavigation);
+    window.removeEventListener('scs:home-explore', cancelOnBrowse);
     hideNotice();
     entry?.removeAttribute('aria-busy');
     gameLoading = false;
@@ -217,7 +308,7 @@ const navStartGame = async (practice = false, daily = false, trialMode = null, c
 
 const navTutorialFinish = async () => {
   const gameScreen = await loadGameScreen();
-  tutorialFinish(gameScreen.doCountdown, (practice, daily) => {
+  tutorialFinish(done => gameScreen.doCountdown(done, () => gameScreen.quitGame(navShowHome)), (practice, daily) => {
     gameScreen.beginGame(practice, daily, navShowResults, navShowHome, navShowContinuePrompt);
   });
 };
@@ -225,13 +316,43 @@ const navTutorialFinish = async () => {
 const withGameScreen = (action) => loadGameScreen().then(action);
 const pauseLoadedGame = () => gameScreenPromise?.then(m => m.pauseGame());
 const quitLoadedGame = () => gameScreenPromise?.then(m => m.quitGame(navShowHome));
+const reopenPausedGame = () => {
+  showScreen('game', app);
+  withGameScreen(m => m.reopenPauseMenu());
+};
+
+function backFromDock(event) {
+  const current = currentDockTab();
+  const state = history.state;
+  const fromCatalog = app.currentScreen === 'home' && state?.scsWorldMenu === 'arcade';
+  if (event && (current || fromCatalog) && state?.scsScreen === 'prism' && state.scsTab === 'worlds') {
+    catalog = state.scsWorldMenu === 'arcade';
+    hubSection = state.scsWorldMenu === 'collection' ? 'collection' : 'play';
+    hubOpener = 'worlds';
+    navPrism();
+    return true;
+  }
+  if (!current) return false;
+  if (event && state?.scsScreen === 'hub' && ['play', 'collection'].includes(state.scsTab)) {
+    goHub(state.scsTab, state.scsTab);
+    return true;
+  }
+  if (!event && state?.scsTab === current && state.scsTabParent) {
+    history.back();
+    return true;
+  }
+  if (current === 'collection') {
+    goHub('play', 'play');
+    return true;
+  }
+  return false;
+}
 
 /* ═══════ Bind all events ═══════ */
 function bindEvents() {
   const { save, audio } = app;
 
   bindAuth(navActivateHome);
-  bindSettings(navShowHome);
   window.addEventListener('scs:play-record-mode', ({detail}) => {
     if (app.currentScreen === 'leaderboard') navStartGame(false,false,null,detail);
   });
@@ -244,11 +365,11 @@ function bindEvents() {
       const mode = btn.dataset.mode;
       if (!save.isModeUnlocked(mode)) {
         const reqLevel = getUnlockLevel(mode);
-        getBodyFx().achievementToast(t('mode_locked_toast', { n: reqLevel }));
+        showStatusToast(t('mode_locked_toast', { n: reqLevel }));
         return;
       }
       app.selectedMode = mode;
-      save.setSetting('gameMode', mode);
+      save.rememberSetting('gameMode', mode);
       updateModeSelector();
       audio.tap();
     });
@@ -259,34 +380,38 @@ function bindEvents() {
     btn.addEventListener('click', () => {
       const play = btn.dataset.play;
       if (play === 'competition' && !save.isCompetitionUnlocked()) {
-        getBodyFx().achievementToast(t('play_competition_locked'));
+        showStatusToast(t('play_competition_locked'));
         return;
       }
       /* Sequenz forces endless — block non-endless selection */
       if (app.selectedMode === 'sequenz' && play !== 'endless') {
-        getBodyFx().achievementToast(t('sequenz_endless_only') || 'Sequenz: nur Endlos');
+        showStatusToast(t('sequenz_endless_only'));
         return;
       }
       app.selectedPlayType = play;
-      save.setSetting('playType', play);
+      save.rememberSetting('playType', play);
       updatePlayTypeSelector();
       audio.tap();
     });
   });
 
   /* ─ Primary actions ─ */
-  $('#catalogHub').onclick = () => goHub();
+  $('#home').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button) catalogOpener = button.id || 'btnPlay';
+  }, true);
+  $('#catalogHub').onclick = () => goHub(hubSection, hubOpener);
   $('#btnPrism')?.addEventListener('click', () => navPrism());
   $('#btnPrismPlay')?.addEventListener('click', () => navPrism(null, true));
   $('#heroSlider')?.addEventListener('click', event => {
     const button = event.target.closest('[data-trial]');
     if (button) navStartGame(true, false, button.dataset.trial);
   });
-  $('#btnPlay')?.addEventListener('click',         () => { app.engagement?.trackGameStart(); navStartGame(false, false); });
-  $('#btnDaily')?.addEventListener('click',        () => { if (!save.hasDailyToday()) { app.engagement?.trackGameStart(); navStartGame(false, true); } });
+  $('#btnPlay')?.addEventListener('click',         () => navStartGame(false, false));
+  $('#btnDaily')?.addEventListener('click',        () => { if (!save.hasDailyToday()) navStartGame(false, true); });
   $('#btnLeaderboard')?.addEventListener('click',  () => showLeaderboard());
   $('#btnAchievements')?.addEventListener('click', () => showAchievements());
-  $('#btnSettings')?.addEventListener('click',     () => showSettings(false, navShowHome));
+  $('#btnSettings')?.addEventListener('click',     () => navSettings());
   $('#btnStore')?.addEventListener('click',        () => navShowStore());
   $('#btnLogout')?.addEventListener('click',       async () => {
     await app.save.save();
@@ -296,13 +421,18 @@ function bindEvents() {
     navShowAuth();
   });
   $('#btnInstallPWA')?.addEventListener('click',   () => app.promptInstall());
-  window.addEventListener('scs:screenchange', ({ detail: { id } }) => {
+  window.addEventListener('scs:screenchange', ({ detail: { id, prevScreen } }) => {
     if (profileEntry[id]) {
-      $(`#${id} .btn-back-bottom`).textContent = app.game?.paused ? `← ${t('settings')}` : t('nav_back_home');
+      profileFromSettings = prevScreen === 'settings';
+      $(`#${id} .btn-back-bottom`).textContent = profileFromSettings ? `← ${t('settings')}` : t('nav_back_home');
     }
   });
   $('#btnEngagementReport')?.addEventListener('click', () =>
-    openShelf(() => import('./screens/EngagementReportScreen.js'), screen => screen.showEngagementReport(), 'engagement_report_title'));
+    openShelf(() => import('./screens/EngagementReportScreen.js'), screen => {
+      if (app.game?.paused) {
+        screen.showEngagementReport(reopenPausedGame, t('nav_back_game'));
+      } else screen.showEngagementReport(() => goHub('play'));
+    }, 'engagement_report_title'));
 
   /* ─ Avatar ─ */
   let avatarSaveBound = false;
@@ -323,8 +453,8 @@ function bindEvents() {
 
   /* ─ Results & navigation ─ */
   $('#btnHome')?.addEventListener('click',    () => { app.engagement?.trackPostGameAction('home', wasLastGameGood()); navShowHome(); });
-  $('#btnOneMore')?.addEventListener('click', () => { app.engagement?.trackPostGameAction('retry', wasLastGameGood()); app.engagement?.trackGameStart(); navStartGame(false, false); });
-  $('#btnShare')?.addEventListener('click', event => { app.engagement?.trackPostGameAction('share', wasLastGameGood()); shareScore(app.lastResultStats, getBodyFx, event.currentTarget); });
+  $('#btnOneMore')?.addEventListener('click', () => { app.engagement?.trackPostGameAction('retry', wasLastGameGood()); navStartGame(false, false); });
+  $('#btnShare')?.addEventListener('click', event => { app.engagement?.trackPostGameAction('share', wasLastGameGood()); shareScore(app.lastResultStats, showStatusToast, event.currentTarget); });
   $('#btnPracticeResult')?.addEventListener('click', () => {
     const stats = app.lastResultStats;
     if (!stats || app.currentScreen !== 'results' || app.continueStats || !save.isModeUnlocked(stats.mode)) return;
@@ -337,14 +467,8 @@ function bindEvents() {
   $('#btnPause')?.addEventListener('click',        (e) => { e.stopPropagation(); withGameScreen(m => m.pauseGame()); });
   $('#btnResume')?.addEventListener('click',        () => withGameScreen(m => m.resumeGame()));
   $('#btnPauseRestart')?.addEventListener('click',  () => withGameScreen(m => m.restartGame(navShowTutorial, navShowResults, navShowHome, navShowContinuePrompt)));
-  $('#btnPauseSettings')?.addEventListener('click', () => {
-    closeModal($('#pauseOverlay'), { restoreFocus: false });
-    showSettings(true, navShowHome, () => {
-      showScreen('game', app);
-      withGameScreen(m => m.reopenPauseMenu());
-    });
-  });
-  $('#btnPauseQuit')?.addEventListener('click', () => { app.engagement?.trackPauseToQuit(); withGameScreen(m => m.quitGame(navShowHome)); });
+  $('#btnPauseSettings')?.addEventListener('click', () => navSettings(true));
+  $('#btnPauseQuit')?.addEventListener('click', () => withGameScreen(m => m.quitGame(navShowHome)));
 
   /* ─ Continue prompt ─ */
   $('#btnResContinueUse')?.addEventListener('click', () => doContinue(cancel => withGameScreen(m => m.resumeContinuedGame(cancel))));
@@ -376,6 +500,13 @@ function bindEvents() {
 
 /* ═══════ Init ═══════ */
 document.addEventListener('DOMContentLoaded', () => {
+  // Reload creates a new dialog stack; history must not carry an open sheet
+  // into the new root screen (including a reload on the arcade deep link).
+  if (history.state?.scsPicker) {
+    const state = { ...history.state };
+    delete state.scsPicker;
+    history.replaceState(state, '', location.href);
+  }
   document.querySelectorAll('svg.ui-icon').forEach(icon => {
     if (!icon.hasAttribute('aria-label')) icon.setAttribute('aria-hidden', 'true');
     icon.setAttribute('focusable', 'false');
@@ -396,10 +527,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const entry = params.get('view');
     if (entry === 'collection' || entry === 'play') return goHub(entry);
     if (entry === 'garden') return navPrism(null, true);
-    return app.save.getSetting('lastPlay') ? goHub() : navPrism(null, true);
+    const returning = app.save.getSetting('lastPlay') || app.save.getGamesPlayed() || prismProgress(app.save.data).completed;
+    return returning ? goHub() : navPrism(null, true);
   });
   initOfflineIndicator();
   initVisibilityPause(pauseLoadedGame);
-  initBackButton({ pauseGame: pauseLoadedGame, quitGame: quitLoadedGame, showHome: navShowHome, backFromSettings });
+  initBackButton({ pauseGame: pauseLoadedGame, quitGame: quitLoadedGame, showHome: navShowHome,
+    backFromSettings: () => settingsScreen?.backFromSettings(), backFromDock });
   checkOrientation();
 });

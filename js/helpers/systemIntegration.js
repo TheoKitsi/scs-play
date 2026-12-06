@@ -248,15 +248,13 @@ export function initPwaInstallPrompt() {
   };
 }
 
-export function initBackButton({ pauseGame, quitGame, showHome, backFromSettings }) {
-  const handleBack = () => {
+export function initBackButton({ pauseGame, quitGame, showHome, backFromSettings, backFromDock }) {
+  const handleBack = event => {
     if (dismissTopModal('back')) return;
     if (backFromSettings?.()) return;
+    if (backFromDock(event)) return;
     if (app.currentScreen === 'prism' && app.prismNavigation) { app.prismNavigation.back(); return; }
-    if (app.currentScreen === 'hub') {
-      if ($('#hub [data-action="collection"][aria-current]')) { $('#hub [data-action="play"]').click(); return; }
-      return false;
-    }
+    if (app.currentScreen === 'hub') return false;
     if (app.currentScreen === 'home') { $('#catalogHub').click(); return; }
     const isRootScreen = app.currentScreen === 'boot' || app.currentScreen === 'auth';
     if (!app.currentScreen || isRootScreen) return false;

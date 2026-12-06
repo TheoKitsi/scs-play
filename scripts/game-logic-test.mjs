@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 globalThis.location = { hostname: 'localhost' };
-Object.defineProperty(globalThis, 'navigator', { value: { language: 'de-DE' }, configurable: true });
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'de-DE', locks: { request: (_, commit) => commit() } }, configurable: true });
 const storage = new Map();
 globalThis.localStorage = {
   getItem: key => storage.has(key) ? storage.get(key) : null,
@@ -92,6 +92,8 @@ for (const lang of ['de', 'en']) {
     assert.doesNotMatch(label, /memo_symbol_/);
     assert.ok(getGameplayCornerLabel('ur', { shape }, 'expert').endsWith(`: ${label}`));
   });
+  assert.equal(getGameplayStimulusLabel({ type: 'fokus', display: '↑', flankers: Array(8).fill('←') }, 'fokus'),
+    lang === 'de' ? 'Mitte: Oben' : 'Center: Up', 'The spoken cue identifies the framed arrow at the highest difficulty');
 }
 setLanguage('de');
 app.colorblind = false;
@@ -361,6 +363,44 @@ stroopChallenge.rng = () => challengeRolls.shift() ?? 0.3;
 stroopChallenge._spawnStroop();
 assert.equal(stroopChallenge.currentShape.isCongruent, false, 'Stroop challenge trials must remain all-incongruent');
 
+for (const lang of ['de', 'en']) {
+  setLanguage(lang);
+  const game = new GameEngine();
+  game.mode = 'stroop';
+  game.practice = true;
+  game._lang = lang;
+  game._assignCorners();
+  game._scheduleSpawn = () => {};
+  const samples = new ModeMastery({ data: {} });
+  startStroopGame(samples);
+  for (const [inkIndex, ink] of CONFIG.STROOP_COLORS_4.entries()) {
+    for (const [wordIndex, word] of CONFIG.STROOP_COLORS_4.entries()) {
+      const congruent = inkIndex === wordIndex;
+      const rolls = [inkIndex / 4, congruent ? 0 : .99, wordIndex / 4];
+      game.rng = () => rolls.shift();
+      game._spawnStroop();
+      const trial = game.currentShape;
+      const pad = game.cornerMap[trial.direction];
+      assert.equal(trial.display, word[`name_${lang}`]);
+      assert.equal(trial.inkColor, ink.hex);
+      assert.equal(trial.isCongruent, congruent);
+      assert.equal(trial.colorblindPattern, pad.colorblindPattern);
+      for (const enabled of [false, true]) {
+        app.colorblind = enabled;
+        assert.equal(enabled ? pad.colorblind : pad.color, ink.hex);
+        assert.ok(getGameplayCornerLabel(trial.direction, pad).endsWith(`: ${ink[`name_${lang}`]}`));
+        const label = getGameplayStimulusLabel(trial, 'stroop', enabled);
+        assert.equal(label, lang === 'de' ? `Wort ${trial.display}, Schriftfarbe ${ink.name_de}` : `Word ${trial.display}, ink color ${ink.name_en}`);
+      }
+      trackStroopAnswer(samples, { correct: true, reaction: 300, item: trial }, game);
+    }
+  }
+  assert.equal(samples.get('stroop', '_congCorrect'), 4);
+  assert.equal(samples.get('stroop', '_incongCorrect'), 12);
+}
+app.colorblind = false;
+setLanguage('de');
+
 const focusAttempts = new GameEngine();
 focusAttempts.mode = 'fokus';
 focusAttempts.total = 10;
@@ -454,6 +494,84 @@ const equationBounds = new GameEngine();
 equationBounds.rng = () => 0.999999;
 const maxAddition = equationBounds._generateEquation({ ops: ['+'], min: 10, max: 50 });
 assert.equal(maxAddition.equation, '50 + 50', 'Math max must be an upper bound, not a range width');
+
+assert.equal(CONFIG.WISSEN_BANK.length, 100);
+for (const [de, en, expected] of [
+  [/Kontinente.*Eurasien.*Amerika/, /continents.*Eurasia.*Americas/, '7'],
+  [/Herzkammern.*Ventrikel/, /ventricles/, '2'],
+  [/erste Nachricht.*ARPANET/, /first message.*ARPANET/, '1969'],
+]) {
+  const entry = CONFIG.WISSEN_BANK.find(q => de.test(q.q_de) && en.test(q.q_en));
+  assert.deepEqual(entry?.a.filter(answer => answer.ok), [{ de: expected, en: expected, ok: 1 }]);
+}
+for (const lang of ['de', 'en']) {
+  const quiz = new GameEngine();
+  quiz.mode = 'wissen';
+  quiz._lang = lang;
+  quiz.correct = CONFIG.WISSEN_TIERS.at(-1).threshold;
+  quiz._assignCorners();
+  const unseen = new Map(CONFIG.WISSEN_BANK.map(entry => [entry[`q_${lang}`], entry]));
+  for (let i = 0; i < CONFIG.WISSEN_BANK.length; i++) {
+    quiz._spawnWissen();
+    const { display, direction } = quiz.currentShape;
+    const entry = unseen.get(display);
+    assert.ok(entry, `Repeated or untranslated ${lang} question: ${display}`);
+    unseen.delete(display);
+    const correct = entry.a.filter(answer => answer.ok);
+    assert.equal(correct.length, 1, display);
+    assert.equal(quiz.cornerMap[direction].display, correct[0][lang], display);
+    const options = Object.values(quiz.cornerMap).map(corner => corner.display);
+    assert.ok(options.every(option => typeof option === 'string' && option.trim()), display);
+    assert.equal(new Set(options).size, 4, display);
+    assert.deepEqual(options.sort(), entry.a.map(answer => answer[lang]).sort(), display);
+  }
+  quiz.stop();
+}
+
+for (const mode of ['mathe', 'chaos']) {
+  const engines = [new GameEngine(), new GameEngine()];
+  const ranks = new Map();
+  const choicesByEquation = new Map();
+  const operationErrors = new Set();
+  for (const engine of engines) {
+    engine.start(mode, 'blitz', { daily: true, dailyConfig: { mode, playType: 'blitz', seed: 75432 } });
+    engine._chaosRule = 'math';
+    engine._scheduleSpawn = () => {};
+  }
+  for (let turn = 0; turn < 2048; turn++) {
+    const [round, replay] = engines.map(engine => {
+      engine.correct = turn % 120; // exercise every math phase
+      if (mode === 'chaos') engine._spawnChaos();
+      else engine._spawnMath();
+      const { display, direction } = engine.currentShape;
+      const options = engine.directions.map(d => engine.cornerMap[d].display);
+      assert.equal(engine.cornerMap[direction].display, String(engine.cornerMap[direction].value));
+      return { display, options, chosen: engine.cornerMap[direction].value, direction };
+    });
+    assert.deepEqual(round, replay, `${mode}: identical seed must replay equation, options and target`);
+    const [left, op, right] = round.display.split(' ');
+    const a = Number(left), b = Number(right);
+    const result = { '+': a + b, '−': a - b, '×': a * b, '÷': a / b }[op];
+    assert.equal(round.chosen, result, round.display);
+    const values = round.options.map(Number);
+    if (!choicesByEquation.has(round.display)) choicesByEquation.set(round.display, new Set());
+    choicesByEquation.get(round.display).add([...values].sort((x, y) => x - y).join(','));
+    assert.equal(new Set(values).size, 4, round.display);
+    assert.ok(values.every(n => Number.isInteger(n) && n > 0) && values.includes(result));
+    if (!ranks.has(result)) ranks.set(result, new Set());
+    ranks.get(result).add(values.filter(n => n < result).length);
+    // These mistakes need the operands; counting slips alone cannot produce them.
+    const mistake = { '+': Math.abs(a - b), '−': a + b, '×': result + b, '÷': b }[op];
+    if (Math.abs(mistake - result) > 4 && values.includes(mistake)) operationErrors.add(op);
+  }
+  for (let n = 2; n <= 10; n++) {
+    assert.equal(ranks.get(n)?.size, Math.min(n, 4), `${mode}: vary every feasible rank for result ${n}`);
+  }
+  assert.ok([...choicesByEquation.values()].some(sets => sets.size >= 3),
+    `${mode}: vary the choices even for the same equation`);
+  assert.deepEqual(operationErrors, new Set(mode === 'chaos' ? ['+', '−'] : ['+', '−', '×', '÷']));
+  for (const engine of engines) engine.stop();
+}
 
 const exactPerfect = new GameEngine();
 exactPerfect.correct = 999;

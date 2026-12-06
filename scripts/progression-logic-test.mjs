@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 globalThis.location = { hostname: 'localhost' };
-Object.defineProperty(globalThis, 'navigator', { value: { language: 'de-DE' }, configurable: true });
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'de-DE', locks: { request: (_, commit) => commit() } }, configurable: true });
 const storage = new Map();
 globalThis.localStorage = {
   getItem: key => storage.get(key) ?? null,
@@ -232,6 +232,37 @@ for (const stats of [
     localStorage.setItem = write;
   }
   assert.deepEqual(save.data, before, 'A failed round commit rolls back XP, goals, achievements and the receipt together');
+}
+
+{
+  const save = await fresh();
+  const request = navigator.locks.request;
+  const gate = Promise.withResolvers();
+  const waiting = Promise.withResolvers();
+  navigator.locks.request = () => {
+    navigator.locks.request = request;
+    waiting.resolve();
+    return gate.promise;
+  };
+  const spin = save.withBatch(() => save.addFire(3));
+  await waiting.promise;
+  const preference = save.setSetting('sound', false);
+  gate.reject(new Error('storage full'));
+  await assert.rejects(spin, /storage full/);
+  await preference;
+  const persisted = JSON.parse(storage.get('scs_save:guest'));
+  assert.equal(persisted.fire, 0, 'A later write cannot leak the rejected batch');
+  assert.equal(persisted.settings.sound, false, 'A failed batch must not roll back a later queued preference');
+}
+
+{
+  const first = await fresh();
+  const other = new SaveService({ isGuest: true });
+  await other.load();
+  await first.addFire(3);
+  await assert.rejects(other.withBatch(() => other.addFire(3)), /another tab/,
+    'Conflict reporting without a mounted document body must preserve the original error');
+  assert.equal(JSON.parse(storage.get('scs_save:guest')).fire, 3);
 }
 
 console.log('Lean progression regression tests passed.');

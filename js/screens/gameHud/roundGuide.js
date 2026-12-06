@@ -1,22 +1,27 @@
 import { CONFIG } from '../../config.js';
 import { getLanguage, t } from '../../i18n.js';
 
-// These are instructions for the instrument, independent of any live item.
+// The cue and receipt name the same action, independently of any live item.
 const guides = {
-  klassik: ['Vergleiche die Farben.', 'Match the colors.'],
-  beginner: ['Vergleiche die Umrisse.', 'Match the outlines.'],
-  expert: ['Suche die Form auf dem Ring.', 'Find the shape on the ring.'],
-  mathe: ['Rechne zuerst, wähle dann.', 'Solve first, then choose.'],
-  wissen: ['Lies die Frage bis zum Ende.', 'Read the whole question.'],
-  memo: ['Merke dir, wo jedes Symbol liegt.', 'Remember where each symbol sits.'],
-  sequenz: ['Warte auf das Signal zum Nachspielen.', 'Wait for the signal to repeat.'],
-  stroop: ['Achte auf die Schriftfarbe.', 'Look at the ink color.'],
-  fokus: ['Lies den Pfeil in der Mitte.', 'Read the middle arrow.'],
-  chaos: ['Prüfe zuerst die aktuelle Regel.', 'Check the current rule first.'],
+  klassik: ['Finde dieselbe Farbe.', 'Match the color.', 'Farben zugeordnet', 'Colors matched'],
+  beginner: ['Finde denselben Umriss.', 'Match the outline.', 'Umrisse erkannt', 'Outlines matched'],
+  expert: ['Finde die Form im Ring.', 'Match the shape on the ring.', 'Formen auf dem Ring gefunden', 'Shapes found on the ring'],
+  mathe: ['Wähle das Ergebnis.', 'Pick the result.', 'Rechnungen gelöst', 'Equations solved'],
+  wissen: ['Wähle die Antwort.', 'Pick the answer.', 'Fragen richtig beantwortet', 'Questions answered correctly'],
+  memo: ['Merk dir die Kartenplätze.', 'Remember the card positions.', 'Karten wiedergefunden', 'Cards located'],
+  sequenz: ['Spiel die Lichtfolge nach.', 'Repeat the light sequence.', 'Schritte nachgespielt', 'Steps repeated correctly'],
+  stroop: ['Wähle die Schriftfarbe.', 'Pick the ink color.', 'Schriftfarben erkannt', 'Ink colors identified'],
+  fokus: ['Folge dem mittleren Pfeil.', 'Follow the middle arrow.', 'Pfeilrichtungen erkannt', 'Arrow directions identified'],
+  chaos: ['Welche Regel gilt diesmal?', 'Which rule is in play this time?', 'Regeln richtig angewandt', 'Rules applied correctly'],
 };
 export function roundGuide(mode) {
   const lang = getLanguage();
   return guides[mode]?.[lang === 'de' ? 0 : 1] || CONFIG.RULE_LABELS[lang]?.[mode] || '';
+}
+
+export function roundReceipt(stats) {
+  const action = guides[stats.mode]?.[getLanguage() === 'de' ? 2 : 3];
+  return action ? `${action}: ${stats.correct} / ${stats.total}` : t('result_round_help', stats);
 }
 
 // A single ephemeral receipt, including a continuation. No question history.

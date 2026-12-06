@@ -38,7 +38,10 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         await page.evaluate(async () => { const { showHome } = await import('/js/screens/HomeScreen.js'); showHome(); });
         await page.locator('#home.active').waitFor();
       };
-      const back = async screen => { await page.locator(`#${screen} .btn-back-bottom`).click(); await page.locator('#home.active').waitFor(); };
+      const back = async (screen, destination = 'home') => {
+        await page.locator(`#${screen}.active .btn-back-bottom`).click();
+        await page.locator(`#${destination}.active`).waitFor();
+      };
       const appState = (fn, arg) => page.evaluate(fn, arg);
       try {
         await page.goto(`${server.baseUrl}?view=arcade`, { waitUntil: 'networkidle' });
@@ -71,6 +74,10 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         await page.locator('.mode-picker-content').evaluate(el => { el.scrollTop = el.scrollHeight; });
         await shot('06-catalog-bottom');
         await page.locator('#btnCloseModes').click();
+        await page.locator('#home.active #btnAllModes:focus').waitFor();
+        await page.locator('#btnAllModes').click();
+        await page.goBack();
+        await page.locator('#home.active #btnAllModes:focus').waitFor();
 
         await page.locator('#btnLeaderboard').click(); await shot('07-records-empty');
         await page.locator('#lbModeSelect').selectOption('mathe');
@@ -146,15 +153,19 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         await page.locator('#settings .screen-content').evaluate(el => { el.scrollTop = el.scrollHeight; });
         await shot('20-settings-bottom');
         await page.locator('#btnEngagementReport').click(); await shot('21-analysis-empty');
-        await back('engagementReport');
+        await back('engagementReport', 'settings');
+        await page.locator('#btnEngagementReport:focus').waitFor();
         // Explicit fixture: renderer coverage, not a claim about analytics accuracy.
         await appState(async () => {
           const { default: app } = await import('/js/appState.js');
           app.engagement.computeEngagementScore = () => ({ score: 62, label: 'engagement_solid', signals: { totalSessions: 12, totalGames: 40, firstSeen: new Date().toISOString(), activeDaysPerWeek: 4, avgSessionMin: 8, avgScoreTrend: .12, retryRate: .75, quitRate: .1, modesPlayed: 6, feedbackCount: 0 }, subscores: { retention: .6, sessionLen: .7, scoreTrend: .8, retryRate: .75, quitRate: .9, exploration: .6 } });
         });
-        await page.locator('#btnSettings').click(); await page.locator('#btnEngagementReport').click();
+        await page.locator('#btnEngagementReport').click();
         assert.doesNotMatch(await page.locator('.er-score-label').textContent(), /Spaß|fun|Engagement/);
-        await shot('22-analysis-filled'); await back('engagementReport');
+        await shot('22-analysis-filled'); await back('engagementReport', 'settings');
+        await page.locator('#btnEngagementReport:focus').waitFor();
+        await back('settings');
+        await page.locator('#btnSettings:focus').waitFor();
 
         await page.locator('#btnWheel').click(); await shot('23-wheel');
         await page.locator('#btnWheelSpin').click();
@@ -211,7 +222,7 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         await shot('29-peripheral-status');
         await page.locator('#btnPause').click(); await shot('30-pause');
         await page.locator('#btnPauseSettings').click();
-        assert.match(await page.locator('#settings .btn-back-bottom').textContent(), /Spiel/);
+        assert.match(await page.locator('#settings.active .btn-back-bottom').textContent(), /Spiel/);
         await page.locator('#settings .btn-back-bottom').click();
         await page.locator('#btnResume').click();
         await page.evaluate(() => globalThis.__SCS_QA__.forceGameOver());
@@ -287,9 +298,8 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
           Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('Clipboard unavailable'); } } });
           document.execCommand = () => false;
           globalThis.__shareFallbackToasts = [];
-          globalThis.__shareReviewCompletion = shareScore({ mode: 'klassik', playType: 'blitz', score: 100, accuracy: 90, streak: 2 }, () => ({
-            achievementToast: message => globalThis.__shareFallbackToasts.push(message),
-          })).finally(() => {
+          globalThis.__shareReviewCompletion = shareScore({ mode: 'klassik', playType: 'blitz', score: 100, accuracy: 90, streak: 2 },
+            message => globalThis.__shareFallbackToasts.push(message)).finally(() => {
             document.execCommand = exec;
             if (shareDescriptor) Object.defineProperty(navigator, 'share', shareDescriptor); else delete navigator.share;
             if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor); else delete navigator.clipboard;
@@ -346,7 +356,7 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
           await shot(`35-theme-${theme}`);
         }
         await page.evaluate(async () => (await import('/js/services/ThemeService.js')).applyTheme('default'));
-        await page.evaluate(async () => (await import('/js/services/EffectsService.js')).getBodyFx().achievementToast('Design freigeschaltet'));
+        await page.evaluate(async () => (await import('/js/services/EffectsService.js')).showStatusToast('Design freigeschaltet'));
         await shot('36-notice');
         await page.evaluate(() => document.querySelector('.achievement-toast')?.click());
         const installTargets = await page.evaluate(() => {
@@ -394,7 +404,7 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
           assert.equal(await page.locator('#landscapeWarning').isVisible(), false, 'Landscape must not block the home screen');
           await shot('38-landscape');
           await page.locator('#btnSettings').click();
-          assert.equal(await page.locator('#settings.active').count(), 1);
+          await page.locator('#settings.active').waitFor();
           assert.equal(await page.locator('#landscapeWarning').isVisible(), false, 'Settings stay operable in landscape');
           await shot('38-landscape-settings');
           await back('settings');

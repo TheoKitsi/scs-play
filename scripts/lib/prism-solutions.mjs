@@ -1,4 +1,7 @@
 /* Authored solution inputs. Test data only; not copied into the shipped game. */
+import { PRISM_LEVELS } from '../../js/game/prism/levels.js';
+import { GARDEN_SOLUTIONS } from './prism-solutions/gardens.mjs';
+
 export const PRISM_SOLUTIONS = [
   [{ x: 210, y: 170 }],
   [{ x: 255, y: 328 }],
@@ -18,4 +21,5 @@ export const PRISM_SOLUTIONS = [
   [{ x:174,y:328 }, { x:110,y:367 }],
   [{ x:163,y:352,color:'amber' }, { x:303,y:177,color:'mint' }],
   [{ x:205,y:338 }, { x:124,y:350 }, { x:267,y:326,color:'amber' }],
+  ...PRISM_LEVELS.slice(18).map(level => GARDEN_SOLUTIONS[level.id]),
 ];

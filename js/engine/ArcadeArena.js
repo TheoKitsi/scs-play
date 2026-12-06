@@ -17,16 +17,17 @@ const SURFACES = Object.freeze({ ceramic: { roughness: .38, metallic: .08 }, all
   slate: { roughness: .72, metallic: .04 }, satin: { roughness: .48, metallic: .18 } });
 // Physical silhouettes of the ten instruments, in logical pixels. The camera,
 // DOM hit areas, stimuli and task palette are independent of these dimensions.
-// [key radius, display radius, key depth, display depth, anodized rim tint]
+// [key radius, display radius, key depth, display depth]
 const INSTRUMENT = {
-  klassik:[15,36,9,13,0xa48873], beginner:[26,18,11,12,0xa69ac3],
-  expert:[8,Infinity,9,14,0x74949e], mathe:[7,11,7,9,0x7f9d95],
-  wissen:[12,22,8,10,0xb39a70], memo:[10,19,12,12,0xb29aa9],
-  sequenz:[23,32,14,9,0x7d98b6], stroop:[12,10,7,10,0x8e969c],
-  fokus:[Infinity,Infinity,8,12,0x96a69a], chaos:[18,22,10,14,0xa89890],
+  klassik:[15,36,9,13], beginner:[26,18,11,12],
+  expert:[8,Infinity,9,14], mathe:[7,11,7,9],
+  wissen:[12,22,8,10], memo:[10,19,12,12],
+  sequenz:[23,32,14,9], stroop:[12,10,7,10],
+  fokus:[Infinity,Infinity,8,12], chaos:[18,22,10,14],
 };
 function bevelTint(floor, rim) {
-  return [16,8,0].reduce((acc,shift)=>acc | Math.round(((floor>>shift)&255)*.57 + ((rim>>shift)&255)*.43)<<shift,0);
+  const channel = shift => Math.round(((floor >> shift) & 255) * .57 + ((rim >> shift) & 255) * .43);
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
 const deckTint = floor => {
   const lift = shift => Math.min(255, ((floor >> shift) & 255) + 28);
@@ -52,6 +53,49 @@ function polygon(x, y, w, h, cut = 15) {
     { x: x + w / 2, y: y - h / 2 + c }, { x: x + w / 2, y: y + h / 2 - c },
     { x: x + w / 2 - c, y: y + h / 2 }, { x: x - w / 2 + c, y: y + h / 2 },
     { x: x - w / 2, y: y + h / 2 - c }, { x: x - w / 2, y: y - h / 2 + c }];
+}
+
+// Recessed sockets and machined inlays are fixed to the instrument. All
+// bearings, dividers and latches are symmetrical; none track a chosen key.
+function engraveInstrument(g, world, c, x, cy, w, h, metal, palette) {
+  const left = x - w / 2, right = x + w / 2, top = cy - h / 2;
+  const bottom = cy + h / 2;
+  const inset = polygon(x, cy, w - 12, h - 12, 14);
+  g.lineStyle(3, palette.ink, .8).strokePoints(inset, true);
+  g.lineStyle(1, metal, .7).strokePoints(inset, true);
+  // Two flush, fluted fittings in each end rail.
+  for (const yy of [top + 8, bottom - 8]) {
+    g.lineStyle(2, metal, .9).lineBetween(x - w * .12, yy, x + w * .12, yy);
+    for (const xx of [left + 24, right - 24]) {
+      g.fillStyle(palette.ink).fillCircle(xx, yy, 3.8);
+      g.lineStyle(1, metal, .8).strokeCircle(xx, yy, 3);
+      g.lineBetween(xx - 1.3, yy + 1.3, xx + 1.3, yy - 1.3);
+    }
+  }
+  // The lens housing, register throat, card magazine and signal aperture
+  // have different silhouettes even on an uncoloured display.
+  if (world.family === 'sort' || world.id === 'fokus') {
+    const r = Math.min(c.w, c.h) / 2 + 5;
+    g.fillStyle(palette.ink, .75).fillCircle(c.x, c.y, r + 5);
+    g.lineStyle(2, metal, .8).strokeCircle(c.x, c.y, r + 5);
+    g.lineStyle(1, metal, .55).strokeCircle(c.x, c.y, r + 1);
+    for (let i = 0; i < 32; i++) {
+      const a = i * Math.PI / 16, dx = Math.cos(a), dy = Math.sin(a);
+      const end = r + (i % 4 === 0 ? 13 : 9);
+      g.lineBetween(c.x + dx * (r + 6), c.y + dy * (r + 6), c.x + dx * end, c.y + dy * end);
+    }
+  } else {
+    const bezelWidth = Math.min(w - 18, c.w + 10);
+    const bezel = polygon(c.x, c.y, bezelWidth, c.h + 12, world.family === 'memory' ? 18 : 6);
+    g.fillStyle(palette.ink, .8).fillPoints(bezel, true);
+    g.lineStyle(1.5, metal, .85).strokePoints(bezel, true);
+    const edge = c.y + c.h / 2 + 8;
+    const marks = world.family === 'think' ? 15 : 5;
+    for (let i = 0; i < marks; i++) {
+      const xx = c.x + (i - (marks - 1) / 2) * 5;
+      g.lineBetween(xx, edge, xx, edge + (i % 2 ? 2 : 5));
+    }
+  }
 }
 
 function energyRails(g, l, r, cy, level, ink, colors, family) {
@@ -87,7 +131,7 @@ class ArcadeScene extends Phaser.Scene {
       const texture = this.textures.createCanvas('theme-deck', source.width, source.height), ctx = texture.getContext();
       ctx.drawImage(source, 0, 0);
       ctx.globalCompositeOperation = 'multiply';
-      ctx.fillStyle = `#${deckTint(this.owner.palette.floor).toString(16).padStart(6, '0')}`;
+      ctx.fillStyle = `#${this.owner.deckColor.toString(16).padStart(6, '0')}`;
       ctx.fillRect(0, 0, source.width, source.height);
       ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(source, 0, 0);
       ctx.globalCompositeOperation = 'source-over'; texture.refresh();
@@ -123,13 +167,21 @@ class ArcadeScene extends Phaser.Scene {
     const level = STEPS[energy] || 0;
     const l = x - w / 2, r = x + w / 2;
     if (this.deck) {
-      this.deck.setPosition(x, cy).setDisplaySize(w + 12, h + 25).setTint(deckTint(palette.floor)).setAlpha(.66);
+      // The room belongs around the instrument. Showing it through the deck
+      // puts unrelated silhouettes behind the actual targets on bright phones.
+      this.deck.setPosition(x, cy).setDisplaySize(w + 12, h + 25).setTint(this.owner.deckColor);
+      engraveInstrument(g, world, c, x, cy, w, h, this.owner.metal, palette);
+      if (world.id === 'expert') {
+        const rimX = Math.max(...targets.map(t => Math.abs(t.x - c.x)));
+        const rimY = Math.max(...targets.map(t => Math.abs(t.y - c.y)));
+        g.lineStyle(2, this.owner.metal, .55).strokeEllipse(c.x, c.y, 2 * rimX, 2 * rimY);
+      }
       if (this.solidGeometry !== geo) {
-        const [keyRadius,faceRadius,keyDepth,faceDepth,rim] = INSTRUMENT[world.id];
-        this.solid.setObjects([arcadeFrame(x, cy, w + 12, h + 25, bevelTint(deckTint(palette.floor),rim)),
+        const [keyRadius,faceRadius,keyDepth,faceDepth] = INSTRUMENT[world.id];
+        this.solid.setObjects([arcadeFrame(x, cy, w + 12, h + 25, this.owner.deckColor),
           ...[...targets, { ...c, dir: 'center' }].map(t => ({ kind: 'station', x: t.x, y: t.y, w: t.w, h: t.h,
             r: Math.min(t.w/2,t.h/2,t.dir === 'center' ? faceRadius : keyRadius), z:t.dir === 'center' ? faceDepth : keyDepth,
-            color: t.dir === 'center' ? palette.edge : deckTint(palette.floor),
+            color: t.dir === 'center' ? this.owner.deckColor : deckTint(palette.floor),
             finish: FINISHES[world.id], ...SURFACES[FINISHES[world.id]] }))]);
         this.solidGeometry = geo;
       }
@@ -255,9 +307,16 @@ export function createArcadeArena(root, mode, onContextLost, depthEnabled = fals
   let directions = [], energy = 'calm', phase = 'calm', live = false, geometry = null;
   let depthFrame = 0, depthX = 0, depthY = 0;
   const listeners = new AbortController();
+  const world = arenaWorld(mode);
+  const palette = themePalette(root);
+  const metal = Number.parseInt(world.metal.slice(1), 16);
+  // An equipped theme owns the enamel wash; its mode can still be recognised
+  // from the metal fittings and the silhouette of the receiver.
+  const themed = [...document.body.classList].some(name => name.startsWith('theme-') && name !== 'theme-default');
+  const enamel = deckTint(palette.floor);
   const owner = {
-    root, world: arenaWorld(mode), live, energy, phase, geometry, tier: document.body.dataset.perfMode || 'high',
-    palette: themePalette(root),
+    root, world, live, energy, phase, geometry, tier: document.body.dataset.perfMode || 'high',
+    palette, metal, deckColor: themed ? enamel : bevelTint(enamel, metal),
     reduced: document.body.hasAttribute('data-reduced-motion'),
     requestRender,
     boot(value) {

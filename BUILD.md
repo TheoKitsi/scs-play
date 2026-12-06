@@ -27,7 +27,7 @@ The build script enforces default budgets:
 
 ## Full Local Gate
 
-The gate now also includes `prism-logic-test` (all twelve authored solutions, ray/chain rules, undo, migration and storage rollback) and `prism-release-test` (genuinely played compiled campaign, touch/tap/drag, loss/undo, storage failure/retry, replay/reload, offline play, shared puzzles and responsive layouts). `SCS_BROWSERS=chromium,firefox,webkit` expands the latter. Windows WebKit's context-level offline toggle produces an internal navigation error; its local offline test therefore disconnects the real HTTP server transport instead, requiring the service worker to supply the game. No wins or campaign records are seeded.
+The gate includes `prism-logic-test` (all 180 solutions, ray/chain rules, undo, migration and storage rollback) and `prism-release-test` (compiled campaign play, touch/tap/drag, loss/undo, checkpoint restoration, storage failure/retry, offline play, shared puzzles and responsive layouts). `SCS_BROWSERS=chromium,firefox,webkit` expands the latter. Windows WebKit's context-level offline toggle produces an internal navigation error; its local offline test therefore disconnects the real HTTP server transport instead, requiring the service worker to supply the game.
 
 `arcade-engine-release-test` also covers all ten existing modes on the new hybrid stage with real timed input, fixed hit rectangles, covered Memo names, reduced-motion Sequence cues, engine sleep/resume/disposal, low-tier caps and opt-in depth/graphics-fallback fixtures. `SCS_BROWSERS=chromium,firefox,webkit` expands both engine suites. `pwa-release-test` starts an arcade round for the first time after disconnecting, rather than only replaying an already loaded engine.
 

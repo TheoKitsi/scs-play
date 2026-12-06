@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 globalThis.location = { hostname: 'localhost' };
 globalThis.document = { documentElement: {} };
-const { bestRunKey, createBestRun } = await import('../js/helpers/bestRun.js');
+const { bestRunKey, createBestRun, saveBestRun } = await import('../js/helpers/bestRun.js');
 const { roundHighlight, practiceSuggestion } = await import('../js/helpers/roundSummary.js');
+const { roundGuide, roundReceipt } = await import('../js/screens/gameHud/roundGuide.js');
 const { setLanguage } = await import('../js/i18n.js');
 const { GameEngine } = await import('../js/game/GameEngine.js');
 
@@ -42,7 +43,9 @@ game.timer = 0;
 // Engine declineContinue sets continued=true too; only a USED continuation
 // disqualifies the comparison. Penalty/bonus time remains legitimate play.
 game.continued = true;
-assert.equal(run.finish(stats, false), true);
+const candidate = run.finish(stats, false);
+assert.deepEqual(values, {}, 'Capturing a pace does not publish an unsaved best run');
+saveBestRun(mastery, stats.mode, candidate);
 assert.equal(run.finish(stats), false, 'A reference is committed once');
 assert.equal(values.klassik.bestRuns['v1:blitz:30'].pace.length, 25);
 assert.equal(values.klassik.bestRuns['v1:blitz:30'].pace.at(-1).s, 1200, 'Never add end bonuses to a live pace');
@@ -71,8 +74,15 @@ for (const language of ['de', 'en']) {
   assert.ok(roundHighlight(stats, 1000).includes('400'));
   assert.ok(roundHighlight(stats).includes('12'));
   assert.equal(practiceSuggestion({ ...stats, practice: true }), '');
+  const guides = new Set(), receipts = new Set();
   for (const mode of ['klassik', 'beginner', 'expert', 'mathe', 'wissen', 'memo', 'sequenz', 'stroop', 'fokus', 'chaos']) {
     assert.ok(practiceSuggestion({ ...stats, mode }).includes(language === 'de' ? 'ohne' : 'no '));
+    const receipt = roundReceipt({ ...stats, mode });
+    assert.match(receipt, /18 \/ 20$/);
+    receipts.add(receipt);
+    guides.add(roundGuide(mode));
   }
+  assert.equal(guides.size, 10, 'Each public mode explains its own action');
+  assert.equal(receipts.size, 10, 'The same score describes ten different tasks');
 }
 console.log('PASS scoped, bounded, bonus-safe best-run references and truthful DE/EN result/practice summaries');

@@ -26,7 +26,11 @@ assert.equal(new Set(assets).size, 18);
 for (const file of assets) assert.ok((await readFile(file)).length < 180 * 1024, `${file}: bounded original artwork`);
 const worker = await readFile('docs/sw.js', 'utf8');
 const sourceWorker = await readFile('sw.js', 'utf8');
-for (const file of assets) for (const sw of [worker, sourceWorker]) assert.ok(sw.includes(`'./${file}'`), `${file} must work on the first offline engine launch`);
+for (const sw of [worker, sourceWorker]) {
+  const manifest = sw.match(/const ASSETS\s*=\s*\[([\s\S]*?)\];/)[1];
+  const files = new Set([...manifest.matchAll(/['"]\.\/([^'"]+)['"]/g)].map(match => match[1]));
+  for (const file of assets) assert.ok(files.has(file), `${file} must work on the first offline engine launch`);
+}
 const hashes = await Promise.all(Object.values(MATERIAL_ASSETS.decks).map(async file => createHash('sha256').update(await readFile(file)).digest('hex')));
 assert.equal(new Set(hashes).size, 10, 'Every arcade instrument has distinct baked artwork');
 
@@ -40,7 +44,13 @@ assert.match(prismIsland(late, 2), /data-restored="1"/);
 assert.match(prismIsland(late, 0), /data-restored="0"/);
 for (let count = 0; count <= PRISM_LEVELS.length; count++) {
   const progress = prismProgress({ prism: { version: 1, levels: Object.fromEntries(PRISM_LEVELS.slice(0, count).map(level => [level.id, { stars: 3, bestShots: level.par }])) } });
-  assert.deepEqual(prismRegions(progress), [0, 1, 2].map(zone => PRISM_LEVELS.slice(0, count).filter(level => level.zone === zone).length));
+  const counts = [0, 1, 2].map(zone => PRISM_LEVELS.slice(0, count).filter(level => level.zone === zone).length);
+  assert.deepEqual(prismRegions(progress), counts);
+  for (const [zone, solved] of counts.entries()) {
+    const art = prismIsland(progress, zone);
+    assert.ok(art.includes(`data-restored="${solved}"`), 'Full regional progress remains available');
+    assert.ok(art.includes(`x="${-Math.min(6, solved) * 640}" width="4480"`), 'Extended campaign keeps the fully restored atlas frame on screen');
+  }
   if (count === 12) assert.equal(progress.unlocked, 12, 'A complete original save opens the first encore puzzle');
 }
 console.log('PASS 18 bounded offline assets, ten distinct materials, canonical regional identities and pure artwork fixtures');

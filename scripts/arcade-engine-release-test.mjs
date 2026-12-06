@@ -21,7 +21,8 @@ try {
     const browser = await ({ chromium, firefox, webkit })[name].launch();
     try {
       for (const mode of modes) {
-        const context = await browser.newContext({ viewport: { width: 412, height: 915 }, locale: 'de-DE', hasTouch: true, serviceWorkers: 'block' });
+          const viewport = mode === 'mathe' ? { width: 360, height: 640 } : { width: 412, height: 915 };
+          const context = await browser.newContext({ viewport, locale: 'de-DE', hasTouch: true, serviceWorkers: 'block' });
         const errors = [];
         try {
           await context.addInitScript(({ tier, depth, theme }) => {
@@ -111,6 +112,7 @@ try {
           }
           if (mode === 'stroop') {
             await page.waitForSelector('.stroop-display');
+            assert.equal(await page.locator('#game .colorblind-pattern-mark').count(), 0, 'Unassisted Stroop has no pattern clues');
             assert.equal(await page.locator('.stroop-display').evaluate(el => getComputedStyle(el).textShadow), 'none', 'Ink is readable without the legacy neon halo');
             assert.equal(await page.locator('.stroop-display').evaluate(el => getComputedStyle(el).backgroundColor),
               'rgb(16, 16, 16)', 'Exact ink sits on the audited opaque neutral plate, independent of theme and specular highlights');
@@ -152,6 +154,21 @@ try {
               await page.locator(`#game .corner-shape[data-dir="${dir}"]`).tap();
               await page.waitForTimeout(150);
             }
+          } else if (mode === 'mathe') {
+            const equation = await page.locator('#centerShape .math-eq').innerText();
+            const [, left, operator, right] = /^(\d+) ([+−]) (\d+)$/.exec(equation);
+            const result = operator === '+' ? Number(left) + Number(right) : Number(left) - Number(right);
+            const choice = page.locator('#game .corner-shape').filter({ hasText: new RegExp(`^${result}$`) });
+            await choice.tap();
+          } else if (mode === 'klassik') {
+            const choices = page.locator('#game .corner-shape:visible .colorblind-pattern-mark');
+            assert.equal(new Set(await choices.allInnerTexts()).size, 4, 'Each Farben answer carries a distinct print');
+            const pattern = await (await page.waitForFunction(() => {
+              const age = __SCS_QA__.gameState().stimulusAge;
+              return age >= 180 && age <= 450 && document.querySelector('#centerShape .colorblind-pattern-mark')?.innerText;
+            })).jsonValue();
+            await page.locator('#game .corner-shape:visible').filter({ has: page.getByText(pattern, { exact: true }) }).tap();
+            await page.waitForFunction(() => __SCS_QA__.gameState().correct === 1);
           } else {
             const state = await page.evaluate(() => __SCS_QA__.gameState());
             await page.waitForTimeout(mode === 'wissen' ? 1550 : 100);

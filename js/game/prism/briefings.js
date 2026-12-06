@@ -1,5 +1,9 @@
 // Only the garden screen needs the bilingual objectives and optional hints.
+import { PRISM_LEVELS } from './levels.js';
+import { gardenBriefing } from './gardens/briefings.js';
+
 export const BRIEFINGS = {
+  ...Object.fromEntries(PRISM_LEVELS.filter(level => level.family).map(level => [level.id, gardenBriefing(level)])),
   'first-light': {
     objective: ['Wecke die drei Knospen mit Mintlicht.', 'Wake the three buds with mint light.'],
     tip: ['Tippe auf den Kristall. Löse dann unten den Impuls aus – oder ziehe zum Zielen und lass los.', 'Tap the crystal, then launch below. Or drag to aim and release.'],

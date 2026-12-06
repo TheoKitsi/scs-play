@@ -1,0 +1,150 @@
+// Native touch/keyboard regression on the source game. Observe the input sent
+// to GameScreen, forwarding it unchanged; hold one task open to test every ray.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { startStaticServer } from './lib/static-server.mjs';
+
+const server = await startStaticServer({ root: '.', port: 0 });
+const browser = await chromium.launch();
+const decks = ['klassik', 'mathe', 'memo'];
+const corners = ['ul', 'ur', 'dl', 'dr'];
+const letters = ['KeyQ', 'KeyE', 'KeyZ', 'KeyC'];
+const numpad = ['Numpad7', 'Numpad9', 'Numpad1', 'Numpad3'];
+const arrows = { '←': [-1, 0, 'ArrowLeft'], '→': [1, 0, 'ArrowRight'],
+  '↑': [0, -1, 'ArrowUp'], '↓': [0, 1, 'ArrowDown'] };
+
+function unit(from, to) {
+  const x = to.x - from.x, y = to.y - from.y, length = Math.hypot(x, y);
+  return { x: x / length, y: y / length };
+}
+function offset(from, dx, dy) { return { x: from.x + dx, y: from.y + dy }; }
+
+async function check(mode, lang) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 640 }, locale: lang,
+    isMobile: true, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  try {
+    const cdp = await page.context().newCDPSession(page);
+    async function stroke(from, to) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] });
+      await page.clock.runFor(24);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    async function expectInput(expected, action, label) {
+      await action();
+      assert.deepEqual(await page.evaluate(() => inputLog.splice(0)), expected, `${mode}: ${label}`);
+    }
+    async function center(selector) {
+      const r = await page.locator(selector).boundingBox();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }
+    const pad = dir => `#game .corner-shape[data-dir="${dir}"]`;
+    await page.addInitScript(lang => {
+      localStorage.setItem('scsQa', '1');
+      localStorage.setItem('scsQaPerfTier', 'low');
+      localStorage.setItem('scs_save:guest', JSON.stringify({ onboardingCompleted: true,
+        settings: { language: lang, tutorialDone: true, sound: false, music: false } }));
+    }, lang);
+    await page.clock.install();
+    await page.goto(`${server.baseUrl}?view=arcade`);
+    await page.locator('#btnGuest').click();
+    await page.locator('#home.active').waitFor();
+    if (['klassik', 'mathe'].includes(mode)) {
+      await page.locator('#btnAllModes').click();
+      assert.equal(await page.locator('[data-mode-choice=expert] .mode-choice-task').innerText(),
+        lang === 'de' ? 'Gleiche Form im Ring finden' : 'Find the matching shape in the ring');
+      await page.keyboard.press('Escape');
+    }
+    await page.evaluate(mode => __SCS_QA__.setGameSelection(mode, 'endless'), mode);
+    await page.locator('#btnPlay').click();
+    await page.locator('#game.active').waitFor();
+    if (await page.locator('#modeInstructionOverlay.active').count()) await page.locator('#btnStartAfterInstruction').click();
+    await page.waitForFunction(mode => mode === 'sequenz' ? document.querySelector('#resonanceStage[data-phase=recall]') :
+      __SCS_QA__.gameState()?.stimulusAge > 150, mode);
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 150)));
+    await page.evaluate(async () => {
+      const { default: app } = await import('/js/appState.js');
+      globalThis.inputLog = [];
+      for (const [callback, kind] of [['onSwipe', 'answer'], ['onCornerTap', 'tap'], ['onSwipeRejected', 'reject']]) {
+        const handle = app.swipe[callback];
+        app.swipe[callback] = (...args) => { inputLog.push([kind, args[0] ?? null]); handle(...args); };
+      }
+    });
+
+    if (decks.includes(mode) || mode === 'wissen') {
+      const sizes = mode === 'wissen' ? [[411, 891], [360, 640]] : [[320, 568], [360, 640], [1024, 768]];
+      for (const [width, height] of sizes) {
+        const deckBelow = mode === 'wissen' ? height >= 720 : width < 700;
+        await page.setViewportSize({ width, height });
+        await page.clock.runFor(32);
+        const from = await center('#centerPlatform');
+        const rays = {};
+        const state = await page.evaluate(() => __SCS_QA__.gameState());
+        const directions = width === 320 ? [state.direction, ...corners.filter(dir => dir !== state.direction)] : corners;
+        for (const dir of directions) {
+          const to = await center(pad(dir));
+          assert.equal(to.y > from.y, deckBelow || dir.startsWith('d'), `${mode}/${width}: measured deck geometry`);
+          rays[dir] = unit(from, to);
+          const { x, y } = rays[dir];
+          await expectInput([['answer', dir]], () => stroke(from, offset(from, x * 36, y * 36)), `${width}px, 36px flick to ${dir}`);
+          if (width === 320 && dir === state.direction) {
+            assert.equal(await page.evaluate(() => __SCS_QA__.gameState().correct), state.correct + 1, 'short flick scores in the round');
+          }
+        }
+        if (deckBelow) {
+          const mid = unit({ x: 0, y: 0 }, offset(rays.ur, rays.dr.x, rays.dr.y));
+          await expectInput([['reject', null]], () => stroke(from, offset(from, mid.x * 36, mid.y * 36)), 'between the two right rows');
+          await expectInput([['reject', null]], () => stroke(from, offset(from, 0, -36)), 'away from the entire deck');
+        } else {
+          await expectInput([['answer', 'ul']], () => stroke(from, offset(from, -36, -3)), 'shallow classic upper-left quadrant');
+        }
+      }
+    }
+    if (mode === 'fokus') {
+      const from = await center('#centerPlatform');
+      const state = await page.evaluate(() => __SCS_QA__.gameState());
+      for (const dir of [state.direction, ...corners.filter(dir => dir !== state.direction)]) {
+        const [dx, dy, key] = arrows[await page.locator(pad(dir)).getAttribute('data-value')];
+        await expectInput([['answer', dir]], () => stroke(from, offset(from, dx * 36, dy * 36)), key);
+        if (dir === state.direction) {
+          assert.equal(await page.evaluate(() => __SCS_QA__.gameState().correct), state.correct + 1, 'semantic flick scores in the round');
+        }
+        await expectInput([['answer', dir]], () => page.keyboard.press(key), key);
+        const to = await center(pad(dir));
+        await expectInput([['answer', dir]], () => stroke(from, to), `drop at ${dir}`);
+        await expectInput([['tap', dir]], () => page.touchscreen.tap(to.x, to.y), `tap at ${dir}`);
+      }
+      const down = await page.locator('#game [data-content=fokus][data-value="↓"]').getAttribute('data-dir');
+      const other = await page.locator(pad(down === 'dr' ? 'dl' : 'dr')).boundingBox();
+      const end = { x: other.x + other.width / 2, y: other.y - 2 };
+      await expectInput([['answer', down]], () => stroke(offset(end, 0, -36), end), 'release outside a pad stays semantic');
+    }
+    await page.locator(pad('ur')).focus();
+    for (const keys of [letters, numpad]) {
+      for (const [i, key] of keys.entries()) {
+        await expectInput([['answer', corners[i]]], () => page.keyboard.press(key), `focused pad, ${key}`);
+      }
+    }
+    if (mode === 'expert') {
+      for (const [i, dir] of ['up', 'right', 'down', 'left'].entries()) {
+        const key = ['Numpad8', 'Numpad6', 'Numpad2', 'Numpad4'][i];
+        await expectInput([['answer', dir]], () => page.keyboard.press(key), `focused pad, ${key}`);
+      }
+    }
+    if (mode === 'klassik') {
+      await page.locator('#btnPause').tap();
+      await page.locator('#btnResume').focus();
+      await expectInput([], () => page.keyboard.press('KeyQ'), 'paused');
+      await page.locator('#btnPauseSettings').tap();
+      await page.locator('#selectLang').focus();
+      await expectInput([], () => page.keyboard.press('ArrowDown'), 'settings selector');
+    }
+    console.log(`PASS ${mode}/${lang}: native arcade inputs`);
+  } finally { await page.context().close(); }
+}
+
+try {
+  for (const [i, mode] of [...decks, 'beginner', 'expert', 'wissen', 'sequenz', 'stroop', 'fokus', 'chaos'].entries()) {
+    await check(mode, i % 2 ? 'en' : 'de');
+  }
+} finally { await browser.close(); await server.close(); }

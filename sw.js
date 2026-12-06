@@ -1,9 +1,8 @@
 ﻿/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    SCS Play â€” Service Worker
    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
-const CACHE = 'scs-v87';
+const CACHE = 'scs-v92';
 const ASSETS = [
-  './',
   './index.html',
   './privacy-policy.html',
   './terms-of-service.html',
@@ -20,6 +19,7 @@ const ASSETS = [
   './css/garden-finish.css',
   './css/round-finish.css',
   './css/system-finish.css',
+  './css/navigation-finish.css',
   './js/renderers/scorePostcard.js',
   './img/install/icon-180.png',
   './img/install/garden.webp',
@@ -76,11 +76,20 @@ const ASSETS = [
   './img/materials/prism-sun.webp',
   './img/materials/prism-crystals.webp',
   './img/materials/studio-finishes.png',
+  './img/scenery/quick-klassik.svg',
+  './img/scenery/quick-memo.svg',
+  './img/scenery/quick-mathe.svg',
   './js/game/prism/levels.js',
+  './js/game/prism/gardens/bed.js',
+  './js/game/prism/gardens/lower.js',
+  './js/game/prism/gardens/terraces.js',
+  './js/game/prism/gardens/upper.js',
+  './js/game/prism/gardens/briefings.js',
   './js/game/prism/briefings.js',
   './js/game/prism/PrismSimulation.js',
   './js/renderers/prismIsland.js',
   './js/services/PrismProgress.js',
+  './js/services/LocalSaveCommit.js',
   './node_modules/phaser/dist/phaser.esm.js',
   './fonts/outfit-300.woff2',
   './fonts/outfit-400.woff2',
@@ -232,7 +241,12 @@ self.addEventListener('fetch', e => {
   }
   e.respondWith((async () => {
     const cache = await caches.open(CACHE).catch(() => null);
-    let cached = cache ? await cache.match(e.request).catch(() => null) : null;
+    // The root, index.html and their game links share one static document.
+    // Keep the address bar (including the challenge ID), but cache one copy.
+    const index = new URL('index.html', self.registration.scope);
+    const shell = url.pathname === new URL(self.registration.scope).pathname || url.pathname === index.pathname;
+    const cacheKey = shell ? index.href : e.request;
+    let cached = cache ? await cache.match(cacheKey).catch(() => null) : null;
     /* Language changes are client-side; their legal document is the same
        precached file, including before that query has ever been visited. */
     if (!cached && cache && e.request.mode === 'navigate' && /\/(privacy-policy|terms-of-service)\.html$/.test(url.pathname)) {
@@ -244,14 +258,17 @@ self.addEventListener('fetch', e => {
       if (e.request.headers.has('range') && cached.status === 200) {
         return rangeResponse(e.request, cached);
       }
+      // esbuild gives changed chunks new URLs. Revalidating the old engine
+      // on every visit would download it again without providing an update.
+      if (/\/js\/chunks\/[^/]+-[A-Z0-9]{8}\.js$/.test(url.pathname)) return cached;
       e.waitUntil(fetch(e.request).then(response => {
-        return storeResponse(cache, e.request, response);
+        return storeResponse(cache, cacheKey, response);
       }).catch(() => {}));
       return cached;
     }
     try {
       const response = await fetch(e.request);
-      await storeResponse(cache, e.request, response);
+      await storeResponse(cache, cacheKey, response);
       return response;
     } catch {
       if (e.request.mode === 'navigate' && cache) {

@@ -6,7 +6,7 @@
   border: 1px solid #707070;
   border-radius: 8px;
   background: #101010;
-  font: 750 clamp(26px, 7vw, 38px)/1.16 var(--font-display);
+  font: 700 clamp(1.9rem, 8.5vw, 3rem)/1.12 var(--font-display);
   letter-spacing: .015em;
   text-shadow: none;
   -webkit-text-stroke: 0;
@@ -40,8 +40,9 @@
   height: clamp(16px, 4.8vw, 24px);
 }
 #game[data-arena-mode="fokus"] .fokus-center {
-  padding: 3px;
-  border-block: 2px solid currentColor;
+  padding: 4px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
   color: var(--text);
   background: var(--card);
 }
@@ -51,6 +52,19 @@
 }
 #game[data-arena-mode="fokus"] .corner-shape[data-content="fokus"] {
   color: var(--text);
+}
+@media (orientation: portrait) and (min-height: 720px) and (max-width: 699px) {
+  #game[data-arena-mode="fokus"] .corner-shape > .direction-icon {
+    width: 52%;
+    height: 52%;
+  }
+  #game[data-arena-mode="fokus"] .fokus-center .direction-icon {
+    width: clamp(32px, 9.5vw, 42px);
+    height: clamp(32px, 9.5vw, 42px);
+  }
+  #game:is([data-arena-mode="stroop"], [data-arena-mode="chaos"]) #centerShape .stroop-display {
+    font-size: clamp(2.2rem, 10.5vw, 3.25rem);
+  }
 }
 #game:is([data-arena-mode="stroop"], [data-arena-mode="fokus"], [data-arena-mode="chaos"]) .corner-shape:active {
   /* Immediate contact feedback, outside the literal swatch or arrow. */
@@ -63,6 +77,7 @@
 #game[data-arena-mode="chaos"][data-focus-rule] #modeRuleLabel {
   padding-inline-start: 7px;
   border-inline-start: 3px solid currentColor;
+  border-radius: 0;
   color: var(--text);
   font-weight: 700;
 }
@@ -90,6 +105,38 @@
   text-shadow: none;
 }
 #game[data-arena-mode="chaos"] .math-eq ~ .colorblind-pattern-mark { display: none; }
+
+/* Bound the scale by the smallest pad. Size trials use exactly the same
+   ruler on the plinth and the keys, even when the root font is enlarged. */
+#game[data-arena-mode="chaos"] :is(.chaos-corner-shape,.chaos-shape) {
+  --sample: calc(var(--size-step) + clamp(0px, 1rem - 16px, 6px));
+  width: var(--sample);
+  height: var(--sample);
+}
+#game [data-size="tiny"]   { --size-step: 34px }
+#game [data-size="small"]  { --size-step: 44px }
+#game [data-size="medium"] { --size-step: 55px }
+#game [data-size="large"]  { --size-step: 66px }
+/* The span measures the sample, independently of how much area a triangle,
+   circle or star fills. Both ends are marked on every size-trial sample. */
+#game[data-focus-rule="size"] :is(.chaos-corner-shape, .chaos-shape) {
+  position: relative;
+}
+#game[data-focus-rule="size"] :is(.chaos-corner-shape, .chaos-shape)::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  border: solid var(--text);
+  border-width: 0 2px 2px;
+  pointer-events: none;
+}
+#game[data-focus-rule="shape"] .chaos-shape,
+#game[data-focus-rule="color"] .chaos-shape {
+  --emphasis: clamp(24px, 1.5rem, 32px);
+  width: calc(var(--sample) + var(--emphasis));
+  height: calc(var(--sample) + var(--emphasis));
+}
 
 @media (forced-colors: active) {
   #game:is([data-arena-mode="stroop"], [data-arena-mode="chaos"]) :is(.stroop-display, .corner-shape[data-content="stroop"]) {

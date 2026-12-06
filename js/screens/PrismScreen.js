@@ -1,7 +1,8 @@
 import { createPrismArena } from '../engine/PrismScene.js';
 import { PRISM_LEVELS, PRISM_COLORS } from '../game/prism/levels.js';
 import { BRIEFINGS } from '../game/prism/briefings.js';
-import { prismProgress, savePrismWin } from '../services/PrismProgress.js';
+import { PrismSimulation } from '../game/prism/PrismSimulation.js';
+import { openPrismAttempt, prismProgress, prismResumeIndex, savePrismWin, selectPrismAttempt } from '../services/PrismProgress.js';
 import { prismIsland, prismRegions } from '../renderers/prismIsland.js';
 import { getLanguage } from '../i18n.js';
 import { $, escHTML, showScreen } from '../helpers/dom.js';
@@ -20,14 +21,15 @@ import { tryNativeShare } from '../services/ShareService.js';
 const copy = {
   de: {
     keptBest: 'Deine Bestleistung bleibt gespeichert: {n}/3 Sterne.',
-    garden: 'Lichtgarten', gesture: 'Zieh vom Prisma zum Kristall. Lass los.', quick: 'Farben-Blitz', menu: 'Menü', firstBloom: 'Die Mondblüte ist offen.', firstSaved: 'Deine Blüte bleibt. Im nächsten Garten wartet ein Spiegel.',
-    home: 'Arcade & Menü', map: 'Weltkarte', chapter: 'KAPITEL 01 · DIE SCHWEBENDEN GÄRTEN',
+    garden: 'Lichtgarten', gesture: 'Zieh zum Kristall und lass los. Oder: Ziel wählen → Impuls auslösen.', quick: 'Farben-Blitz', menu: 'Menü', firstBloom: 'Die Mondblüte ist offen.', firstSaved: 'Deine Blüte bleibt. Im nächsten Garten wartet ein Spiegel.',
+    home: 'Arcade & Menü', map: 'Weltkarte', gardens: 'DIE SCHWEBENDEN GÄRTEN', chapter: 'Kapitel', chooseChapter: 'Kapitel wählen', current: 'Jetzt spielbar', solved: 'Gelöst', sealed: 'Gesperrt',
     adventure: 'Dein Licht verändert die Welt.', intro: 'Lenke Energie durch vergessene Gärten. Wecke Kristalle, verbinde Wege und bring die Inseln zum Blühen.',
     play: 'Abenteuer starten', continue: 'Abenteuer fortsetzen', replay: 'Noch einmal spielen', restored: 'Rätsel gelöst', stars: 'Sterne',
     zones: ['Der erste Funke', 'Spiegelgärten', 'Das Sonnenwerk'], level: 'Level', locked: 'Gesperrt · schließe zuerst das vorherige Level ab',
     pulses: 'Impulse übrig', crystals: 'Kristalle', goal: 'Wecke alle Kristalle.', parOne: 'Drei Sterne mit einem Impuls', par: 'Drei Sterne mit höchstens {n} Impulsen',
     fire: 'Impuls auslösen', left: '5° nach links zielen', right: '5° nach rechts zielen', undo: 'Rückgängig', restart: 'Neustart', pause: 'Pause', resume: 'Weiterspielen',
-    controls: 'Steuerung & Ziele', controlHelp: 'Tippen zielt; Ziehen und Loslassen schießt. Alternativ: links/rechts zielen, Leertaste oder Enter schießen. Die Zielauswahl unten funktioniert auch per Tastatur.',
+    controls: 'Steuerung', pick: 'Ziel wählen', controlHelp: 'Tippen zielt; Ziehen und Loslassen schießt. Alternativ: ein benanntes Ziel wählen oder links/rechts zielen und mit der Impulstaste schießen.',
+    continued: 'Letzten spielbaren Zug geladen.', inProgress: 'Versuch fortsetzen', turnError: 'Dieser Zug konnte nicht auf dem Gerät gesichert werden.',
     target: 'Zielen auf', mirror: 'Spiegel', paint: 'Farbring', switch: 'Schalter', crystal: 'Kristall',
     aimValue: 'Zielwinkel: {degrees} Grad', efficiency: 'Eingesetzte Impulse: {n} · Drei-Sterne-Ziel: {par}', starHelp: 'Drei Sterne für eine Lösung im Zielwert. Jeder Abschluss öffnet das nächste Rätsel. Rückgängig und Neustart sind kostenlos.',
     ready: 'Du hast Zeit. Finde deinen Weg.', launch: 'Energie unterwegs …', chain: 'Kettenreaktion · {n} Kristalle erwacht', firstHit: 'Ein Kristall ist erwacht.', energyReady: 'Nächster Impuls: {energy}.',
@@ -38,8 +40,9 @@ const copy = {
     complete: 'Die Gärten leben!', completeHelp: 'Du hast alle Rätsel abgeschlossen. Auf der Weltkarte kannst du Lösungen verbessern und Lieblingslevel teilen.',
     sound: 'Sound', soundOff: 'Sound aus', preferenceError: 'Die Einstellung konnte nicht dauerhaft gespeichert werden. Prüfe den freien Gerätespeicher.', share: 'Rätsel teilen', shareTitle: 'Schaffst du diese Kettenreaktion?', shareText: 'Spiele „{name}“ in SCS: Prism Worlds – kostenlos im Browser.',
     challenge: 'GETEILTES RÄTSEL', challengeHelp: 'Freies Rätsel: kein Kampagnenfortschritt und keine Änderung deiner Freischaltungen.',
+    unavailable: 'Dieses geteilte Rätsel ist in dieser Version nicht verfügbar.',
     loading: 'Die Gärten werden aufgebaut …', graphicsError: 'Die Grafik konnte nicht gestartet werden. Du kannst es erneut versuchen oder zum Arcade-Menü zurückkehren.',
-    context: 'Die Grafik wurde unterbrochen. Starte das Level neu. Dein gespeicherter Fortschritt bleibt erhalten.', angle: 'Zielwinkel',
+    context: 'Die Grafik wurde unterbrochen. Lade den Garten erneut. Gespeicherte Züge und Sterne bleiben erhalten.', angle: 'Zielwinkel',
     blooming: 'Der Garten erwacht.', skipReveal: 'Ergebnis anzeigen', hint: 'Tipp zum Lichtweg', improve: 'Mit weniger Impulsen versuchen',
     hitGate: 'Die Schranke hält das Licht auf. Ein Schalter öffnet sie.', hitWall: 'Der Impuls trifft auf Stein. Suche einen Weg um die Mauer.',
     trail: 'Impulsweg', edge: 'Rand', wall: 'Stein', gate: 'Schranke', wrong: 'Symbol passt nicht',
@@ -51,18 +54,19 @@ const copy = {
     more: 'Noch nicht erwacht: {groups}.', positionsX: ['links', 'mittig', 'rechts'], positionsY: ['oben', 'auf halber Höhe', 'unten'],
     region: 'Region', forecast: 'Erster Kontakt', awake: 'Erwacht', asleep: 'Schläft', latched: 'Geschlossen', unlatched: 'Offen',
     fieldHelp: 'Die gestrichelte Linie zeigt deine Richtung. Die durchgezogene Spur zeigt den letzten Impuls. ✓ bedeutet erwacht.',
-    routeHelp: 'Wähle eine Insel für ihre vier Rätsel.', mirrorSlash: 'steigt nach rechts', mirrorBack: 'fällt nach rechts',
+    routeHelp: 'Jedes gelöste Rätsel öffnet das nächste. Über die Kapitel kannst du frühere Gärten wieder besuchen.', mirrorSlash: 'steigt nach rechts', mirrorBack: 'fällt nach rechts',
   },
   en: {
     keptBest: 'Your best result is still saved: {n}/3 stars.',
-    garden: 'Light garden', gesture: 'Drag from the prism toward a crystal. Let go.', quick: 'Colour blitz', menu: 'Menu', firstBloom: 'The moonflower opens.', firstSaved: 'Your flower stays. A mirror awaits in the next garden.',
-    home: 'Arcade & menu', map: 'World map', chapter: 'CHAPTER 01 · THE FLOATING GARDENS',
+    garden: 'Light garden', gesture: 'Drag towards a crystal and release. Or: Choose a target → Launch pulse.', quick: 'Colour blitz', menu: 'Menu', firstBloom: 'The moonflower opens.', firstSaved: 'Your flower stays. A mirror awaits in the next garden.',
+    home: 'Arcade & menu', map: 'World map', gardens: 'THE FLOATING GARDENS', chapter: 'Chapter', chooseChapter: 'Choose a chapter', current: 'Ready to play', solved: 'Solved', sealed: 'Locked',
     adventure: 'Your light changes the world.', intro: 'Guide energy through forgotten gardens. Awaken crystals, connect paths and bring the islands into bloom.',
     play: 'Start adventure', continue: 'Continue adventure', replay: 'Play again', restored: 'Puzzles solved', stars: 'Stars',
     zones: ['The first spark', 'Mirror gardens', 'The sun engine'], level: 'Level', locked: 'Locked · complete the previous level first',
     pulses: 'Pulses left', crystals: 'Crystals', goal: 'Awaken every crystal.', parOne: 'Three stars with one pulse', par: 'Three stars with at most {n} pulses',
     fire: 'Launch pulse', left: 'Aim 5° left', right: 'Aim 5° right', undo: 'Undo', restart: 'Restart', pause: 'Pause', resume: 'Keep playing',
-    controls: 'Controls & targets', controlHelp: 'Tap to aim; drag and release to fire. Or aim left/right and press Space or Enter to launch. The target picker below also works with a keyboard.',
+    controls: 'Controls', pick: 'Choose a target', controlHelp: 'Tap to aim; drag and release to fire. Or choose a named target or aim left/right, then use the launch button.',
+    continued: 'Last playable turn restored.', inProgress: 'Resume attempt', turnError: 'This turn could not be saved on this device.',
     target: 'Aim at', mirror: 'Mirror', paint: 'Colour ring', switch: 'Switch', crystal: 'Crystal',
     aimValue: 'Aim angle: {degrees} degrees', efficiency: 'Pulses used: {n} · Three-star target: {par}', starHelp: 'Earn three stars by meeting the pulse target. Every completion opens the next puzzle. Undo and restart are free.',
     ready: 'Take your time. Find your path.', launch: 'Energy in flight …', chain: 'Chain reaction · {n} crystals awake', firstHit: 'One crystal awakened.', energyReady: 'Next pulse: {energy}.',
@@ -73,8 +77,9 @@ const copy = {
     complete: 'The gardens are alive!', completeHelp: 'You have completed every puzzle. Improve your solutions and share favourite levels from the world map.',
     sound: 'Sound', soundOff: 'Sound off', preferenceError: 'Unable to persist this preference. Check available device storage.', share: 'Share puzzle', shareTitle: 'Can you solve this chain reaction?', shareText: 'Play “{name}” in SCS: Prism Worlds — free in your browser.',
     challenge: 'SHARED PUZZLE', challengeHelp: 'Free-play puzzle: no campaign progress and no change to your unlocks.',
+    unavailable: 'This shared puzzle is unavailable in this version.',
     loading: 'Growing the gardens …', graphicsError: 'Unable to start the graphics. Try again or return to the arcade menu.',
-    context: 'Graphics were interrupted. Restart this level. Your saved progress is safe.', angle: 'Aim angle',
+    context: 'Graphics were interrupted. Reload the garden. Saved turns and stars are kept.', angle: 'Aim angle',
     blooming: 'The garden awakens.', skipReveal: 'Show result', hint: 'Light-path hint', improve: 'Try with fewer pulses',
     hitGate: 'The barrier stops the light. A switch opens it.', hitWall: 'The pulse hit stone. Look for a way around the wall.',
     trail: 'Pulse path', edge: 'Edge', wall: 'Stone', gate: 'Barrier', wrong: 'Symbol mismatch',
@@ -86,7 +91,7 @@ const copy = {
     more: 'Still asleep: {groups}.', positionsX: ['left', 'centre', 'right'], positionsY: ['upper', 'middle', 'lower'],
     region: 'Region', forecast: 'First contact', awake: 'Awake', asleep: 'Asleep', latched: 'Closed', unlatched: 'Open',
     fieldHelp: 'Dashes show where you aim. A solid trace shows your last pulse. ✓ means awake.',
-    routeHelp: 'Choose an island to see its four puzzles.', mirrorSlash: 'rises to the right', mirrorBack: 'falls to the right',
+    routeHelp: 'Each solved puzzle opens the next. Choose a chapter to revisit earlier gardens.', mirrorSlash: 'rises to the right', mirrorBack: 'falls to the right',
   },
 };
 
@@ -98,13 +103,22 @@ const zoneName = zone => (copy[getLanguage()] || copy.en).zones[zone];
 const folio = index => String(index + 1).padStart(2, '0');
 const total = PRISM_LEVELS.length;
 const regionSizes = [0,1,2].map(zone => PRISM_LEVELS.filter(level => level.zone === zone).length);
+const chapterSize = 18;
+const chapterOf = index => Math.floor(index / chapterSize);
+const chapters = [];
+for (const [index, level] of PRISM_LEVELS.entries()) {
+  if (index % chapterSize === 0) chapters.push([]);
+  const visits = chapters.at(-1);
+  if (level.zone !== visits.at(-1)?.zone) visits.push({ zone: level.zone, indices: [] });
+  visits.at(-1).indices.push(index);
+}
 const nodeMark = n => n.kind === 'mirror' ? (n.slope === '/' ? '╱' : '╲') : n.kind === 'paint' ? '◎' : n.kind === 'switch' ? 'ϟ' : PRISM_COLORS[n.color].symbol;
 const lock = '<svg class="pw-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2m-8 0h10v7H3z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
-function targetLabel(node, level) {
+function targetLabel(node, targets) {
   const words = copy[getLanguage()] || copy.en;
   const x = words.positionsX[Math.min(2, Math.floor(node.x / 140))];
   const y = words.positionsY[Math.min(2, Math.floor(node.y / (560 / 3)))];
-  const number = level.nodes.filter(n => n.kind === node.kind).findIndex(n => n.id === node.id) + 1;
+  const number = targets.filter(n => n.kind === node.kind).indexOf(node) + 1;
   const property = node.color ? energyName(node.color) : node.kind === 'mirror' ? tr(node.slope === '/' ? 'mirrorSlash' : 'mirrorBack') : '';
   return `${tr(node.kind)} ${number} · ${y}, ${x}${property ? ` · ${property}` : ''}`;
 }
@@ -119,6 +133,7 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
   let arena = null, view = 'map', generation = 0, levelIndex = 0, paused = false, settled = false, challenge = false;
   let startupTimer = null, contextFailed = false;
   let contacts = [];
+  let attempt = null;
   let returnToLevel = false;
   const listeners = new AbortController();
   const on = (el, type, handler) => el.addEventListener(type, handler, { signal: listeners.signal });
@@ -129,7 +144,15 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
   root.addEventListener('keydown', startGardenMusic, { once: true, signal: listeners.signal });
   const modal = () => $('#pwDialog');
   const closeDialog = (restoreFocus = false) => { if (modal()) closeModal(modal(), { restoreFocus }); };
+  function checkpoint() {
+    const sim = arena?.scene.simulation;
+    if (!attempt || sim?.phase !== 'ready' || sim.level !== PRISM_LEVELS[levelIndex]) return;
+    const pristine = !sim.shots && sim.color === sim.level.colors[0] && sim.aim.x === 210 && sim.aim.y === 120;
+    $('#pwTurnError').hidden = attempt.write(pristine ? null : sim.checkpoint());
+  }
   const releaseArena = (keepRenderer = false) => {
+    checkpoint();
+    attempt = null;
     clearTimeout(startupTimer); startupTimer = null;
     closeDialog(); generation++;
     setGameplayPerformanceActive(false);
@@ -140,7 +163,8 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
     delete root.dataset.pwFinishing;
     paused = false;
   };
-  const leave = () => { cleanup?.(); onHome(); };
+  // The screenchange listener disposes the garden after navigation succeeds.
+  const leave = onHome;
   const soundButton = () => `<button type="button" class="pw-icon-button" id="pwSound" aria-pressed="${app.save.getSetting('sound')}">${tr(app.save.getSetting('sound') ? 'sound' : 'soundOff')}</button>`;
 
   function shell(body) {
@@ -150,40 +174,89 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
     root.innerHTML = `<div class="pw-shell">
       <header class="pw-header"><button type="button" class="pw-icon-button" id="pwBack" aria-label="${tr(view === 'map' ? 'home' : 'map')}">←</button>
          ${view === 'map' ? `<div class="pw-brand"><span class="pw-eyebrow">PRISM WORLDS</span><h1>${tr('garden')}</h1></div>` :
-           `<div class="pw-level-heading"><p class="pw-eyebrow">${challenge ? tr('challenge') : `${tr('level')} ${folio(levelIndex)} / ${total}`}</p><h1>${escHTML(title(PRISM_LEVELS[levelIndex]))}</h1></div>`}
+           `<div class="pw-level-heading"><p class="pw-eyebrow">${challenge ? tr('challenge') : `${tr('region')} ${PRISM_LEVELS[levelIndex].zone + 1} · ${tr('level')} ${folio(levelIndex)} / ${total}`}</p><h1>${escHTML(title(PRISM_LEVELS[levelIndex]))}</h1></div>`}
          <button type="button" class="pw-icon-button" id="pwMenu">${tr('menu')}</button>
         ${view === 'map' ? soundButton() : `<button type="button" class="pw-icon-button" id="pwPause" aria-label="${tr('pause')}">${glyph('pause')}</button>`}
-       </header>${body}${view === 'map' ? playDock('worlds') : ''}</div>`;
+       </header>${body}</div>${view === 'map' ? playDock('worlds') : ''}`;
     root.scrollTop = 0;
     const heading = root.querySelector('h1');
+    if ($('#pwLinkNotice')) heading.setAttribute('aria-describedby', 'pwLinkNotice');
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   }
 
-  function showMap() {
+  function showMap(unavailable = false) {
     releaseArena(); view = 'map'; settled = false; challenge = false;
     app.audio.setMusicMode('menu'); app.audio.startMusic();
     const progress = prismProgress(app.save.data);
     const next = progress.unlocked;
-    const complete = progress.completed === total, resume = complete ? 0 : next;
+    const complete = progress.completed === total;
+    const savedIndex = prismResumeIndex(app.save, progress);
+    const resume = savedIndex ?? (complete ? 0 : next);
     const regions = prismRegions(progress);
-    shell(`<div class="pw-map-view">
+    const initialChapter = chapterOf(returnToLevel ? levelIndex : resume);
+    shell(`${unavailable === true ? `<p class="pw-status" id="pwLinkNotice" role="status">${tr('unavailable')}</p>` : ''}<div class="pw-map-view">
       <section class="pw-world-art" aria-label="${tr('map')}"><div class="pw-atlas">${prismIsland(progress, null, true)}
-        <nav class="pw-map-pins" aria-label="${tr('routeHelp')}">${regions.map((count, i) => `<button type="button" data-pw-pin="${i}" aria-label="${tr('region')} ${i + 1}: ${zoneName(i)}. ${tr('restored')}: ${count}/${regionSizes[i]}" aria-controls="pwZone${i}" ${!complete && i === PRISM_LEVELS[next].zone ? 'aria-current="step"' : ''}>${count === regionSizes[i] ? '✓ ' : ''}${folio(i)}</button>`).join('')}</nav></div>
+        <nav class="pw-map-pins" aria-label="${tr('map')}">${regions.map((count, i) => `<button type="button" data-pw-pin="${i}" aria-label="${tr('region')} ${i + 1}: ${zoneName(i)}. ${tr('restored')}: ${count}/${regionSizes[i]}" aria-controls="pwChapterLevels" ${!complete && i === PRISM_LEVELS[next].zone ? 'aria-current="step"' : ''}>${count === regionSizes[i] ? '✓ ' : ''}${folio(i)}</button>`).join('')}</nav></div>
         <div class="pw-world-caption"><span>${tr('restored')} <strong>${progress.completed}/${total}</strong></span><span>✦ <strong>${progress.stars}/${total * 3}</strong> ${tr('stars')}</span></div>
       </section>
-      <section class="pw-journey"><p class="pw-eyebrow">${tr('chapter')}</p><h2>${tr(complete ? 'complete' : 'adventure')}</h2>
-        <button type="button" class="pw-primary" id="pwContinue"><b>${tr(complete ? 'replay' : progress.completed ? 'continue' : 'play')}<small>${tr('level')} ${folio(resume)} · ${escHTML(title(PRISM_LEVELS[resume]))}</small></b><span aria-hidden="true">↗</span></button>
+      <section class="pw-journey"><p class="pw-eyebrow">${tr('gardens')}</p><h2>${tr(complete ? 'complete' : 'adventure')}</h2>
+        <button type="button" class="pw-primary" id="pwContinue"><b>${tr(savedIndex !== null ? 'inProgress' : complete ? 'replay' : progress.completed ? 'continue' : 'play')}<small>${tr('level')} ${folio(resume)} · ${escHTML(title(PRISM_LEVELS[resume]))}</small></b><span aria-hidden="true">↗</span></button>
         <p class="pw-intro">${tr(complete ? 'completeHelp' : 'routeHelp')}</p>
-        <div class="pw-level-zones">${[0, 1, 2].map(zone => `<section class="pw-level-zone" data-pw-zone="${zone}" id="pwZone${zone}"><div class="pw-region-heading">${prismIsland(progress, zone)}<div><h3 tabindex="-1"><span>${folio(zone)}</span> ${zoneName(zone)}</h3><p>${tr('restored')} <strong>${regions[zone]}/${regionSizes[zone]}</strong></p></div></div><div class="pw-level-grid">${PRISM_LEVELS.map((level, index) => {
-          if (level.zone !== zone) return '';
-          const result = progress.levels[level.id], unlocked = index <= next;
-          return `<button type="button" class="pw-level${result ? ' pw-level--done' : ''}${index === next && !result ? ' pw-level--next' : ''}" data-pw-level="${index}" ${unlocked ? '' : 'disabled'} aria-label="${tr('level')} ${index + 1}: ${escHTML(title(level))}. ${unlocked ? `${result?.stars || 0}/3 ${tr('stars')}` : tr('locked')}" ${index === next && !result ? 'aria-current="step"' : ''}><span class="pw-level-number">${folio(index)}</span><span class="pw-level-name">${escHTML(title(level))}</span><span class="pw-level-stars" aria-hidden="true">${result ? '✦'.repeat(result.stars) + '·'.repeat(3 - result.stars) : unlocked ? '→' : lock}</span></button>`;
-        }).join('')}</div></section>`).join('')}</div>
-        <p class="pw-map-note">${total} ${getLanguage() === 'de' ? 'handgestaltete Rätsel · kein Zeitlimit · offline spielbar' : 'handcrafted puzzles · no time limit · playable offline'}</p>
+        <label class="pw-chapter-picker">${tr('chooseChapter')}<select id="pwChapter" aria-controls="pwChapterLevels">${chapters.map((_, i) => {
+          const first = i * chapterSize, last = Math.min(first + chapterSize, total) - 1;
+          const state = complete || last < next ? 'solved' : first > next ? 'sealed' : 'current';
+          return `<option value="${i}">${tr('chapter')} ${folio(i)} · ${folio(first)}–${folio(last)} · ${tr(state)}</option>`;
+        }).join('')}</select></label>
+        <div class="pw-level-zones" id="pwChapterLevels"></div>
+        <p class="pw-map-note">${total} ${getLanguage() === 'de' ? 'Rätsel · kein Zeitlimit · offline spielbar' : 'puzzles · no time limit · playable offline'}</p>
         <p class="pw-map-note">${tr('starHelp')}</p>
       </section></div>`);
     $('#pwContinue').onclick = () => loadLevel(resume);
+    const picker = $('#pwChapter');
+    function levelCard(index) {
+      const level = PRISM_LEVELS[index], name = escHTML(title(level));
+      const result = progress.levels[level.id], unlocked = index <= next;
+      const current = index === next && !result;
+      const ongoing = unlocked && PrismSimulation.restore(level, openPrismAttempt(app.save.auth, level).record);
+      const state = result ? `${tr('solved')} · ${result.stars}/3 ${tr('stars')}` : tr(unlocked ? 'current' : 'locked');
+      const label = ongoing ? tr('inProgress') : current ? tr('current') : '';
+      const mark = result ? '✦'.repeat(result.stars) + '·'.repeat(3 - result.stars) : unlocked ? '→' : lock;
+      return `<button type="button" class="pw-level${result ? ' pw-level--done' : ''}${current ? ' pw-level--next' : ''}"
+        data-pw-level="${index}" ${unlocked ? '' : 'disabled'} ${current ? 'aria-current="step"' : ''}
+        aria-label="${tr('level')} ${index + 1}: ${name}. ${state}${ongoing ? `. ${label}` : ''}">
+        <span class="pw-level-number">${folio(index)}</span><span class="pw-level-name">${name}${label ? `<small>${label}</small>` : ''}</span>
+        <span class="pw-level-stars" aria-hidden="true">${mark}</span></button>`;
+    }
+    function renderChapter(chapter) {
+      picker.value = String(chapter);
+      const seen = new Set();
+      $('#pwChapterLevels').innerHTML = chapters[chapter].map(({zone, indices}) => {
+        const returning = seen.has(zone);
+        seen.add(zone);
+        return `<section class="pw-level-zone" data-pw-zone="${zone}" id="pwZone${indices[0]}">
+          <div class="pw-region-heading${returning ? ' pw-return' : ''}">${returning ? '' : prismIsland(progress, zone)}
+            <div><h3 tabindex="-1"><span>${tr('region')} ${zone + 1}</span> ${zoneName(zone)}</h3>
+            <p>${tr('level')} ${folio(indices[0])}–${folio(indices.at(-1))} · ${tr('restored')} <strong>${regions[zone]}/${regionSizes[zone]}</strong></p></div></div>
+          <div class="pw-level-grid">${indices.map(levelCard).join('')}</div></section>`;
+      }).join('');
+    }
+    renderChapter(initialChapter);
+    picker.onchange = () => renderChapter(Number(picker.value));
+    for (const pin of root.querySelectorAll('[data-pw-pin]')) {
+      pin.onclick = () => {
+        const zone = Number(pin.dataset.pwPin), chapter = Number(picker.value);
+        const local = chapters[chapter].filter(visit => visit.zone === zone);
+        const visit = local.find(v => v.indices.at(-1) >= resume) || local.at(-1)
+          || chapters.slice(chapter + 1).flat().find(v => v.zone === zone)
+          || chapters.slice(0, chapter).flat().findLast(v => v.zone === zone);
+        const index = visit.indices[0];
+        if (chapterOf(index) !== chapter) renderChapter(chapterOf(index));
+        const region = $(`#pwZone${index}`);
+        region.scrollIntoView({ block: 'start', behavior: 'instant' });
+        region.querySelector('h3').focus({ preventScroll: true });
+      };
+    }
     if (returnToLevel) {
       const card = root.querySelector(`[data-pw-level="${levelIndex}"]`);
       card.focus({ preventScroll: true });
@@ -220,10 +293,10 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
 
   function pause() {
     if (!arena || paused || settled || view !== 'game') return;
-    paused = true; arena.scene.setPaused(true);
+    checkpoint(); paused = true; arena.scene.setPaused(true);
     setGameplayPerformanceActive(false); cancelHaptics(); app.audio.stopMusic(); app.releaseWakeLock?.();
     makeDialog(tr('pause'), escHTML(BRIEFINGS[PRISM_LEVELS[levelIndex].id].objective[langIndex()]), [
-      ['pwResume', tr('resume'), resume, true], ['pwPauseRestart', tr('restart'), () => loadLevel(levelIndex, challenge)], ['pwPauseMap', tr('toMap'), showMap],
+      ['pwResume', tr('resume'), resume, true], ['pwPauseRestart', tr('restart'), restart], ['pwPauseMap', tr('toMap'), showMap],
     ], { dismiss: resume, mode: 'pause' });
   }
 
@@ -237,7 +310,7 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
 
   function resultArt(zone, progress = prismProgress(app.save.data)) {
     const count = prismRegions(progress)[zone];
-    return prismIsland(progress, zone) + (challenge ? '' : `<span class="pw-art-count">${tr('region')} ${zone + 1} <strong>${count}/${regionSizes[zone]} ${tr('restored')}</strong></span>`);
+    return prismIsland(progress, zone) + (challenge ? '' : `<span class="pw-art-count">${tr('region')}&nbsp;${zone + 1} <strong>${count}/${regionSizes[zone]} ${tr('restored')}</strong></span>`);
   }
 
   function undoPulse() {
@@ -261,14 +334,18 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
       const lastMessage = $('#pwStatus').textContent;
       makeDialog(tr('lost'), `${lastMessage === tr('miss') ? '' : escHTML(lastMessage) + ' '}${tr('lostHelp')}`, [
         ['pwResultUndo', tr('undo'), retry, true],
-        ['pwResultRestart', tr('restart'), () => loadLevel(levelIndex, challenge)], ['pwResultMap', tr('toMap'), showMap],
+        ['pwResultRestart', tr('restart'), restart], ['pwResultMap', tr('toMap'), showMap],
       ], { dismiss: retry, mode: 'lost' });
       return;
     }
     // Commit the genuine win immediately. Presentation neither delays storage
     // nor alters simulation time, rewards or eligibility. Catch before awaiting
     // the reveal so a rejected write can never become an unhandled rejection.
-    const saveWin = () => savePrismWin(app.save, sim).then(saved => Boolean(saved), () => false);
+    const winningAttempt = attempt;
+    const saveWin = () => savePrismWin(app.save, sim).then(saved => {
+      if (saved) winningAttempt?.write(null);
+      return Boolean(saved);
+    }, () => false);
     const priorProgress = prismProgress(app.save.data);
     const saving = challenge ? Promise.resolve(true) : saveWin();
     root.dataset.pwFinishing = '';
@@ -281,7 +358,7 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
     const last = levelIndex === total - 1;
     makeDialog(tr(levelIndex === 0 ? 'firstBloom' : last && !challenge ? 'complete' : 'won'), challenge ? tr('challengeHelp') : tr('saving'), [
       ['pwNext', tr(challenge || last ? 'toMap' : 'next'), () => challenge || last ? showMap() : loadLevel(levelIndex + 1), true],
-      ['pwResultReplay', tr(state.stars < 3 ? 'improve' : 'replay'), () => loadLevel(levelIndex, challenge)], ['pwShare', tr('share'), share],
+      ['pwResultReplay', tr(state.stars < 3 ? 'improve' : 'replay'), restart], ['pwShare', tr('share'), share],
     ], { mode: 'won', progress: priorProgress });
     const stars = document.createElement('div'); stars.className = 'pw-earned-stars'; stars.setAttribute('role', 'img'); stars.setAttribute('aria-label', `${state.stars}/3 ${tr('stars')}`);
     stars.textContent = '✦'.repeat(state.stars) + '·'.repeat(3 - state.stars);
@@ -343,7 +420,9 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
       $('#pwFire span').textContent = PRISM_COLORS[state.color].symbol;
       $('#pwFire').setAttribute('aria-label', `${tr('fire')}: ${energyName(state.color)}`);
     }
-    $('#pwUndo').disabled = !state.canUndo || paused;
+    // Keep focus on Undo when its last move is consumed. Disabling a focused
+    // native button sends focus to body, where Enter is the launch shortcut.
+    $('#pwUndo').setAttribute('aria-disabled', String(!state.canUndo || paused));
     for (const button of root.querySelectorAll('[data-pw-color]')) {
       button.disabled = state.phase !== 'ready'; button.setAttribute('aria-pressed', String(button.dataset.pwColor === state.color));
     }
@@ -355,6 +434,7 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
       if (label) label.textContent = tr(node.kind === 'switch' ? node.active ? 'unlatched' : 'latched' : node.active ? 'awake' : 'asleep');
     }
     if (state.gates.length) $('#pwGateState').textContent = `${tr('gate')} · ${tr(state.gates.every(g => g.open) ? 'unlatched' : 'latched')}`;
+    if (state.phase === 'ready') checkpoint();
     if (state.phase === 'won' || state.phase === 'lost') finish(state);
   }
 
@@ -421,29 +501,44 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
     }
   }
 
-  function loadLevel(index, freePlay = false) {
+  function restart() {
+    const slot = attempt;
+    attempt = null; // releaseArena must not write the position just discarded.
+    loadLevel(levelIndex, challenge, slot);
+  }
+
+  function loadLevel(index, freePlay = false, restartedSlot = null) {
     if (!Number.isInteger(index) || !PRISM_LEVELS[index] || (!freePlay && index > prismProgress(app.save.data).unlocked)) return;
     const previousStage = arena?.scene.onRendered && !contextFailed ? $('#pwArena') : null;
     releaseArena(Boolean(previousStage)); levelIndex = index; challenge = freePlay; view = 'game'; settled = false;
     if (!freePlay) rememberPlay(app.save, 'garden');
     contextFailed = false;
     const level = PRISM_LEVELS[index], token = generation;
+    if (!freePlay && !restartedSlot) selectPrismAttempt(app.save.auth, level);
+    attempt = freePlay ? null : restartedSlot || openPrismAttempt(app.save.auth, level);
+    const cleared = !restartedSlot || restartedSlot.write(null);
+    const restored = !restartedSlot && PrismSimulation.restore(level, attempt?.record);
     const briefing = BRIEFINGS[level.id];
+    // Board reading order stays fixed when crystals awaken or the gate opens.
+    const targets = [...level.nodes].sort((a, b) => a.y - b.y || a.x - b.x);
     let sighted = null, forecastKey = null;
     contacts = [];
     shell(`<div class="pw-play-view">
       <div class="pw-play-layout"><div class="pw-arena" id="pwArena"><p class="pw-loading">${tr('loading')}</p><button type="button" id="pwSkipReveal" class="pw-reveal-skip" hidden>${tr('skipReveal')} <span aria-hidden="true">→</span></button></div>
       <section class="pw-console" aria-label="${tr('controls')}"><div class="pw-stats"><div><span>${tr('crystals')}<span id="pwCrystalSeals" aria-hidden="true">${level.nodes.filter(n => n.kind === 'crystal').map(n => `<i data-energy="${n.color}" style="--energy:${PRISM_COLORS[n.color].css}"></i>`).join('')}</span></span><strong id="pwCrystals">0</strong></div><div><span>${tr('pulses')}<span id="pwCharge" class="pw-charge" aria-hidden="true">${pulseCells(level.shots, level.shots)}</span></span><strong id="pwPulses">${level.shots}</strong></div></div>
         <div class="pw-colors" ${level.colors.length === 1 ? 'hidden' : ''} aria-label="${getLanguage() === 'de' ? 'Energie wählen' : 'Choose energy'}">${level.colors.map(color => `<button type="button" data-pw-color="${color}" style="--energy:${PRISM_COLORS[color].css}" aria-pressed="${color === level.colors[0]}" aria-label="${PRISM_COLORS[color][getLanguage()]}"><span aria-hidden="true">${PRISM_COLORS[color].symbol}</span> ${PRISM_COLORS[color][getLanguage()].split(' · ')[0]}</button>`).join('')}</div>
-         <p id="pwStatus" class="pw-status" role="status" aria-live="polite">${index === 0 ? tr('gesture') : escHTML(briefing.objective[langIndex()])}</p>
-        <fieldset id="pwAimControls" class="pw-aim-controls" aria-label="${tr('angle')}"><button type="button" id="pwLeft" class="pw-secondary" aria-label="${tr('left')}">↶</button><button type="button" id="pwFire" class="pw-primary">${tr('fire')} <span aria-hidden="true">↗</span></button><button type="button" id="pwRight" class="pw-secondary" aria-label="${tr('right')}">↷</button></fieldset>
-         <div class="pw-tools"><button type="button" class="pw-text-button" id="pwUndo" disabled>↶ ${tr('undo')}</button><output id="pwAimReadout" class="pw-aim-readout" aria-label="${tr('aimValue', { degrees: 0 })}" aria-live="off">0°</output><button type="button" class="pw-text-button" id="pwRestart">↻ ${tr('restart')}</button></div>
-         <div id="pwTrail" class="pw-trail" hidden><span>${tr('trail')}</span><ol id="pwTrailList" aria-label="${tr('trail')}"></ol></div>
-         <details class="pw-help pw-hint"><summary>${tr('hint')}</summary><p class="pw-tip">${escHTML(briefing.tip[langIndex()])}</p><p>${tr(level.par === 1 ? 'parOne' : 'par', { n: level.par })}</p></details>
-         <details class="pw-help"><summary>${tr('controls')}</summary><p>${escHTML(briefing.objective[langIndex()])} ${tr('controlHelp')}</p><p>${tr('fieldHelp')}</p>
+         <p id="pwStatus" class="pw-status" role="status" aria-live="polite">${restored ? tr('continued') : index === 0 ? tr('gesture') : escHTML(briefing.objective[langIndex()])}</p>
+         <fieldset id="pwAimControls" class="pw-aim-controls" aria-label="${tr('angle')}"><button type="button" id="pwLeft" class="pw-secondary" aria-label="${tr('left')}">↶</button><button type="button" id="pwFire" class="pw-primary">${tr('fire')} <span aria-hidden="true">↗</span></button><button type="button" id="pwRight" class="pw-secondary" aria-label="${tr('right')}">↷</button></fieldset>
+         <details class="pw-help pw-targets"><summary>${tr('pick')}</summary>
          <div class="pw-sighting"><span>${tr('forecast')}</span><output id="pwForecast" aria-live="off"></output>${level.gates.length ? '<strong id="pwGateState"></strong>' : ''}</div>
-         <div class="pw-target-picker" role="group" aria-label="${tr('target')}">${level.nodes.map(n => `<button type="button" class="pw-secondary" data-pw-target="${n.id}" aria-pressed="false"><span class="pw-node-mark" aria-hidden="true" style="--energy:${PRISM_COLORS[n.color]?.css || '#f3eddc'}">${nodeMark(n)}</span><span>${escHTML(targetLabel(n, level))}${['switch','crystal'].includes(n.kind) ? '<small></small>' : ''}</span></button>`).join('')}</div>
-         <div class="pw-help-tools"><button type="button" id="pwTargetFire" class="pw-primary">${tr('fire')}</button>${soundButton()}</div></details>
+         <div class="pw-target-picker" role="group" aria-label="${tr('target')}">${targets.map(n => `<button type="button" class="pw-secondary" data-pw-target="${n.id}" aria-pressed="false"><span class="pw-node-mark" aria-hidden="true" style="--energy:${PRISM_COLORS[n.color]?.css || '#f3eddc'}">${nodeMark(n)}</span><span>${escHTML(targetLabel(n, targets))}${['switch','crystal'].includes(n.kind) ? '<small></small>' : ''}</span></button>`).join('')}</div>
+         <div class="pw-help-tools"><button type="button" id="pwTargetFire" class="pw-primary">${tr('fire')}</button></div></details>
+         <div class="pw-tools"><button type="button" class="pw-text-button" id="pwUndo" aria-disabled="true">↶ ${tr('undo')}</button><output id="pwAimReadout" class="pw-aim-readout" aria-label="${tr('aimValue', { degrees: 0 })}" aria-live="off">0°</output><button type="button" class="pw-text-button" id="pwRestart">↻ ${tr('restart')}</button></div>
+         <p id="pwTurnError" role="status" ${cleared ? 'hidden' : ''}>${tr('turnError')}</p>
+         <div id="pwTrail" class="pw-trail" hidden><span>${tr('trail')}</span><ol id="pwTrailList" aria-label="${tr('trail')}"></ol></div>
+         <p class="pw-goal"><span>${tr(level.par === 1 ? 'parOne' : 'par', { n: level.par })}</span></p>
+         <details class="pw-help pw-hint"><summary>${tr('hint')}</summary><p class="pw-tip">${escHTML(briefing.tip[langIndex()])}</p></details>
+         <details class="pw-help"><summary>${tr('controls')}</summary><p>${escHTML(briefing.objective[langIndex()])} ${tr('controlHelp')}</p><p>${tr('fieldHelp')}</p>${soundButton()}</details>
         <button type="button" class="pw-quick" id="pwQuickColors"><span aria-hidden="true">⚡</span> ${tr('quick')} <small>Arcade · ${CONFIG.DURATION_BLITZ} s</small> →</button>
         ${freePlay ? `<p class="pw-map-note">${tr('challengeHelp')}</p>` : ''}
       </section></div></div>`);
@@ -454,6 +549,7 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
         makeDialog('Prism Worlds', tr('graphicsError'), [['pwGraphicsRetry', tr('restart'), () => loadLevel(index, freePlay), true], ['pwGraphicsBack', tr('home'), leave]]);
       }, 10000);
       const callbacks = {
+        beforeShot: checkpoint,
         gardenRestored: Boolean(prismProgress(app.save.data).levels['first-light']),
         ready: () => {
           if (token !== generation) return;
@@ -477,29 +573,29 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
           const key = first?.id || first?.surface || '—';
           if (forecastKey !== key) {
             const hit = level.nodes.find(n => n.id === first?.id);
-            $('#pwForecast').textContent = hit ? targetLabel(hit, level) : first ? tr(['gate','wall'].includes(first.surface) ? first.surface : 'edge') : '—';
+            $('#pwForecast').textContent = hit ? targetLabel(hit, targets) : first ? tr(['gate','wall'].includes(first.surface) ? first.surface : 'edge') : '—';
             forecastKey = key;
           }
         },
         signal: event => { if (token === generation) signal(event); },
         contextLost: event => {
           if (token !== generation) return;
-          event.preventDefault(); contextFailed = true; paused = true;
+          event.preventDefault(); checkpoint(); contextFailed = true; paused = true;
           arena?.scene.endCompletion(false);
           delete root.dataset.pwFinishing;
           $('#pwSkipReveal').hidden = true;
           arena?.scene.setPaused(true);
           setGameplayPerformanceActive(false); app.releaseWakeLock?.(); cancelHaptics();
-          makeDialog('Prism Worlds', tr('context'), [['pwGraphicsRestart', tr('restart'), () => loadLevel(index, freePlay), true], ['pwGraphicsMap', tr('toMap'), showMap]], { dismiss: showMap });
+          makeDialog('Prism Worlds', tr('context'), [['pwGraphicsRestart', tr('resume'), () => loadLevel(index, freePlay), true], ['pwGraphicsMap', tr('toMap'), showMap]], { dismiss: showMap });
         },
       };
       if (previousStage) {
         const placeholder = $('#pwArena');
         previousStage.replaceChildren(arena.game.canvas, ...placeholder.children);
         placeholder.replaceWith(previousStage);
-        arena.changeLevel(level, callbacks, policy());
+        arena.changeLevel(level, callbacks, policy(), restored);
       } else {
-        arena = createPrismArena($('#pwArena'), level, callbacks, policy());
+        arena = createPrismArena($('#pwArena'), level, callbacks, policy(), restored);
       }
       app.audio.setMusicMode('endless'); startGardenMusic();
       app.requestWakeLock?.(); setGameplayPerformanceActive(true);
@@ -511,8 +607,11 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
     $('#pwTargetFire').onclick = () => arena?.scene.fire();
     $('#pwLeft').onclick = () => arena?.scene.rotateAim(-5);
     $('#pwRight').onclick = () => arena?.scene.rotateAim(5);
-    $('#pwUndo').onclick = undoPulse;
-    $('#pwRestart').onclick = () => loadLevel(index, freePlay);
+    $('#pwUndo').onclick = event => {
+      if (event.currentTarget.getAttribute('aria-disabled') === 'false') undoPulse();
+      else event.stopPropagation();
+    };
+    $('#pwRestart').onclick = restart;
     $('#pwPause').onclick = pause;
     $('#pwSkipReveal').onclick = () => arena?.scene.endCompletion(true);
   }
@@ -546,11 +645,6 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
       returnToLevel = true;
       loadLevel(Number(target.dataset.pwLevel));
     }
-    if (target.dataset.pwPin != null) {
-      const region = $(`#pwZone${Number(target.dataset.pwPin)}`);
-      region.scrollIntoView({ block: 'start', behavior: 'instant' });
-      region.querySelector('h3').focus({ preventScroll: true });
-    }
     if (target.dataset.pwColor && arena?.scene.selectColor(target.dataset.pwColor)) {
       $('#pwStatus').textContent = tr('energyReady', { energy: energyName(target.dataset.pwColor) });
     }
@@ -572,6 +666,7 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
   const suspend = () => { arena?.scene.endCompletion(true); pause(); };
   on(document, 'visibilitychange', () => { if (document.hidden) suspend(); });
   on(window, 'scs:native-pause', suspend);
+  on(window, 'pagehide', checkpoint);
   on(window, 'scs:motionpreference', () => arena?.scene.setPolicy(policy()));
   on(window, 'scs:perftier', () => arena?.scene.setPolicy(policy()));
   on(window, 'resize', () => { if (window.innerHeight < 400 && view === 'game') pause(); });
@@ -590,8 +685,9 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
   showScreen('prism', app);
   const requested = PRISM_LEVELS.findIndex(level => level.id === challengeId);
   if (requested >= 0) loadLevel(requested, true);
+  else if (challengeId !== null) showMap(true);
   else if (play) {
     const progress = prismProgress(app.save.data);
-    loadLevel(progress.completed === PRISM_LEVELS.length ? 0 : progress.unlocked);
+    loadLevel(prismResumeIndex(app.save, progress) ?? (progress.completed === total ? 0 : progress.unlocked));
   } else showMap();
 }

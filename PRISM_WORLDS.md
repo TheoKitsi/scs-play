@@ -1,9 +1,9 @@
-# Prism Worlds — first playable chapter
+# Prism Worlds — light garden campaign
 
 ## Shipped source scope
 
 - Phaser 4.2.1 / MIT; original JavaScript/vector artwork, no external asset or AI-image service.
-- 18 handcrafted puzzles across three garden regions, with colour/symbol matching, connected crystal chains, mirrors, colour rings, switches and light barriers. The last six remix the two-frequency puzzle after the original twelve; existing saves continue at the first new puzzle.
+- 180 puzzles across three garden regions, with colour/symbol matching, crystal chains, mirrors, colour rings, switches and light barriers. The original 18 retain their IDs and star records; a completed original campaign continues at puzzle 19.
 - Aim by tapping, launch with the labelled button, or drag and release. Keyboard arrows and Space/Enter plus a named target picker are alternatives.
 - No countdown. Free undo/retry, three-star efficiency goals, visible restoration, sequential campaign unlocks and persistent best solutions.
 - DE/EN, reduced-motion support, bounded impact effects and a low-tier 30 FPS renderer cap. These are implementation policies, not a physical-device FPS guarantee.

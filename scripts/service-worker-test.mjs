@@ -78,6 +78,19 @@ function cachedMusic() {
   })]]);
 }
 
+{
+  const moduleUrl = new URL('js/chunks/chunk-ABCDEFG2.js', scope).href;
+  const entryUrl = new URL('js/app.bundle.js', scope).href;
+  const requested = [];
+  const sw = worker({
+    entries: new Map([[moduleUrl, new Response('engine')], [entryUrl, new Response('entry')]]),
+    network: async request => { requested.push(request.url); return new Response('updated'); },
+  });
+  assert.equal(await (await sw.dispatch('fetch', {request: new Request(moduleUrl)})).text(), 'engine');
+  await sw.dispatch('fetch', {request: new Request(entryUrl)});
+  assert.deepEqual(requested, [entryUrl], 'Hashed game code is immutable; the entry still checks for updates');
+}
+
 for (const [range, start, end] of [
   ['bytes=0-3', 0, 3], ['bytes=4-', 4, 9], ['bytes=-3', 7, 9],
   ['bytes=-20', 0, 9], ['bytes=7-99', 7, 9],
@@ -146,8 +159,23 @@ for (const request of [
 }
 
 {
+  const index = new URL('index.html', scope).href;
+  const entries = new Map([[index, new Response('shell')]]);
+  const sw = worker({ entries });
+  assert.equal(await (await sw.dispatch('fetch', {request: new Request(scope)})).text(), 'shell');
+  for (const path of ['', '?prism=dew-ladder', 'index.html?view=arcade']) {
+    const request = { url: new URL(path, scope).href, method: 'GET', headers: new Headers(), mode: 'navigate' };
+    const response = await sw.dispatch('fetch', { request });
+    assert.ok(response.ok);
+    assert.deepEqual([...entries.keys()], [index], 'Visiting game links must not cache duplicate shell documents');
+  }
+}
+
+{
   const sw = worker();
   await sw.dispatch('install');
+  assert.ok(sw.precached.some(request => request.url === new URL('index.html', scope).href));
+  assert.ok(!sw.precached.some(request => request.url === scope), 'The root and index share one precached document');
   assert.deepEqual(sw.calls, ['skipWaiting'], 'Installation must await precaching and activation handoff');
   assert.ok(sw.precached.length > 0 && sw.precached.every(request => request.cache === 'reload'), 'A new release must not precache stale entry files from the HTTP cache');
   await sw.dispatch('activate');

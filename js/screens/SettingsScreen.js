@@ -12,7 +12,7 @@ import { closeModal, openModal } from '../helpers/modal.js';
 
 let _settingsBack = null;
 let _backLabelKey = 'nav_back_home';
-let _collectionReturn = false;
+let _hubReturn = null;
 let failedControl = null;
 
 function preferenceSaveFailed(control) {
@@ -72,7 +72,8 @@ function syncPresentationControls() {
 
 /* The bottom back button says where it actually goes (menu or paused game) */
 function applyBackLabel() {
-  const label = _collectionReturn ? `← ${getLanguage() === 'de' ? 'Sammlung' : 'Collection'}` : t(_backLabelKey);
+  const label = _hubReturn === 'collection' ? `← ${getLanguage() === 'de' ? 'Sammlung' : 'Collection'}`
+    : _hubReturn === 'play' ? `← ${t('play')}` : t(_backLabelKey);
   $$('.btn-back-bottom', $('#settings')).forEach(btn => { btn.textContent = label; });
 }
 
@@ -94,7 +95,7 @@ export function backFromSettings() {
 export function showSettings(fromPause, showHome, showPausedGame) {
   const { save } = app;
   const origin = app.currentScreen;
-  _collectionReturn = origin === 'hub';
+  _hubReturn = origin === 'hub' ? $('#hub .play-dock [aria-current]')?.dataset.action : null;
   _settingsBack = fromPause && showPausedGame ? showPausedGame : () => {
     window.addEventListener('scs:screenchange', event => {
       if (event.detail.id !== origin) return;

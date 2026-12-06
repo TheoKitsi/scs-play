@@ -100,12 +100,11 @@ function barrierFitting(g, gate, levelId) {
 
 /** Phaser owns drawing/input only. Rules and progress never depend on sprites. */
 class PrismScene extends Phaser.Scene {
-  constructor(level, callbacks, policy) {
+  constructor(level, callbacks, policy, simulation) {
     super('prism-arena');
-    this.simulation = new PrismSimulation(level);
+    this.simulation = simulation || new PrismSimulation(level);
     this.callbacks = callbacks;
     this.policy = policy;
-    this.aim = { x: 210, y: 120 };
     this.accumulator = 0;
     this.impacts = [];
     this.clock = 0;
@@ -453,23 +452,24 @@ class PrismScene extends Phaser.Scene {
   setAim(aim) {
     if (!this.guide || this.frozen || this.simulation.phase !== 'ready') return;
     this.clearContact();
-    this.aim = { x: Phaser.Math.Clamp(aim.x, 26, 394), y: Phaser.Math.Clamp(aim.y, 26, 485) };
+    this.simulation.aim = { x: Phaser.Math.Clamp(aim.x, 26, 394), y: Phaser.Math.Clamp(aim.y, 26, 485) };
     this.drawGuide();
     this.requestRender();
   }
 
   rotateAim(degrees) {
     const start = this.simulation.level.launch;
-    const angle = Phaser.Math.Clamp(Math.atan2(this.aim.x - start.x, start.y - this.aim.y) + degrees * Math.PI / 180, -1.25, 1.25);
+    const aim = this.simulation.aim;
+    const angle = Phaser.Math.Clamp(Math.atan2(aim.x - start.x, start.y - aim.y) + degrees * Math.PI / 180, -1.25, 1.25);
     this.setAim({ x: start.x + Math.sin(angle) * 170, y: start.y - Math.cos(angle) * 170 });
   }
 
   drawGuide() {
     const g = this.guide.clear();
     if (this.simulation.phase !== 'ready') return;
-    const path = tracePulse(this.simulation, this.aim);
+    const path = tracePulse(this.simulation, this.simulation.aim);
     if (!path) return;
-    this.callbacks.aim(this.aim, path.events[0]);
+    this.callbacks.aim(this.simulation.aim, path.events[0]);
     let remaining = 580;
     for (const segment of path.segments.slice(0, 3)) {
       const len = Math.min(segment.length, remaining);
@@ -511,7 +511,9 @@ class PrismScene extends Phaser.Scene {
   }
 
   fire() {
-    if (!this.objects || this.frozen || !this.simulation.fire(this.aim)) return false;
+    if (!this.objects || this.frozen || this.simulation.phase !== 'ready') return false;
+    this.callbacks.beforeShot();
+    if (!this.simulation.fire(this.simulation.aim)) return false;
     this.clearContact();
     this.lastRay.clear();
     this.traced = 0;
@@ -739,8 +741,8 @@ class PrismScene extends Phaser.Scene {
   }
 }
 
-export function createPrismArena(parent, level, callbacks, policy) {
-  let scene = new PrismScene(level, callbacks, policy);
+export function createPrismArena(parent, level, callbacks, policy, simulation) {
+  let scene = new PrismScene(level, callbacks, policy, simulation);
   const surface = () => renderSurface(parent.clientWidth || 420, parent.clientHeight || 560, scene.policy.tier, devicePixelRatio);
   const size = surface();
   const game = new Phaser.Game({
@@ -777,7 +779,7 @@ export function createPrismArena(parent, level, callbacks, policy) {
   const refreshBounds = () => { if (game.isBooted) game.scale.updateBounds(); };
   scroller?.addEventListener('scroll', refreshBounds, { passive: true });
   window.addEventListener('resize', scheduleResize, { passive: true });
-  return { game, get scene() { return scene; }, changeLevel(level, callbacks, policy) {
+  return { game, get scene() { return scene; }, changeLevel(level, callbacks, policy, simulation) {
     // Keep the canvas and its GPU context through a campaign. The stage lives
     // in the new level's layout, while simulation, input and art start fresh.
     game.scene.stop('prism-arena');
@@ -785,7 +787,7 @@ export function createPrismArena(parent, level, callbacks, policy) {
     for (const key of ['prism-radiance', 'twilight', 'bud', 'bloom', 'prism-terrace', 'prism-sky']) {
       if (game.textures.exists(key)) game.textures.remove(key);
     }
-    scene = new PrismScene(level, callbacks, policy);
+    scene = new PrismScene(level, callbacks, policy, simulation);
     scene.resizeSurface = resizeSurface;
     game.scene.add('prism-arena', scene, true);
     game.loop.wake();

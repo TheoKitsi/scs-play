@@ -30,20 +30,35 @@
   letter-spacing:0.5px;
   opacity:0;
 }
-.score-pop.score-pop-go{
-  animation:scorePop 1s cubic-bezier(.34,1.56,.3,1) forwards;
+/* The time penalty stays readable until the pool hides it after 800 ms. */
+.score-pop:not(.big).score-pop-go{
+  opacity:1;
+  background:#161924;
+  padding:0 .22em;
+  border-radius:.22em;
+  line-height:1;
+  transform:translateX(-50%);
+  text-shadow:none;
+}
+/* The large-type HUD places its instruction directly beneath the timer.
+   Keep the penalty below the header instead of printing over that line. */
+@container arcade (max-width:13.5rem){
+  #game .hud{anchor-name:--arcade-head}
+  .score-pop:not(.big).score-pop-go{
+    position-anchor:--arcade-head;
+    top:calc(var(--safe-top) + 3.75rem)!important;
+    top:calc(anchor(bottom) + 3px)!important;
+    left:auto!important;
+    right:max(var(--phone-gutter),var(--safe-right));
+    transform:none;
+    font-size:1rem;
+  }
 }
 .score-pop.big{
   font-size:2.2rem;
 }
 .score-pop.big.score-pop-go{
   animation: scorePopBig 1.2s cubic-bezier(.34,1.56,.3,1) forwards;
-}
-@keyframes scorePop{
-  0%{opacity:1;transform:translate(-50%,-50%) translateY(0) scale(.3) rotate(-8deg)}
-  20%{transform:translate(-50%,-50%) translateY(-20px) scale(1.35) rotate(4deg)}
-  40%{transform:translate(-50%,-50%) translateY(-36px) scale(1) rotate(0)}
-  100%{opacity:0;transform:translate(-50%,-50%) translateY(-90px) scale(.85)}
 }
 @keyframes scorePopBig{
   0%{opacity:1;transform:translate(-50%,-50%) translateY(0) scale(.3) rotate(-12deg)}

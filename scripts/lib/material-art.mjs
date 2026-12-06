@@ -386,5 +386,7 @@ export function drawMaterialArt({ kind, zone = 0, mode = 'klassik' }) {
       ctx.restore();
     }
   }
-  return { data: canvas.toDataURL('image/webp', .94), width: canvas.width, height: canvas.height };
+  // The ten full-size arcade decks sit behind the live controls. Keep the
+  // literal symbols, answers and measurement marks in their sharp DOM layer.
+  return { data: canvas.toDataURL('image/webp', kind === 'deck' ? .92 : .94), width: canvas.width, height: canvas.height };
 }

@@ -7,6 +7,8 @@
 
 import { t, getLanguage } from '../i18n.js';
 import { $, showScreen, escHTML } from '../helpers/dom.js';
+import { showStatusToast } from '../services/EffectsService.js';
+import { appDialog } from '../helpers/appDialog.js';
 import { CONFIG } from '../config.js';
 import app                   from '../appState.js';
 
@@ -29,14 +31,14 @@ function labelText(label) {
 }
 
 /* ═══════ Render ═══════ */
-export function showEngagementReport(onBrowse = () => window.dispatchEvent(new Event('scs:show-home'))) {
+export function showEngagementReport(onBrowse = () => window.dispatchEvent(new Event('scs:show-home')), browseLabel = `${t('play')} →`) {
   const { engagement } = app;
   showScreen('engagementReport', app);
   $('#engagementReport .er-content').scrollTop = 0;
   $('#engagementReport')?.classList.remove('no-data');
 
   if (!engagement) {
-    renderNoData(t('er_not_init'), undefined, onBrowse);
+    renderNoData(t('er_not_init'), undefined, onBrowse, browseLabel);
     return;
   }
 
@@ -44,7 +46,7 @@ export function showEngagementReport(onBrowse = () => window.dispatchEvent(new E
   const { score, label, signals } = result;
 
   if (score === null) {
-    renderNoData(labelText(label), signals.totalGames, onBrowse);
+    renderNoData(labelText(label), signals.totalGames, onBrowse, browseLabel);
     return;
   }
 
@@ -58,7 +60,7 @@ export function showEngagementReport(onBrowse = () => window.dispatchEvent(new E
 }
 
 /* ─── No data state ─── */
-function renderNoData(msg, rounds, onBrowse) {
+function renderNoData(msg, rounds, onBrowse, browseLabel) {
   $('#engagementReport')?.classList.add('no-data');
   const el = $('#erScoreCircle');
   if (el) {
@@ -66,7 +68,7 @@ function renderNoData(msg, rounds, onBrowse) {
       ${rounds === undefined ? '' : `<span class="catalog-eyebrow">${t('er_games')} · ${rounds} / 3</span>`}
       ${rounds === undefined ? '' : `<span class="er-baseline" aria-hidden="true">${Array.from({length:3}, (_,i)=>`<i class="${i < rounds ? 'filled' : ''}"></i>`).join('')}</span>`}
       <h3>${escHTML(msg)}</h3><p>${t('er_play_more')}</p>
-      <button type="button" class="btn btn-primary" id="btnErPlayNow">${t('play')} →</button></div>`;
+      <button type="button" class="btn btn-primary" id="btnErPlayNow">${escHTML(browseLabel)}</button></div>`;
     el.querySelector('#btnErPlayNow')?.addEventListener('click', onBrowse);
   }
   ['erSummary', 'erSignals', 'erFeedback', 'erDailyChart'].forEach(id => {
@@ -220,20 +222,9 @@ function bindExport(engagement) {
       const text = engagement.exportText();
       try {
         await navigator.clipboard.writeText(text);
-        const bodyFx = app.bodyFx || (typeof app.effects?.achievementToast === 'function' ? app.effects : null);
-        const msg = t('er_copied');
-        if (bodyFx && typeof bodyFx.achievementToast === 'function') {
-          bodyFx.achievementToast(msg);
-        }
+        showStatusToast(t('er_copied'));
       } catch {
-        /* Fallback: create temp textarea */
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.cssText = 'position:fixed;left:-9999px';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
+        await appDialog({ title: btnText.textContent, message: t('share_copy_prompt'), copyText: text, returnFocus: btnText });
       }
     };
   }

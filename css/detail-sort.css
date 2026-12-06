@@ -1,46 +1,17 @@
 /* Real mode classes, not material IDs: Ultra shares Expert's baked deck.
    All marks are painted inside existing controls; none participate in input. */
-:is(.mode-klassik, .mode-beginner, .mode-expert) #game {
+:is(.mode-beginner, .mode-expert) #game {
   --sort-engraving: color-mix(in srgb, var(--text) 38%, var(--surface));
   --sort-rim: color-mix(in srgb, var(--text) 23%, var(--surface));
 }
 
-/* Farben — print-sample keys. Repeat each key's own ink at its foot so a
-   thumb can cover the middle of the wide phone key without hiding its hue. */
-.mode-klassik #game .corner-shape:not(.corner-correct)::before {
-  content: "";
-  display: block;
-  position: absolute;
-  inset: auto 14% 6px;
-  height: 4px;
-  border: 0;
-  border-radius: 2px;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 3px, var(--surface) 3px 5px)
-      right / 15px 100% no-repeat,
-    var(--target-color, transparent);
-  pointer-events: none;
+/* Trace the silhouette itself, including low-luminance blue on a dark key. */
+.mode-beginner #game .material-shape [data-material-face] > * {
+  stroke: #f5f7fc;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
-
-/* Three shutters record the last scored reaction zone. The receiver stays
-   neutral even in colourblind mode; no stimulus colour reaches this plate. */
-.mode-klassik #game .center-platform::after {
-  content: "";
-  position: absolute;
-  inset: 7px auto auto calc(50% - 15px);
-  width: 30px;
-  height: 4px;
-  border-radius: 1px;
-  background: linear-gradient(90deg, var(--text-dim) var(--sort-speed, 0%), var(--sort-rim) 0);
-  mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 11px);
-  pointer-events: none;
-}
-.mode-klassik #game.speed-glow-good { --sort-speed: 30%; }
-.mode-klassik #game.speed-glow-fast { --sort-speed: 66%; }
-.mode-klassik #game.speed-glow-ultra { --sort-speed: 100%; }
-
-/* Formen — die-cut pieces. Trace the actual glyph just inside its perimeter
-   at both ends of the match. The solid SVG face below keeps its exact fill. */
 .mode-beginner #game .material-shape [data-shape-light] > * {
   transform-box: fill-box;
   transform-origin: center;
@@ -130,8 +101,9 @@
 
 /* Use the original system-colour faces and mastery readouts in high contrast. */
 @media (forced-colors: active) {
-  :is(.mode-klassik, .mode-beginner, .mode-expert) #game .center-platform::after,
-  :is(.mode-klassik, .mode-expert) #game .corner-shape:not(.corner-correct)::before,
+  :is(.mode-beginner, .mode-expert) #game .center-platform::after,
+  .mode-expert #game .corner-shape:not(.corner-correct)::before,
   .mode-beginner #game #flowMeter::after { display: none; }
   .mode-beginner #game .material-shape [data-shape-light] > * { stroke: none; }
+  .mode-beginner #game .material-shape [data-material-face] > * { stroke: ButtonText; }
 }

@@ -70,6 +70,19 @@ async function run() {
     assert.ok(!state.cacheNames.includes('scs-v0'), 'The new worker must retire old game caches');
     assert.ok(state.tracks.length > 0, 'The release must ship its music catalog');
     console.log('PASS scoped cache activation');
+    if (!EXTERNAL_BASE) {
+      const bytes = await page.evaluate(async () => {
+        const name = (await caches.keys()).find(key => /^scs-v\d+$/.test(key));
+        const cache = await caches.open(name);
+        let total = 0;
+        for (const request of await cache.keys()) {
+          total += (await (await cache.match(request)).arrayBuffer()).byteLength;
+        }
+        return total;
+      });
+      assert.ok(bytes <= 16 * 1024 * 1024, `Installed cache exceeds 16 MiB: ${bytes} bytes`);
+      console.log(`PASS installed cache budget: ${bytes} bytes`);
+    }
     const fonts = await page.evaluate(async () => {
       await document.fonts.load('500 16px Outfit', 'Größe Weiß');
       await document.fonts.load('500 16px "Space Grotesk"', 'Übung 123');

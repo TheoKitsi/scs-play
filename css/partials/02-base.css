@@ -70,10 +70,7 @@ body{
 .screen.active{
   opacity:1;visibility:visible;z-index:10;
   transform:translateY(0) scale(1);
-  /* The animation:screenFadeIn is kept for fallback, but transition handles exit */
-  animation:screenFadeIn .45s cubic-bezier(.4,0,.2,1);
 }
-/* screenFadeIn → canonical version in 12-polish-v18-v19.css */
 .screen-content{
   width:100%;
   display:flex;flex-direction:column;align-items:center;gap:var(--spacing-unit);

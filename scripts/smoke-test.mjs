@@ -101,6 +101,7 @@ async function run() {
   console.log('\n2. Garden → Arcade menu');
   await clickSel('#pwMenu', 1500);
   await page.locator('#hub [data-action=catalog]').click();
+  await page.locator('#modePicker [data-mode-choice=klassik]').click();
   assert(await visible('#home', 5000), 'Home screen visible after guest login');
   assert(await visible('#btnPlay'), 'Play button visible');
 
@@ -303,20 +304,14 @@ async function run() {
     document.querySelectorAll('#achievements .ach-category, #achievements .achievement-category').length
   );
   assert(catCount > 0, `Achievement categories rendered (${catCount})`);
-  await clickSel('.btn-back-bottom', 800);
+  await page.locator('#achievements.active .btn-back-bottom').click();
 
   // ─── 10) Settings Screen ───
   console.log('\n10. Settings');
-  if (!await visible('#home', 1000)) {
-    await page.evaluate(() => {
-      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      document.querySelector('#home')?.classList.add('active');
-    });
-    await page.waitForTimeout(400);
-  }
-  await clickSel('#btnSettings', 1000);
+  await page.locator('#home.active #btnSettings').click();
   assert(await visible('#settings', 3000), 'Settings screen visible');
-  await clickSel('#btnEngagementReport', 1000);
+  await page.locator('#settings.active #btnEngagementReport').click();
+  await page.locator('#engagementReport.active').waitFor();
   const reportState = await page.evaluate(() => {
     const report = document.querySelector('#engagementReport');
     const exports = document.querySelector('#erExportButtons');
@@ -329,18 +324,13 @@ async function run() {
   assert(reportState.active, 'Engagement report opens');
   assert(reportState.validEmptyState, 'Empty report hides unavailable export actions');
   assert(reportState.emptyStateHasAction, 'Empty report offers a clear next action');
-  await clickSel('.btn-back-bottom', 800);
+  await page.locator('#engagementReport.active .btn-back-bottom').click();
+  assert(await visible('#settings.active #btnEngagementReport:focus'), 'Report Back returns focus to its Settings opener');
+  await page.locator('#settings.active .btn-back-bottom').click();
 
   // ─── 11) Store Screen ───
   console.log('\n11. Store');
-  if (!await visible('#home', 1000)) {
-    await page.evaluate(() => {
-      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      document.querySelector('#home')?.classList.add('active');
-    });
-    await page.waitForTimeout(400);
-  }
-  await clickSel('#btnStore', 1000);
+  await page.locator('#home.active #btnStore').click();
   assert(await visible('#store', 3000), 'Store screen visible');
   const storeSemantics = await page.evaluate(() => ({
     selectedTab: document.querySelector('.shop-tab.selected')?.getAttribute('aria-selected'),
@@ -348,17 +338,11 @@ async function run() {
   }));
   assert(storeSemantics.selectedTab === 'true', 'Store tab exposes its selected state');
   assert(!storeSemantics.activeControlIsButton, 'Active store item is status, not a dead button');
-  await clickSel('.btn-back-bottom', 800);
+  await page.locator('#store.active .btn-back-bottom').click();
 
   // ─── 12) Wheel Screen ───
   console.log('\n12. Wheel');
-  if (!await visible('#home', 1000)) {
-    await page.evaluate(() => {
-      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      document.querySelector('#home')?.classList.add('active');
-    });
-    await page.waitForTimeout(400);
-  }
+  await page.locator('#home.active').waitFor();
   const wheelClicked = await clickSel('#btnWheel', 1000);
   if (wheelClicked) {
     assert(await visible('#wheelOverlay', 3000), 'Wheel overlay visible');

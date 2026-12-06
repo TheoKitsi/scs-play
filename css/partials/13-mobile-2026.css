@@ -58,12 +58,6 @@ button:focus-visible,.btn:focus-visible{
   background:var(--bg);
 }
 
-.screen.active{animation:mobileScreenIn .22s cubic-bezier(.2,.8,.2,1)}
-@keyframes mobileScreenIn{
-   from{opacity:0;transform:translateY(6px)}
-  to{opacity:1;transform:none}
-}
-
 /* Home: one focused, full-height mode stage with a reachable action deck. */
 #home{background:var(--bg)}
 #home .home-viewport{isolation:isolate;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
@@ -633,7 +627,7 @@ body.mode-mathe #game .corner-shape .corner-text{font-size:clamp(22px,6.5vw,28px
   max-width:440px;
   max-height:100%;
   overflow-y:auto;
-  touch-action:pan-y;
+  touch-action:pan-y pinch-zoom;
   padding:22px;
   gap:10px;
    border-radius:var(--radius-lg);
@@ -908,7 +902,7 @@ body.mode-mathe #game .corner-shape .corner-text{font-size:clamp(22px,6.5vw,28px
 #appDialogCopy{width:100%;min-height:160px;padding:12px;border:1px solid var(--outline);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;user-select:text}
 
 .wheel-overlay{padding:max(10px,var(--safe-top)) var(--phone-gutter) max(10px,var(--bottom-inset))}
-.wheel-panel{width:100%;max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.wheel-panel{width:100%;max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
 
 /* Wide screens keep the same hierarchy while giving the core flow more stage. */
 @media(min-width:768px){

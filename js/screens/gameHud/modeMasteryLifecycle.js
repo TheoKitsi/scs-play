@@ -1,4 +1,3 @@
-import { recordRuleset } from '../../game/roundRules.js';
 import {
   startKlassikGhostRacer, endKlassikGame,
   startFormenGame, endFormenGame,
@@ -17,20 +16,20 @@ import {
 } from '../../game/ModeMastery.js';
 
 const MODE_MASTERY = {
-  klassik: { start: startKlassikGhostRacer, end: endKlassikGame, pbMode: 'klassik' },
-  beginner: { start: startFormenGame, end: endFormenGame, pbMode: 'beginner' },
-  expert: { start: startExpertGame, end: endExpertGame, pbMode: 'expert' },
-  ultra: { start: startUltraGame, end: endUltraGame, pbMode: 'ultra' },
-  mathe: { start: startMatheGame, end: endMatheGame, pbMode: 'mathe' },
-  algebra: { start: startAlgebraGame, end: endAlgebraGame, pbMode: 'algebra' },
-  worte: { start: startWorteGame, end: endWorteGame, pbMode: 'worte' },
-  hauptstaedte: { start: startHauptstaedteGame, end: endHauptstaedteGame, pbMode: 'hauptstaedte' },
-  wissen: { start: startWissenGame, end: endWissenGame, pbMode: 'wissen' },
-  memo: { start: startMemoGame, end: endMemoGame, pbMode: 'memo' },
-  sequenz: { start: startSequenzGame, end: endSequenzGame, pbMode: 'sequenz' },
-  stroop: { start: startStroopGame, end: endStroopGame, pbMode: 'stroop' },
-  fokus: { start: startFokusGame, end: endFokusGame, pbMode: 'fokus' },
-  chaos: { start: startChaosGame, end: endChaosGame, pbMode: 'chaos' },
+  klassik: { start: startKlassikGhostRacer, end: endKlassikGame },
+  beginner: { start: startFormenGame, end: endFormenGame },
+  expert: { start: startExpertGame, end: endExpertGame },
+  ultra: { start: startUltraGame, end: endUltraGame },
+  mathe: { start: startMatheGame, end: endMatheGame },
+  algebra: { start: startAlgebraGame, end: endAlgebraGame },
+  worte: { start: startWorteGame, end: endWorteGame },
+  hauptstaedte: { start: startHauptstaedteGame, end: endHauptstaedteGame },
+  wissen: { start: startWissenGame, end: endWissenGame },
+  memo: { start: startMemoGame, end: endMemoGame },
+  sequenz: { start: startSequenzGame, end: endSequenzGame },
+  stroop: { start: startStroopGame, end: endStroopGame },
+  fokus: { start: startFokusGame, end: endFokusGame },
+  chaos: { start: startChaosGame, end: endChaosGame },
 };
 
 export function startModeMastery(mode, mastery) {
@@ -38,10 +37,8 @@ export function startModeMastery(mode, mastery) {
   if (handler && mastery) handler.start(mastery);
 }
 
-export function finishModeMastery(mode, mastery, stats, save) {
+export function finishModeMastery(mode, mastery, stats, previousPB) {
   const handler = MODE_MASTERY[mode];
   if (!handler || !mastery) return;
-  const ruleset = recordRuleset(stats);
-  handler.end(mastery, stats, stats.score > (save.getPB(handler.pbMode, ruleset) || 0));
-  mastery.persist();
+  handler.end(mastery, stats, stats.score > previousPB);
 }

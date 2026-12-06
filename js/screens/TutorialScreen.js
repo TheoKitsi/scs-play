@@ -212,7 +212,7 @@ export function tutorialPrev() {
 }
 
 export async function tutorialFinish(doCountdown, beginGame) {
-  await app.save.setSetting('tutorialDone', true);
+  await app.save.rememberSetting('tutorialDone', true);
   app.engagement?.trackTutorialComplete();
   showScreen('game', app);
   doCountdown(() => beginGame(false, app.pendingDaily));

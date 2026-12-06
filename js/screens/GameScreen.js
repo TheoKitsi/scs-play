@@ -7,7 +7,7 @@ import { CONFIG, COLORBLIND_MARKS, COLORBLIND_PATTERNS } from '../config.js';
 import { competitionTarget, roundDuration, recordRuleset } from '../game/roundRules.js';
 import { rememberPlay } from '../helpers/lastPlay.js';
 import { updateFocus } from './gameHud/detailFocus.js';
-import { updateMemory } from './gameHud/detailMemory.js';
+import { sequenceDirectionOption, sequencePauseRule, updateMemory } from './gameHud/detailMemory.js';
 import { renderArenaLives } from './gameHud/arenaPolish.js';
 import { beginMissReceipt, noteMiss, roundGuide, clockFact } from './gameHud/roundGuide.js';
 import { t, getLanguage }   from '../i18n.js';
@@ -22,14 +22,14 @@ import { EffectsManager }   from '../effects.js';
 import { setGameplayPerformanceActive } from '../helpers/perfMode.js';
 import { showGameNotice, clearGameNotice } from '../helpers/gameNotice.js';
 import { livingArena } from '../helpers/livingArena.js';
-import { arenaWorld } from '../renderers/arenaWorld.js';
+import { arenaWorld, instrumentMark } from '../renderers/arenaWorld.js';
 import { icon, directionIcon } from '../renderers/icons.js';
 import { modeArtwork } from '../renderers/modeArtwork.js';
 import { checkOrientation, isAppInactive } from '../helpers/systemIntegration.js';
 import { showRoundCue, cancelRoundCue } from '../helpers/roundCue.js';
 import { createBestRun } from '../helpers/bestRun.js';
 import app                   from '../appState.js';
-import { startModeMastery, finishModeMastery } from './gameHud/modeMasteryLifecycle.js';
+import { startModeMastery } from './gameHud/modeMasteryLifecycle.js';
 import { trackKlassikAnswer, getGhostDelta, getSpeedZone } from '../game/ModeMastery.js';
 import { trackFormenAnswer, getFormenGhostDelta } from '../game/ModeMastery.js';
 import { trackExpertAnswer, getExpertGhostDelta, getWeakestDirection } from '../game/ModeMastery.js';
@@ -39,7 +39,7 @@ import { trackAlgebraAnswer, getAlgebraGhostDelta } from '../game/ModeMastery.js
 import { trackWorteAnswer, getWorteGhostDelta } from '../game/ModeMastery.js';
 import { trackHauptstaedteAnswer, getHauptstaedteGhostDelta } from '../game/ModeMastery.js';
 import { trackWissenAnswer, getWissenGhostDelta } from '../game/ModeMastery.js';
-import { trackMemoAnswer, getMemoGhostDelta } from '../game/ModeMastery.js';
+import { trackMemoAnswer } from '../game/ModeMastery.js';
 import { trackSequenzResult } from '../game/ModeMastery.js';
 import { trackStroopAnswer, getStroopGhostDelta } from '../game/ModeMastery.js';
 import { trackFokusAnswer, getFokusGhostDelta } from '../game/ModeMastery.js';
@@ -168,7 +168,6 @@ export function isCurrentSequenzGesture(token, game) {
   return token?.phase === 'go' && token.round === game._seqRound && game._seqPhase === 'go';
 }
 
-const CHAOS_SIZE_MAP = { tiny: '0.7rem', small: '1.2rem', medium: '2rem', large: '2.8rem' };
 const arrowName = glyph => t(`direction_${({ '←': 'left', '→': 'right', '↑': 'up', '↓': 'down' })[glyph]}`);
 const PALETTE_NAMES = ['red', 'blue', 'green', 'orange', 'pink', 'indigo', 'mint', 'gold', 'lilac', 'cyan', 'rose', 'cream'];
 const ACCESSIBLE_PALETTE_NAMES = ['coral', 'violet', 'gray', 'cyan', 'red', 'slate', 'sky', 'gold', 'charcoal', 'orange', 'plum', 'berry'];
@@ -186,8 +185,9 @@ function getColorName(hex) {
 
 export function getGameplayCornerLabel(dir, info, mode = app.game?.mode) {
   const direction = t(`direction_${dir}`);
+  if (mode === 'sequenz') return direction;
   if (info.type === 'fokus') return `${direction}: ${arrowName(info.display)}`;
-  if (info.type === 'stroop') return `${direction}: ${getColorName(app.colorblind ? info.colorblind : info.value) || info.display}`;
+  if (info.type === 'stroop') return `${direction}: ${getColorName(info.value) || info.display}`;
   if (info.type === 'chaos') {
     return t('chaos_corner_label', {
       direction,
@@ -203,17 +203,20 @@ export function getGameplayCornerLabel(dir, info, mode = app.game?.mode) {
 
 /** Describe only what is visible, never the correct target's direction. */
 export function getGameplayStimulusLabel(data, mode, colorblind = false) {
+  if (data.type === 'stroop') {
+    return t('stroop_stimulus_label', { word: getColorName(data.wordColor) || data.display, color: getColorName(data.inkColor) });
+  }
   if (data.type === 'fokus') {
-    const arrows = [...(data.flankers || [])];
-    arrows.splice(Math.floor(arrows.length / 2), 0, data.display);
-    return arrows.map(arrowName).join(', ');
+    // The visible frame singles out the middle arrow. Announce that cue
+    // immediately rather than making players count nine spoken directions.
+    return `${getLanguage() === 'de' ? 'Mitte' : 'Center'}: ${arrowName(data.display)}`;
   }
   if (mode === 'klassik') return t('game_color_stimulus', { color: getColorName(colorblind ? data.colorblind : data.color) });
   return String(data.display ?? (data.shape ? t(`memo_symbol_${data.shape}`) : data.value) ?? t('game_shape'));
 }
 
-function appendColorblindMark(element, pattern) {
-  if (!app.colorblind || !pattern) return;
+function appendColorblindMark(element, pattern, enabled = app.colorblind) {
+  if (!enabled || !pattern) return;
   const mark = document.createElement('span');
   mark.className = 'colorblind-pattern-mark';
   mark.setAttribute('aria-hidden', 'true');
@@ -295,8 +298,7 @@ function renderCorners(cornerMap, forceAll = false) {
 
     /* ── CHAOS corners: shape+color combo ── */
     if (info.type === 'chaos') {
-      const sz = CHAOS_SIZE_MAP[info.size] || '1.1rem';
-      el.innerHTML = `<span class="chaos-corner-shape" style="width:${sz};height:${sz}"></span>`;
+      el.innerHTML = `<span class="chaos-corner-shape" data-size="${info.size}"></span>`;
       el.firstChild.appendChild(getCachedSVGNode(info.shape, color, 48));
       appendColorblindMark(el, info.colorblindPattern);
       el.dataset.color = color;
@@ -318,7 +320,7 @@ function renderCorners(cornerMap, forceAll = false) {
     } else {
       el.textContent = '';
       el.appendChild(getCachedSVGNode(info.shape, color, 48));
-      if (game.mode === 'klassik') appendColorblindMark(el, COLORBLIND_PATTERNS[info.colorIndex]);
+      if (game.mode === 'klassik') appendColorblindMark(el, COLORBLIND_PATTERNS[info.colorIndex], true);
       el.dataset.shape = info.shape;
     }
 
@@ -378,13 +380,7 @@ function renderCenter(shapeData) {
       center.appendChild(span);
     }
     span.className = `center-text ${cls}`;
-    const arithmetic = shapeData.type === 'math' && /^(\d+ )([+−×÷])( \d+)$/.exec(shapeData.display);
-    if (arithmetic) {
-      const op = document.createElement('b');
-      op.className = 'register-operator';
-      op.textContent = arithmetic[2];
-      span.replaceChildren(arithmetic[1], op, arithmetic[3]);
-    } else span.textContent = shapeData.display;
+    span.textContent = shapeData.display;
     if (shapeData.type === 'word' && shapeData.textColor) {
       span.style.color = shapeData.textColor;
     } else {
@@ -401,14 +397,10 @@ function renderCenter(shapeData) {
     center.innerHTML = '';
     const span = document.createElement('span');
     span.className = 'center-text stroop-display';
-    span.textContent = shapeData.display;
-    span.style.color = app.colorblind ? shapeData.inkColorblind : shapeData.inkColor;
+    span.textContent = getColorName(shapeData.wordColor) || shapeData.display;
+    span.style.color = shapeData.inkColor;
     center.appendChild(span);
     appendColorblindMark(center, shapeData.colorblindPattern);
-    announceStimulus(t('stroop_stimulus_label', {
-      word: shapeData.display,
-      color: getColorName(app.colorblind ? shapeData.inkColorblind : shapeData.inkColor),
-    }));
     center.className = 'center-shape pop-in spawn-pop';
     if (shapeData.bonus) center.classList.add(`bonus-${shapeData.bonus}`);
     return;
@@ -440,7 +432,7 @@ function renderCenter(shapeData) {
     wrap.className = 'chaos-stimulus';
     const sym = document.createElement('span');
     sym.className = 'chaos-shape';
-    sym.style.width = sym.style.height = CHAOS_SIZE_MAP[shapeData.stimSize] || '2rem';
+    sym.dataset.size = shapeData.stimSize;
     sym.appendChild(getCachedSVGNode(shapeData.display, app.colorblind ? shapeData.stimColorblind : shapeData.stimColor, 48));
     wrap.appendChild(sym);
     appendColorblindMark(wrap, shapeData.colorblindPattern);
@@ -472,8 +464,8 @@ function renderCenter(shapeData) {
   _centerSVGCache.set(key, node);
   if (_centerSVGCache.size > 32) _centerSVGCache.delete(_centerSVGCache.keys().next().value);
   center.appendChild(node);
-  if (app.game.mode === 'klassik' && app.colorblind) {
-    appendColorblindMark(center, COLORBLIND_PATTERNS[CONFIG.COLORS.colorblind.indexOf(color)]);
+  if (app.game.mode === 'klassik') {
+    appendColorblindMark(center, COLORBLIND_PATTERNS[CONFIG.COLORS.normal.indexOf(shapeData.color)], true);
   }
   center.className = 'center-shape pop-in spawn-pop';
   if (shapeData.bonus) center.classList.add(`bonus-${shapeData.bonus}`);
@@ -500,6 +492,10 @@ if (typeof window !== 'undefined') {
 function clearCenter() {
   const center = $('#centerShape');
   if (center) { center.textContent = ''; center.className = 'center-shape'; }
+  const platform = $('#centerPlatform');
+  platform?.setAttribute('data-i18n-aria', 'center_stimulus');
+  platform?.setAttribute('aria-label', t('center_stimulus'));
+  setText('#a11yLive', '');
   /* Keep the neutral plinth stable between stimuli; only its content changes. */
 }
 
@@ -554,26 +550,22 @@ function syncArenaPhase() {
   const state = arenaPhase(game);
   const root = _getHudEls().game, lang = getLanguage();
   updateFocus(root,game,state.phase,lang);
-  updateMemory(root,game,state.phase,lang);
-  if (game.mode === 'memo') {
-    const cue = $('#deckInstruction'), watch = state.phase === 'watch';
-    const hint = getLanguage() === 'de' ? (watch ? '① Merke dir die Positionen' : '② Wo war das Symbol?')
-      : (watch ? '① Remember the positions' : '② Where was the symbol?');
-    if (cue.textContent !== hint) cue.textContent = hint;
-  }
+  updateMemory(root, game, state.phase, lang, game.isSequenzMode && app.save.getSetting('sequenzDirections'));
   app.arcadeArena?.setPhase(state.phase);
   app.arcadeArena?.setEnergy(arenaEnergy(game.mode, game.streak, game.feverActive));
   livingArena.setPhase(state.phase);
   audio.setArenaPhase(state.phase);
   const { phase, phaseLabel } = _getHudEls();
   if (!phase) return;
-  const label = t(state.phase === 'calm' ? 'hud_factor' : `arena_${state.phase}`);
+  // Memory phases are already explained by the live instruction under the title.
+  const factorOnly = ['calm', 'watch', 'recall', 'ready'].includes(state.phase);
+  const label = t(factorOnly ? 'hud_factor' : `arena_${state.phase}`);
   const text = state.phase === 'rush' ? `${label} ${state.n}/${state.total}` : label;
   if (phaseLabel.textContent !== text) phaseLabel.textContent = text;
   if (phase.dataset.phase !== state.phase) phase.dataset.phase = state.phase;
   const progress = String(Math.round(state.progress * 10) / 10);
   if (phase.style.getPropertyValue('--phase-progress') !== progress) phase.style.setProperty('--phase-progress', progress);
-  const description = state.phase === 'calm' ? `${label} ${game.multiplier}`
+  const description = factorOnly ? `${label} ${game.multiplier}`
     : t('arena_factor_state', { n: game.multiplier, state: text });
   if (phase.getAttribute('aria-label') !== description) phase.setAttribute('aria-label', description);
 }
@@ -713,17 +705,9 @@ function showMiss(game, result) {
     corner.classList.add('corner-wrong');
     corner._answerFeedbackTimer = setTimeout(() => corner.classList.remove('corner-wrong'), 320);
   }
-  // Keep a finished reading task in place through its brief miss grace so
-  // the player can reread the prompt alongside the rejected choice.
-  if (game.isSequenzMode || (!late && (game.mode === 'wissen' || game.mode === 'mathe'))) return;
-  clearCenter();
-  // During the recovery gap use the last choice, never the expected pad.
-  // Memory's center is shared with the playback/reveal phase renderer.
-  if (game.isMemoMode || late) return;
-  const center = $('#centerShape');
-  center.className = 'center-shape round-recovery';
-  center.textContent = roundGuide(game.mode);
-  announceStimulus(center.textContent);
+  // Keep the task beside the rejected choice until the next spawn. Sequence
+  // owns its center across steps, including after a missed input window.
+  if (late && !game.isSequenzMode) clearCenter();
 }
 
 function confirmAnswer(result) {
@@ -817,7 +801,6 @@ function _cancelPreGame() {
   _instructionTimer = null;
   _cancelInstruction?.();
   _cancelInstruction = null;
-  $('#countdownOverlay')?.classList.remove('active');
   const num = $('#countdownNum');
   if (num) { num.classList.remove('cd-go'); num.removeAttribute('data-n'); }
 }
@@ -832,8 +815,11 @@ function _showModeInstruction(mode, onDone, onCancel) {
   if (iconEl) iconEl.innerHTML = modeArtwork(mode);
   if (titleEl) titleEl.textContent = t(`mode_${mode}`) || mode.toUpperCase();
   if (textEl) textEl.textContent = t(`instr_${mode}`);
+  const directions = mode === 'sequenz' ? sequenceDirectionOption(app.save) : null;
+  if (directions) textEl?.after(directions);
   const btn = $('#btnStartAfterInstruction');
   const cleanup = (restoreFocus = true) => {
+    directions?.remove();
     btn?.removeEventListener('click', handleStart);
     closeModal(overlay, { restoreFocus });
     if (_cancelInstruction === cleanup) _cancelInstruction = null;
@@ -854,7 +840,7 @@ function _showModeInstruction(mode, onDone, onCancel) {
 }
 
 /* ═══════ Countdown overlay ═══════ */
-export function doCountdown(cb) {
+export function doCountdown(cb, onCancel) {
   cancelCountdown?.();
   const { audio } = app;
   const overlay = $('#countdownOverlay');
@@ -862,7 +848,7 @@ export function doCountdown(cb) {
   setText('#countdownWorld', t(`world_${arenaWorld(app.selectedMode).id}`));
   setText('#countdownTitle', t(`mode_${app.selectedMode}`));
   overlay.querySelector('.round-count-guide').textContent = roundGuide(app.selectedMode);
-  overlay.classList.add('active');
+  openModal(overlay, { onDismiss: onCancel });
   const num = $('#countdownNum');
   let timer;
   function tick(n) {
@@ -886,7 +872,7 @@ export function doCountdown(cb) {
   cancelCountdown = () => {
     clearTimeout(timer);
     window.removeEventListener('scs:visibilitychange', restartWhenVisible);
-    overlay.classList.remove('active');
+    closeModal(overlay, { restoreFocus: false });
     num?.classList.remove('cd-go');
     num?.removeAttribute('data-n');
     cancelCountdown = null;
@@ -898,7 +884,6 @@ export function doCountdown(cb) {
 /* ═══════ Cleanup intensity classes ═══════ */
 /* ═══════ Klassik Mode Mastery — In-Game HUD Helpers ═══════ */
 let _speedZoneTimeout = null;
-let _colorComboId = 0;
 
 function ensureKlassikHUD() {
   const gameEl = $('#game');
@@ -1005,15 +990,7 @@ function updateFlawlessCounter(mastery) {
 }
 
 function showColorComboPop(combo) {
-  const gameEl = $('#game');
-  if (!gameEl) return;
-  const id = ++_colorComboId;
-  const el = document.createElement('div');
-  el.className = 'color-combo-pop';
-  const lang = getLanguage();
-  el.textContent = `${lang === 'de' ? 'FARB-LAUF' : 'COLOR RUN'} x${combo}!`;
-  gameEl.appendChild(el);
-  setTimeout(() => { if (el.parentNode) el.remove(); }, 700);
+  showGameNotice(`${getLanguage() === 'de' ? 'Farbserie' : 'Color run'} ×${combo}`);
 }
 
 function updateZenState(streak) {
@@ -1028,7 +1005,6 @@ function cleanupKlassikHUD() {
     const el = $(`#${id}`);
     if (el) el.remove();
   });
-  document.querySelectorAll('.color-combo-pop').forEach(el => el.remove());
   const gameEl = $('#game');
   if (gameEl) gameEl.classList.remove('speed-glow-ultra', 'speed-glow-fast', 'speed-glow-good');
   clearTimeout(_speedZoneTimeout);
@@ -1106,25 +1082,7 @@ function updateFormenGhostRacer(game) {
 }
 
 function showShapeChainPop(chain, shapeName) {
-  const gameEl = $('#game');
-  if (!gameEl) return;
-  const el = document.createElement('div');
-  el.className = 'shape-chain-pop';
-  const lang = getLanguage();
-  const nameMap = { circle: lang === 'de' ? 'Kreis' : 'Circle', square: lang === 'de' ? 'Quadrat' : 'Square', triangle: lang === 'de' ? 'Dreieck' : 'Triangle', star: lang === 'de' ? 'Stern' : 'Star' };
-  el.textContent = `${nameMap[shapeName] || shapeName} x${chain}!`;
-  gameEl.appendChild(el);
-  setTimeout(() => { if (el.parentNode) el.remove(); }, 700);
-}
-
-function showJackpotPop() {
-  const gameEl = $('#game');
-  if (!gameEl) return;
-  const el = document.createElement('div');
-  el.className = 'jackpot-pop';
-  el.textContent = 'JACKPOT!';
-  gameEl.appendChild(el);
-  setTimeout(() => { if (el.parentNode) el.remove(); }, 900);
+  if (shapeName) showGameNotice(`${t(`memo_symbol_${shapeName}`)} ×${chain}`);
 }
 
 function cleanupFormenHUD() {
@@ -1132,7 +1090,6 @@ function cleanupFormenHUD() {
     const el = $(`#${id}`);
     if (el) el.remove();
   });
-  document.querySelectorAll('.shape-chain-pop, .jackpot-pop').forEach(el => el.remove());
 }
 
 /* ═══════ Expert HUD helpers ═══════ */
@@ -1199,16 +1156,6 @@ function updateExpertGhostRacer(game) {
   }
 }
 
-function showFullCompassPop() {
-  const gameEl = $('#game');
-  if (!gameEl) return;
-  const pop = document.createElement('div');
-  pop.className = 'full-compass-pop';
-  pop.textContent = t('mastery_full_compass');
-  gameEl.appendChild(pop);
-  setTimeout(() => pop.remove(), 1200);
-}
-
 function updateWeakSpotIndicator(mastery, game) {
   const weakDir = getWeakestDirection(mastery);
   if (!weakDir) return;
@@ -1228,7 +1175,6 @@ function cleanupExpertHUD() {
     const el = $(`#${id}`);
     if (el) el.remove();
   });
-  document.querySelectorAll('.full-compass-pop').forEach(el => el.remove());
   document.querySelectorAll('.corner-shape.weak-spot-pulse').forEach(el =>
     el.classList.remove('weak-spot-pulse')
   );
@@ -1377,10 +1323,10 @@ function updateMatheOpBar(mastery) {
   }
 }
 
-function updateMatheGhostRacer(game) {
-  const ghost = $('#matheGhostRacer');
+function updateMasteryGhost(game, getDelta) {
+  const ghost = $(`#${game.mode}GhostRacer`);
   if (!ghost || !app.mastery) return;
-  const delta = getMatheGhostDelta(app.mastery, game.score, game.elapsed);
+  const delta = getDelta(app.mastery, game.score, game.elapsed);
   if (delta === null) { ghost.style.display = 'none'; return; }
   ghost.style.display = '';
   ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
@@ -1388,13 +1334,8 @@ function updateMatheGhostRacer(game) {
 }
 
 function showMathePhaseUp(phase) {
-  const phaseNames = ['+/\u2212 Easy', '+/\u2212 Medium', '+/\u2212/\u00D7', 'All Ops', 'Advanced', 'Expert', 'Master'];
-  const label = phaseNames[phase] || `Phase ${phase}`;
-  const pop = document.createElement('div');
-  pop.className = 'mathe-phase-pop';
-  pop.textContent = t('mastery_phase_up', { label });
-  $('#game')?.appendChild(pop);
-  pop.addEventListener('animationend', () => pop.remove());
+  const operators = CONFIG.MATH_PHASES[phase].ops.join(' ');
+  showGameNotice(`${t('level')} ${phase + 1} · ${operators}`);
 }
 
 function cleanupMatheHUD() {
@@ -1402,7 +1343,6 @@ function cleanupMatheHUD() {
     const el = $(`#${id}`);
     if (el) el.remove();
   });
-  document.querySelectorAll('.mathe-phase-pop').forEach(el => el.remove());
   app._lastMathePhase = 0;
 }
 
@@ -1461,16 +1401,6 @@ function updateAlgebraTypeBar(mastery) {
   }
 }
 
-function updateAlgebraGhostRacer(game) {
-  const ghost = $('#algebraGhostRacer');
-  if (!ghost || !app.mastery) return;
-  const delta = getAlgebraGhostDelta(app.mastery, game.score, game.elapsed);
-  if (delta === null) { ghost.style.display = 'none'; return; }
-  ghost.style.display = '';
-  ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
-  ghost.className = `mastery-ghost-racer ${delta >= 0 ? 'ghost-ahead' : 'ghost-behind'}`;
-}
-
 function showAlgebraUnlock(eqType, phase) {
   const label = ALG_TYPE_LABELS_SHORT[eqType] || eqType;
   const pop = document.createElement('div');
@@ -1514,16 +1444,6 @@ function updateWorteCollection(mastery) {
   const count = mastery.getArray('worte', 'wordCollection').length;
   const countEl = el.querySelector('.worte-coll-count');
   if (countEl) countEl.textContent = count;
-}
-
-function updateWorteGhostRacer(game) {
-  const ghost = $('#worteGhostRacer');
-  if (!ghost || !app.mastery) return;
-  const delta = getWorteGhostDelta(app.mastery, game.score, game.elapsed);
-  if (delta === null) { ghost.style.display = 'none'; return; }
-  ghost.style.display = '';
-  ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
-  ghost.className = `mastery-ghost-racer ${delta >= 0 ? 'ghost-ahead' : 'ghost-behind'}`;
 }
 
 function showWorteNewWord(word) {
@@ -1572,16 +1492,6 @@ function updateHauptstaedteCountry(mastery) {
   if (countEl) countEl.textContent = count;
 }
 
-function updateHauptstaedteGhostRacer(game) {
-  const ghost = $('#hauptstaedteGhostRacer');
-  if (!ghost || !app.mastery) return;
-  const delta = getHauptstaedteGhostDelta(app.mastery, game.score, game.elapsed);
-  if (delta === null) { ghost.style.display = 'none'; return; }
-  ghost.style.display = '';
-  ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
-  ghost.className = `mastery-ghost-racer ${delta >= 0 ? 'ghost-ahead' : 'ghost-behind'}`;
-}
-
 function showHauptstaedteNewCountry(country) {
   const pop = document.createElement('div');
   pop.className = 'haupt-new-country-pop';
@@ -1626,16 +1536,6 @@ function updateWissenTopicBar(mastery) {
   const acc = total > 0 ? Math.round((correct / total) * 100) : 0;
   const iqEl = el.querySelector('.wissen-iq-live');
   if (iqEl) iqEl.textContent = `${acc}% ${t('mastery_accuracy_short')}`;
-}
-
-function updateWissenGhostRacer(game) {
-  const ghost = $('#wissenGhostRacer');
-  if (!ghost || !app.mastery) return;
-  const delta = getWissenGhostDelta(app.mastery, game.score, game.elapsed);
-  if (delta === null) { ghost.style.display = 'none'; return; }
-  ghost.style.display = '';
-  ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
-  ghost.className = `mastery-ghost-racer ${delta >= 0 ? 'ghost-ahead' : 'ghost-behind'}`;
 }
 
 function cleanupWissenHUD() {
@@ -1704,54 +1604,10 @@ function updateFokusDistractionLevel(levelObj) {
     el.className = 'fokus-dist-level';
     $('#game')?.appendChild(el);
   }
-  const lang = app.state?.lang || 'en';
+  const lang = getLanguage();
   const label = levelObj[`label_${lang}`] || levelObj.label_en || `Level ${levelObj.level}`;
   el.textContent = `${label}`;
   el.dataset.level = levelObj.level;
-}
-
-/* ═══════════════════════════════════════════════
-   MEMO HUD helpers — Memory span display
-   ═══════════════════════════════════════════════ */
-
-function ensureMemoHUD() {
-  if ($('#memoHUD')) return;
-  const el = document.createElement('div');
-  el.id = 'memoHUD';
-  el.className = 'memo-hud mode-metric';
-  el.innerHTML = `<span class="memo-span-label">${t('mastery_span')}</span><span class="memo-span-val">0</span>`;
-  $('#game')?.appendChild(el);
-
-  const ghost = document.createElement('div');
-  ghost.id = 'memoGhostRacer';
-  ghost.className = 'mastery-ghost-racer';
-  ghost.style.display = 'none';
-  $('#game')?.appendChild(ghost);
-}
-
-function updateMemoSpan(mastery) {
-  const el = $('#memoHUD');
-  if (!el) return;
-  const span = mastery.get('memo', '_correctSinceReveal', 0);
-  const valEl = el.querySelector('.memo-span-val');
-  if (valEl) valEl.textContent = span;
-}
-
-function updateMemoGhostRacer(game) {
-  const ghost = $('#memoGhostRacer');
-  if (!ghost || !app.mastery) return;
-  const delta = getMemoGhostDelta(app.mastery, game.score, game.elapsed);
-  if (delta === null) { ghost.style.display = 'none'; return; }
-  ghost.style.display = '';
-  ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
-  ghost.className = `mastery-ghost-racer ${delta >= 0 ? 'ghost-ahead' : 'ghost-behind'}`;
-}
-
-function cleanupMemoHUD() {
-  ['memoHUD', 'memoGhostRacer'].forEach(id => {
-    const el = $(`#${id}`);
-    if (el) el.remove();
-  });
 }
 
 /* ═══════════════════════════════════════════════
@@ -1776,20 +1632,9 @@ function updateSequenzRecord(mastery) {
   if (valEl) valEl.textContent = Math.max(best, curr);
 }
 
-function showSequenzNewRecord(seqLen) {
-  document.querySelectorAll('.sequenz-record-pop').forEach(el => el.remove());
-  const pop = document.createElement('div');
-  pop.className = 'sequenz-record-pop';
-  pop.textContent = t('mastery_new_record', { n: seqLen });
-  $('#game')?.appendChild(pop);
-  pop.addEventListener('animationend', () => pop.remove());
-  setTimeout(() => pop.remove(), 1800);
-}
-
 function cleanupSequenzHUD() {
   const el = $('#sequenzHUD');
   if (el) el.remove();
-  document.querySelectorAll('.sequenz-record-pop').forEach(el => el.remove());
 }
 
 /* ═══════════════════════════════════════════════
@@ -1823,16 +1668,6 @@ function updateStroopInterference(mastery) {
   const interference = Math.round(Math.max(0, (congAcc - incAcc) * 100));
   const valEl = el.querySelector('.stroop-int-val');
   if (valEl) valEl.textContent = `${interference}%`;
-}
-
-function updateStroopGhostRacer(game) {
-  const ghost = $('#stroopGhostRacer');
-  if (!ghost || !app.mastery) return;
-  const delta = getStroopGhostDelta(app.mastery, game.score, game.elapsed);
-  if (delta === null) { ghost.style.display = 'none'; return; }
-  ghost.style.display = '';
-  ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
-  ghost.className = `mastery-ghost-racer ${delta >= 0 ? 'ghost-ahead' : 'ghost-behind'}`;
 }
 
 function cleanupStroopHUD() {
@@ -1875,16 +1710,6 @@ function updateFokusSplit(mastery) {
   if (valEl) valEl.textContent = `${cost}%`;
 }
 
-function updateFokusGhostRacer(game) {
-  const ghost = $('#fokusGhostRacer');
-  if (!ghost || !app.mastery) return;
-  const delta = getFokusGhostDelta(app.mastery, game.score, game.elapsed);
-  if (delta === null) { ghost.style.display = 'none'; return; }
-  ghost.style.display = '';
-  ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
-  ghost.className = `mastery-ghost-racer ${delta >= 0 ? 'ghost-ahead' : 'ghost-behind'}`;
-}
-
 function cleanupFokusHUD() {
   ['fokusHUD', 'fokusGhostRacer', 'fokusDistLevel'].forEach(id => {
     const el = $(`#${id}`);
@@ -1921,16 +1746,6 @@ function updateChaosRuleDisplay(mastery, game) {
   if (switchEl) switchEl.textContent = t('mastery_switches', { n: mastery.get('chaos', '_switchCount', 0) });
 }
 
-function updateChaosGhostRacer(game) {
-  const ghost = $('#chaosGhostRacer');
-  if (!ghost || !app.mastery) return;
-  const delta = getChaosGhostDelta(app.mastery, game.score, game.elapsed);
-  if (delta === null) { ghost.style.display = 'none'; return; }
-  ghost.style.display = '';
-  ghost.textContent = delta >= 0 ? `+${delta}` : `${delta}`;
-  ghost.className = `mastery-ghost-racer ${delta >= 0 ? 'ghost-ahead' : 'ghost-behind'}`;
-}
-
 function cleanupChaosHUD() {
   ['chaosHUD', 'chaosGhostRacer'].forEach(id => {
     const el = $(`#${id}`);
@@ -1943,7 +1758,7 @@ function cleanupModeHuds() {
   [
     cleanupKlassikHUD, cleanupFormenHUD, cleanupExpertHUD, cleanupUltraHUD,
     cleanupMatheHUD, cleanupAlgebraHUD, cleanupWorteHUD, cleanupHauptstaedteHUD,
-    cleanupWissenHUD, cleanupMemoHUD, cleanupSequenzHUD, cleanupStroopHUD,
+    cleanupWissenHUD, cleanupSequenzHUD, cleanupStroopHUD,
     cleanupFokusHUD, cleanupChaosHUD,
   ].forEach(cleanup => cleanup());
 }
@@ -1982,7 +1797,6 @@ function updateModeMasteryAfterAnswer(game, result) {
         const cornerInfo = game.cornerMap?.[result.expected];
         showShapeChainPop(shapeChain, cornerInfo?.shape);
       }
-      if (result.reaction < 300) showJackpotPop();
     } else {
       updateFlowMeter(0);
     }
@@ -1995,7 +1809,7 @@ function updateModeMasteryAfterAnswer(game, result) {
       ensureExpertHUD();
       updateCompassRing(app.mastery);
       updateExpertGhostRacer(game);
-      if (expertResult.fullCompass) showFullCompassPop();
+      if (expertResult.fullCompass) showGameNotice(t('mastery_full_compass'));
       updateWeakSpotIndicator(app.mastery, game);
     } else {
       updateCompassRing(app.mastery);
@@ -2022,7 +1836,7 @@ function updateModeMasteryAfterAnswer(game, result) {
     if (result.correct) {
       ensureMatheHUD();
       updateMatheOpBar(app.mastery);
-      updateMatheGhostRacer(game);
+      updateMasteryGhost(game, getMatheGhostDelta);
       if (matheResult.phase > (app._lastMathePhase || 0)) {
         showMathePhaseUp(matheResult.phase);
         app._lastMathePhase = matheResult.phase;
@@ -2038,7 +1852,7 @@ function updateModeMasteryAfterAnswer(game, result) {
     if (result.correct) {
       ensureAlgebraHUD();
       updateAlgebraTypeBar(app.mastery);
-      updateAlgebraGhostRacer(game);
+      updateMasteryGhost(game, getAlgebraGhostDelta);
       if (algebraResult.phase > (app._lastAlgPhase || 0)) {
         showAlgebraUnlock(algebraResult.eqType, algebraResult.phase);
         app._lastAlgPhase = algebraResult.phase;
@@ -2054,7 +1868,7 @@ function updateModeMasteryAfterAnswer(game, result) {
     if (result.correct) {
       ensureWorteHUD();
       updateWorteCollection(app.mastery);
-      updateWorteGhostRacer(game);
+      updateMasteryGhost(game, getWorteGhostDelta);
       if (worteResult.isNew) showWorteNewWord(result.item?.display || '');
     }
     return;
@@ -2065,7 +1879,7 @@ function updateModeMasteryAfterAnswer(game, result) {
     if (result.correct) {
       ensureHauptstaedteHUD();
       updateHauptstaedteCountry(app.mastery);
-      updateHauptstaedteGhostRacer(game);
+      updateMasteryGhost(game, getHauptstaedteGhostDelta);
       if (hauptResult.isNew) showHauptstaedteNewCountry(result.item?.display || '');
     }
     return;
@@ -2076,7 +1890,7 @@ function updateModeMasteryAfterAnswer(game, result) {
     if (result.correct) {
       ensureWissenHUD();
       updateWissenTopicBar(app.mastery);
-      updateWissenGhostRacer(game);
+      updateMasteryGhost(game, getWissenGhostDelta);
       if (wissenResult.tier !== undefined) showWissenDifficultyReveal(wissenResult.tier);
       if (wissenResult.topicStreak >= 3) showWissenTopicStreakPop(wissenResult.topicStreak);
     } else {
@@ -2087,13 +1901,6 @@ function updateModeMasteryAfterAnswer(game, result) {
 
   if (game.mode === 'memo') {
     trackMemoAnswer(app.mastery, result, game);
-    if (result.correct) {
-      ensureMemoHUD();
-      updateMemoSpan(app.mastery);
-      updateMemoGhostRacer(game);
-    } else {
-      updateMemoSpan(app.mastery);
-    }
     return;
   }
 
@@ -2102,7 +1909,7 @@ function updateModeMasteryAfterAnswer(game, result) {
     if (result.correct) {
       ensureStroopHUD();
       updateStroopInterference(app.mastery);
-      updateStroopGhostRacer(game);
+      updateMasteryGhost(game, getStroopGhostDelta);
       if (stroopResult.challengeTriggered) showStroopChallengeRound();
     } else {
       updateStroopInterference(app.mastery);
@@ -2115,7 +1922,7 @@ function updateModeMasteryAfterAnswer(game, result) {
     if (result.correct) {
       ensureFokusHUD();
       updateFokusSplit(app.mastery);
-      updateFokusGhostRacer(game);
+      updateMasteryGhost(game, getFokusGhostDelta);
       if (fokusResult.distractionLevel) updateFokusDistractionLevel(fokusResult.distractionLevel);
     } else {
       updateFokusSplit(app.mastery);
@@ -2128,7 +1935,7 @@ function updateModeMasteryAfterAnswer(game, result) {
     if (result.correct) {
       ensureChaosHUD();
       updateChaosRuleDisplay(app.mastery, game);
-      updateChaosGhostRacer(game);
+      updateMasteryGhost(game, getChaosGhostDelta);
     } else {
       updateChaosRuleDisplay(app.mastery, game);
     }
@@ -2136,6 +1943,8 @@ function updateModeMasteryAfterAnswer(game, result) {
 }
 
 function cleanupGameClasses() {
+  $('#game').setAttribute('data-awaiting-task', '');
+  clearCenter();
   app.arcadeArena?.destroy();
   app.arcadeArena = null;
   clearGameNotice();
@@ -2161,8 +1970,15 @@ function cleanupGameClasses() {
   $('#resonanceStage')?.style.removeProperty('--resonance-level');
   /* Remove memo-covered from corners */
   $$('.corner-shape').forEach(el => {
+    clearTimeout(el._seqFlashTimer);
     clearTimeout(el._answerFeedbackTimer);
     el._answerFeedbackTimer = null;
+    el.replaceChildren();
+    const directionKey = `direction_${el.dataset.dir}`;
+    el.setAttribute('data-i18n-aria', directionKey);
+    el.setAttribute('aria-label', t(directionKey));
+    delete el.dataset.value;
+    delete el.dataset.shape;
     el.removeAttribute('data-impact');
     el.classList.remove('memo-covered', 'memo-revealing', 'sequenz-flash', 'corner-correct',
       'corner-tapped', 'corner-wrong', 'corner-matched', 'corner-destination-flash',
@@ -2214,9 +2030,10 @@ function restoreDailySelection() {
 }
 
 function renderModeHeading(mode) {
-  setText('#modeIndicator', t(`mode_${mode}`));
-  const rules = CONFIG.RULE_LABELS[getLanguage()] || CONFIG.RULE_LABELS.de;
-  setText('#modeRuleLabel', rules[mode] || '');
+  const heading = $('#modeIndicator');
+  heading.innerHTML = instrumentMark(arenaWorld(mode));
+  heading.append(t(`mode_${mode}`));
+  setText('#modeRuleLabel', mode === 'memo' || mode === 'sequenz' ? '' : roundGuide(mode));
 }
 
 /* ═══════ Start game ═══════ */
@@ -2237,8 +2054,11 @@ export function startGame(practice = false, daily = false, showTutorial, showRes
   app.pendingDaily = daily;
   const gameScreen = $('#game');
   if (!gameScreen) return;
+  gameScreen.setAttribute('data-awaiting-task', '');
   const world = arenaWorld(app.selectedMode);
   gameScreen.dataset.modeWorld = world.family;
+  gameScreen.style.setProperty('--instrument-metal', world.metal);
+  gameScreen.querySelector('.round-porthole').innerHTML = instrumentMark(world);
   gameScreen.style.setProperty('--arcade-room', `url("${new URL(world.room, document.baseURI).href}")`);
   livingArena.configure(app.selectedMode, save.getSetting('arenaDepth'));
 
@@ -2253,9 +2073,6 @@ export function startGame(practice = false, daily = false, showTutorial, showRes
   app.swipe.bind();
 
   renderModeHeading(app.selectedMode);
-  setText('#deckInstruction', getLanguage() === 'de'
-    ? ({klassik:'Tippe die passende Farbe', mathe:'Tippe das Ergebnis', memo:'Merke dir die Positionen'}[app.selectedMode] || '')
-    : ({klassik:'Tap the matching colour', mathe:'Tap the answer', memo:'Remember the positions'}[app.selectedMode] || ''));
 
   /* Set mode class on body for CSS-driven corner layout */
   document.body.className = document.body.className.replace(/\bmode-\w+/g, '').trim();
@@ -2327,17 +2144,18 @@ export function startGame(practice = false, daily = false, showTutorial, showRes
   }
 
   /* Brain & Reflex modes: show instruction overlay for first 5 plays */
+  const cancel = () => quitGame(showHome);
+  const countdown = () => doCountdown(() => beginGame(practice, daily, showResults, showHome, showContinuePrompt), cancel);
   const instructionModes = ['mathe','worte','memo','sequenz','stroop','fokus','chaos','hauptstaedte','algebra','wissen'];
   const instrViews = save.getInstructionViews(app.selectedMode);
   const showInstr = instructionModes.includes(app.selectedMode) && !practice && instrViews < 5 &&
     !['memo','mathe'].includes(gameScreen.dataset.hubRound);
   if (showInstr) {
-    save.incrementInstructionViews(app.selectedMode);
-    _showModeInstruction(app.selectedMode, () => {
-      doCountdown(() => beginGame(practice, daily, showResults, showHome, showContinuePrompt));
-    }, () => quitGame(showHome));
+    // The view still counts in this session if storage is unavailable.
+    save.incrementInstructionViews(app.selectedMode).catch(() => {});
+    _showModeInstruction(app.selectedMode, countdown, cancel);
   } else {
-    doCountdown(() => beginGame(practice, daily, showResults, showHome, showContinuePrompt));
+    countdown();
   }
 }
 
@@ -2363,6 +2181,7 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
     lang: getLanguage()
   };
   const corners = game.start(app.selectedMode, practice ? 'blitz' : app.selectedPlayType, options);
+  if (!practice) app.engagement?.trackGameStart(game.roundId);
   beginMissReceipt(game.roundId);
   app.answerReview = null;
   if (!practice && !daily) rememberPlay(save, `${app.selectedMode}:${app.selectedPlayType}`);
@@ -2411,7 +2230,6 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
 
   game.onCornerShuffleWarn = () => {
     syncArenaPhase();
-    showGameNotice(t('shuffle'), { kind: 'shuffle', importance: 3, duration: 900 });
     /* Pulse all active corners */
     $$('.corner-shape').forEach(el => {
       if (el.style.display === 'none') return;
@@ -2437,8 +2255,9 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
   game.onCornersUpdate = (cm) => { renderCorners(cm); };
 
   /* ── Memo (hidden corners) callbacks ── */
-  game.onMemoPreview = (cornerMap, durationMs) => {
+  game.onMemoPreview = (cornerMap) => {
     if (runId !== _gameRunId) return;
+    $('#game').removeAttribute('data-awaiting-task');
     renderCorners(cornerMap, true);
     syncArenaPhase();
     /* Corners are already visible from renderCorners — add a pulse to draw attention */
@@ -2449,6 +2268,7 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
       el.classList.add('memo-revealing');
       el.setAttribute('aria-label', getMemoCornerLabel(dir, info));
     });
+    if (game.practice) return;
     setTimeout(() => {
       if (runId !== _gameRunId) return;
       $$('.corner-shape').forEach(el => el.classList.remove('memo-revealing'));
@@ -2467,26 +2287,14 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
     });
   };
 
-  game.onMemoReveal = (cornerMap, durationMs) => {
+  game.onMemoReveal = (cornerMap) => {
     if (runId !== _gameRunId) return;
-    renderCorners(cornerMap, true);
-    syncArenaPhase();
-    Object.entries(cornerMap).forEach(([dir, info]) => {
-      const el = $(`.corner-shape[data-dir="${dir}"]`);
-      if (!el) return;
-      el.classList.remove('memo-covered');
-      el.classList.add('memo-revealing');
-      el.setAttribute('aria-label', getMemoCornerLabel(dir, info));
-    });
-    setTimeout(() => {
-      if (runId !== _gameRunId) return;
-      $$('.corner-shape').forEach(el => el.classList.remove('memo-revealing'));
-    }, 500);
+    game.onMemoPreview(cornerMap);
     haptic('rush', save);
   };
 
   if (game.isMemoMode && game._memoPhase === 'initialPreview') {
-    game.onMemoPreview(corners, CONFIG.MEMO_PREVIEW_MS);
+    game.onMemoPreview(corners);
   }
 
   /* ── Chaos mode: rule-switch banner ── */
@@ -2506,8 +2314,11 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
       corner.removeAttribute('data-impact');
     });
     renderCenter(shape);
-
+    $('#game').removeAttribute('data-awaiting-task');
   };
+  // start() returns the calculator's populated keys and first live equation
+  // together. Later tasks (including continuation) use this same render path.
+  if (game.currentShape) game.onSpawn(game.currentShape);
 
   game.onResult = (result) => {
     syncGameplayMusicIntensity(game, result);
@@ -2538,23 +2349,18 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
     updateHUD();
   };
 
-  game.onRush = () => {
-    syncArenaPhase();
-    showGameNotice(t('rush'), { kind: 'rush', importance: 1, duration: 900 });
-  };
+  game.onRush = syncArenaPhase;
 
   game.onFeverStart = () => {
     livingArena.setEnergy(game.streak, true);
     audio.feverStart(true);
     syncArenaPhase();
-    showGameNotice(t('fever'), { kind: 'fever', importance: 1, duration: 900 });
   };
 
   game.onFeverEnd = () => {
     livingArena.setEnergy(game.streak, false);
     audio.feverEnd(true);
     syncArenaPhase();
-    showGameNotice(t('fever_cooldown'), { kind: 'cooldown', duration: 1000 });
   };
 
   game.onComboMilestone = (streak, bonusPoints) => {
@@ -2662,6 +2468,7 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
   const presentEnd = (stats, next) => {
     if (runId !== _gameRunId || _endingRound || app.currentScreen !== 'game') return;
     _endingRound = true;
+    setText('#a11yLive', '');
     cancelHaptics();
     setGameplayPerformanceActive(false);
     livingArena.setActive(false);
@@ -2690,11 +2497,10 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
   game.onGameOver = (stats) => {
     if (runId !== _gameRunId) return;
     if (game.practice) { stopPractice(showHome); return; }
-    _bestRun?.finish(stats, _continuedRun);
-    finishModeMastery(game.mode, app.mastery, stats, app.save);
+    const bestRun = _bestRun?.finish(stats, _continuedRun);
     const finish = () => {
       restoreDailySelection();
-      showResults(stats);
+      showResults({ ...stats, bestRun });
     };
     // Declining continuation settles this existing card, never a second finale.
     if (app.currentScreen === 'results') finish();
@@ -2702,16 +2508,27 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
   };
 
   /* ── Sequenz (Simon Says) callbacks ── */
+  let stepMarks = [];
+  function showStepCount(count) {
+    stepMarks.forEach((mark, i) => mark.classList.toggle('filled', i < count));
+  }
   game.onSequenzRoundStart = (round, seqLen) => {
     if (runId !== _gameRunId) return;
+    $('#game').removeAttribute('data-awaiting-task');
     livingArena.clearConfirmation();
     app.arcadeArena?.clearFeedback();
     syncArenaPhase();
-    showGameNotice(t('sequenz_watch'), { kind: 'memory', importance: 3, duration: 900 });
-    /* Show round + sequence length in center platform */
+    /* Each segment counts a step, never a direction. The recall display
+       starts empty even when repeating a previously shown sequence. */
     const center = $('#centerShape');
     if (center) {
-      center.innerHTML = `<span class="sequenz-round-display"><span class="seq-round-num">${round + 1}</span><span class="seq-round-len">${t('sequenz_length', { n: seqLen })}</span></span>`;
+      const roundLabel = t('sequenz_round', { n: round + 1 });
+      center.innerHTML = `<span class="sequenz-round-display"><span class="seq-round-label"></span><span class="seq-step-track" aria-hidden="true"></span></span>`;
+      center.querySelector('.seq-round-label').textContent = roundLabel;
+      const track = center.querySelector('.seq-step-track');
+      track.style.setProperty('--step-columns', Math.min(5, seqLen));
+      stepMarks = Array.from({ length: seqLen }, () => track.appendChild(document.createElement('i')));
+      $('#centerPlatform')?.setAttribute('aria-label', `${roundLabel}. ${t('sequenz_length', { n: seqLen })}`);
       center.className = 'center-shape pop-in';
     }
     haptic('rush', save);
@@ -2719,17 +2536,19 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
 
   game.onSequenzFlash = (dir, index, total, flashMs) => {
     if (runId !== _gameRunId) return;
+    showStepCount(index + 1);
     syncArenaPhase();
     app.arcadeArena?.flash(dir, flashMs);
     const corner = $(`.corner-shape[data-dir="${dir}"]`);
     if (!corner) return;
     /* Bright pulse on the flashed corner */
-    corner.classList.remove('sequenz-flash');
+    $$('.sequenz-flash').forEach(el => el.classList.remove('sequenz-flash'));
+    clearTimeout(corner._seqFlashTimer);
     requestAnimationFrame(() => {
-      if (runId !== _gameRunId) return;
+      if (runId !== _gameRunId || game.paused || game._seqPhase !== 'watch' || game._seqWatchIndex !== index) return;
       corner.classList.add('sequenz-flash');
     });
-    setTimeout(() => {
+    corner._seqFlashTimer = setTimeout(() => {
       if (runId === _gameRunId) corner.classList.remove('sequenz-flash');
     }, flashMs);
     /* Play a tone for each step */
@@ -2737,28 +2556,23 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
     haptic('hover', save);
   };
 
-  game.onSequenzReady = (seqLen) => {
+  game.onSequenzReady = () => {
     if (runId !== _gameRunId) return;
+    showStepCount(0);
+    $$('.sequenz-flash').forEach(el => el.classList.remove('sequenz-flash'));
+    app.arcadeArena?.clearFeedback();
     syncArenaPhase();
-    showGameNotice(t('sequenz_go'), { kind: 'memory', importance: 3, duration: 900 });
     haptic('correct', save);
   };
 
   game.onSequenzResult = (result) => {
     if (runId !== _gameRunId) return;
+    showStepCount(game._seqInputIndex);
     syncGameplayMusicIntensity(game, result);
     if (result.correct) {
       confirmAnswer(result);
     } else showMiss(game, result);
     syncArenaPhase();
-    if (!result.correct) {
-      const missed = game._seqInputIndex + 1;
-      const late = result.direction === '__timeout__';
-      const de = getLanguage() === 'de';
-      updateMemory(_getHudEls().game, game, 'recall', getLanguage(), true);
-      showGameNotice(de ? `Schritt ${missed}: ${late ? 'Zeit vorbei' : 'falsches Feld'}` :
-        `Step ${missed}: ${late ? 'time ran out' : 'wrong pad'}`, { kind: 'memory', importance: 3, duration: 1250 });
-    }
 
     playGameImpact(result, game, audio, save);
     /* ── Sequenz Mode Mastery: track round result ── */
@@ -2767,7 +2581,7 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
       if (seqMResult) {
         ensureSequenzHUD();
         updateSequenzRecord(app.mastery);
-        if (seqMResult.isRecord) showSequenzNewRecord(seqMResult.seqLen);
+        if (seqMResult.isRecord) showGameNotice(t('mastery_new_record', { n: seqMResult.seqLen }));
       }
     }
 
@@ -2882,6 +2696,10 @@ export function pauseGame() {
   const { game, audio } = app;
   if (!game.running || game.paused) return;
   game.pause();
+  if (game.isSequenzMode) {
+    $$('.sequenz-flash').forEach(el => el.classList.remove('sequenz-flash'));
+    app.arcadeArena?.clearFeedback();
+  }
   app.swipe?.unbind();
   clearCornerScorePops();
   updateBestRun();
@@ -2901,10 +2719,13 @@ export function reopenPauseMenu() {
   const info = $('#pauseGameInfo');
   if (info) {
     const facts = [[t('score'), game.score], [t('streak_label'), game.streak], clockFact(game)];
-    info.innerHTML = `<span class="pause-world" aria-hidden="true">${modeArtwork(game.mode)}</span>
+    info.innerHTML = `<span class="pause-world" aria-hidden="true">${modeArtwork(game.mode)}${instrumentMark(arenaWorld(game.mode))}</span>
       <strong class="pause-mode-badge">${t(`mode_${game.mode}`)}</strong>
-      <span class="pause-rule">${game.isSequenzMode ? t('sequenz_pause_warn') : roundGuide(game.mode)}</span>
+      <span class="pause-rule"></span>
       <dl class="pause-facts">${facts.map(([k,v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+    info.querySelector('.pause-rule').textContent = game.isSequenzMode ? sequencePauseRule(game)
+      : $('#deckInstruction')?.textContent || $('#modeRuleLabel').textContent || roundGuide(game.mode);
+    if (game.isSequenzMode && !game.practice) info.append(sequenceDirectionOption(app.save));
   }
   const overlay = $('#pauseOverlay');
   openModal(overlay, { initialFocus: '#btnResume', onDismiss: resumeGame });
@@ -2915,6 +2736,7 @@ export function resumeGame() {
   const { game, audio } = app;
   syncPausedPresentation();
   game.resume();
+  if (game.isSequenzMode) syncArenaPhase();
   if (game.running && !game.paused) app.swipe?.bind();
   updateBestRun();
   livingArena.setActive(game.running && !game.paused);
@@ -2928,6 +2750,7 @@ export function resumeGame() {
 
 export function restartGame(showTutorial, showResults, showHome, showContinuePrompt) {
   const practice = app.game.practice;
+  if (app.game.running) app.engagement?.trackGameQuit(app.game.paused);
   invalidateGameRun();
   _cancelPreGame();
   closeModal($('#pauseOverlay'), { restoreFocus: false });
@@ -2936,6 +2759,7 @@ export function restartGame(showTutorial, showResults, showHome, showContinuePro
 }
 
 export function quitGame(showHome) {
+  if (app.game.running) app.engagement?.trackGameQuit(app.game.paused);
   invalidateGameRun();
   _cancelPreGame();
   closeModal($('#pauseOverlay'), { restoreFocus: false });

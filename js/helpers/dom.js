@@ -64,8 +64,10 @@ export function showScreen(id, app) {
   });
   const el = $(`#${id}`);
   if (el) {
-    el.classList.add('active', 'screen-enter');
-    setTimeout(() => el.classList.remove('screen-enter'), 350);
+    if (!el.classList.contains('active')) {
+      el.classList.add('active', 'screen-enter');
+      setTimeout(() => el.classList.remove('screen-enter'), 350);
+    }
 
     const currentState = history.state?.scsScreen;
     const replace = !prevScreen || ['boot', 'auth', 'hub', 'results'].includes(id) ||
@@ -89,7 +91,7 @@ export function showScreen(id, app) {
     app._stopDailyCountdown();
   }
   if (app.engagement) app.engagement.trackScreenVisit(id);
-  if (typeof app.audio?.screenTransition === 'function') app.audio.screenTransition();
+  if (prevScreen && prevScreen !== 'boot' && id !== 'boot') app.audio?.screenTransition?.();
 }
 
 /** Apply i18n text to all [data-i18n], [data-i18n-placeholder], and [data-i18n-aria] elements */

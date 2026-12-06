@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
 import { startStaticServer } from './lib/static-server.mjs';
 
 const EXTERNAL_BASE = process.env.SCS_BASE || '';
@@ -128,6 +129,94 @@ async function scan(page, label, endRound = false) {
   return failures;
 }
 
+// Text contrast alone misses transparent dialog panels, SVGs, and game ink.
+async function checkForcedColors(browser, baseUrl) {
+  const context = await browser.newContext({ ...DEVICE, forcedColors: 'active', reducedMotion: 'reduce', serviceWorkers: 'block' });
+  try {
+    await context.addInitScript(() => {
+      localStorage.setItem('scsQa', '1');
+      localStorage.setItem('scs_save:guest', JSON.stringify({
+        onboardingCompleted: true, settings: { tutorialDone: true, colorblind: true, music: false, sound: false },
+      }));
+    });
+    const page = await context.newPage();
+    await page.goto(`${baseUrl}?view=arcade`, { waitUntil: 'networkidle' });
+    await page.locator('#btnGuest,#home.active').filter({ visible: true }).first().waitFor();
+    if (await page.locator('#btnGuest').isVisible()) await page.locator('#btnGuest').click();
+    await page.locator('#btnAllModes').click();
+    const panel = page.locator('#modePicker .mode-picker-panel');
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme, forcedColors: 'active' });
+      assert.match(await panel.evaluate(el => getComputedStyle(el).backgroundColor), /^rgb\(/,
+        `${colorScheme}: removing the gradient leaves an opaque catalog panel`);
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+    const cover = page.locator('#modePicker [data-mode-choice=klassik] .catalog-cover');
+    for (const forcedColors of ['none', 'active']) {
+      await page.emulateMedia({ forcedColors });
+      assert.ok(await cover.evaluate(el => {
+        const bounds = el.getBoundingClientRect();
+        const prints = [...el.querySelectorAll('.preview-print')].map(mark => mark.getBoundingClientRect());
+        return prints.length === 5 && prints.every((r, i) => r.width > 0 && r.height > 0 &&
+          r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom &&
+          prints.slice(i + 1).every(b => r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom));
+      }), `At 200% the five patterns fit separately inside the card (forced colors: ${forcedColors})`);
+    }
+    await page.locator('#btnCloseModes').click();
+    await page.evaluate(() => __SCS_QA__.setGameSelection('stroop', 'endless'));
+    await page.locator('#btnPlay').click();
+    await page.locator('#btnStartAfterInstruction').click();
+    const word = page.locator('#centerShape .stroop-display');
+    await word.waitFor();
+    // Choose by the visible mark alone; the running game's scorer verifies it.
+    const pad = await (await page.waitForFunction(() => {
+      const { stimulusAge } = __SCS_QA__.gameState();
+      if (!(stimulusAge >= 180 && stimulusAge <= 450)) return false;
+      const mark = document.querySelector('#centerShape .colorblind-pattern-mark');
+      const marks = [...document.querySelectorAll('.corner-shape[data-content=stroop] .colorblind-pattern-mark')];
+      if (!mark || marks.length !== 4) return false;
+      const match = marks.find(el => el.textContent === mark.textContent);
+      const word = document.querySelector('.stroop-display');
+      return {
+        dir: match?.parentElement.dataset.dir,
+        marks: marks.map(el => el.textContent),
+        swatches: marks.map(el => getComputedStyle(el.parentElement).backgroundColor),
+        ink: getComputedStyle(word).color,
+        word: word.textContent,
+        label: document.querySelector('#centerPlatform').getAttribute('aria-label'),
+        answerLabel: match?.parentElement.getAttribute('aria-label'),
+        lang: document.documentElement.lang,
+        separated: word.getBoundingClientRect().bottom <= mark.getBoundingClientRect().top + 1,
+        chosenColor: match && getComputedStyle(match.parentElement).backgroundColor,
+        legible: [mark, ...marks].every(el => {
+          const s = getComputedStyle(el);
+          return el.checkVisibility() && parseFloat(s.fontSize) >= 14 &&
+            /^rgb\(/.test(s.backgroundColor) && s.color !== s.backgroundColor;
+        }),
+      };
+    })).jsonValue();
+    assert.equal(new Set(pad.marks).size, 4);
+    const names = {
+      'rgb(239, 68, 68)': ['ROT', 'RED'], 'rgb(59, 130, 246)': ['BLAU', 'BLUE'],
+      'rgb(16, 185, 129)': ['GRÜN', 'GREEN'], 'rgb(251, 191, 36)': ['GELB', 'YELLOW'],
+    };
+    assert.deepEqual(pad.swatches.sort(), Object.keys(names).sort(), 'All four swatches retain their literal ink with both color aids active');
+    assert.equal(pad.ink, pad.chosenColor, 'The same mark identifies matching ink');
+    const de = pad.lang === 'de';
+    const inkName = names[pad.ink][de ? 0 : 1];
+    assert.ok(pad.answerLabel.endsWith(`: ${inkName}`));
+    assert.equal(pad.label, de ? `Wort ${pad.word}, Schriftfarbe ${inkName}` : `Word ${pad.word}, ink color ${inkName}`);
+    assert.ok(pad.separated, 'The pattern must not cover the word at 200%');
+    assert.ok(pad.legible, 'Each pattern has readable type on an opaque contrasting badge');
+    await page.locator(`.corner-shape[data-dir="${pad.dir}"]`).tap();
+    await page.waitForFunction(() => __SCS_QA__.gameState().correct === 1);
+    console.log('PASS forced colors / catalog and playable Stroop ink and patterns');
+  } finally {
+    await context.close();
+  }
+}
+
 async function run() {
   const staticServer = EXTERNAL_BASE ? null : await startStaticServer({ root: 'docs' });
   const baseUrl = EXTERNAL_BASE || staticServer.baseUrl;
@@ -226,6 +315,17 @@ async function run() {
     await page.waitForFunction(() => document.querySelector('#game')?.classList.contains('active'), null, { timeout: 5000 });
     await page.waitForTimeout(4200);
     failures.push(...await scan(page, 'game'));
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      await page.emulateMedia({ reducedMotion });
+      const penalty = await (await page.waitForFunction(() => {
+        const label = [...document.querySelectorAll('.score-pop-go')].find(el => /^-\d+s$/.test(el.textContent));
+        if (!label) return null;
+        const fades = label.getAnimations().some(a => a.effect.getKeyframes().some(k => Number(k.opacity) < 1));
+        return { opacity: getComputedStyle(label).opacity, fades };
+      })).jsonValue();
+      assert.deepEqual(penalty, { opacity: '1', fades: false }, `Time penalty remains opaque (${reducedMotion})`);
+    }
+    await page.emulateMedia({ reducedMotion: null });
     await clickIfPresent(page, '#btnPause', 300);
     failures.push(...await scan(page, 'pause'));
     await clickIfPresent(page, '#btnResume', 200);
@@ -247,6 +347,7 @@ async function run() {
     }
   }
   await context.close();
+  await checkForcedColors(browser, baseUrl);
   await browser.close();
   if (staticServer) await staticServer.close();
 

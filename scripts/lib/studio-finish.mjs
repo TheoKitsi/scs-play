@@ -44,7 +44,10 @@ export function studioFinishPixels() {
 }
 
 export function studioFinishPng() {
-  const { width, height, pixels } = studioFinishPixels();
+  return encodeRgbaPng(studioFinishPixels());
+}
+
+export function encodeRgbaPng({width, height, pixels}) {
   const chunk = (name, data) => {
     const type = Buffer.from(name), bytes = Buffer.concat([type, data]);
     let crc = 0xffffffff;
