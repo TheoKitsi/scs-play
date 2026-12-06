@@ -1,6 +1,6 @@
 const FOCUSABLE = [
   'button:not([disabled]):not([hidden])',
-  '[href]',
+  'a[href], area[href], iframe',
   'input:not([disabled]):not([type="hidden"])',
   'select:not([disabled])',
   'textarea:not([disabled])',
@@ -32,7 +32,7 @@ function isolateBackground(element) {
 function getFocusable(modal) {
   return [...modal.querySelectorAll(FOCUSABLE)].filter(el => {
     const style = getComputedStyle(el);
-    return !el.matches(':disabled,[tabindex="-1"]') && !el.closest('[inert],[hidden]') &&
+    return el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert],[hidden],[aria-hidden="true"]') &&
       el.getClientRects().length > 0 && style.visibility !== 'hidden';
   });
 }
@@ -142,8 +142,12 @@ export function closeModal(element, { restoreFocus = true } = {}) {
     isolateBackground(top.element);
   }
   if (restoreFocus) {
+    const focusAtClose = document.activeElement;
     requestAnimationFrame(() => {
       if (!wasTop || topEntry() !== top) return;
+      // Another control can receive focus before this frame (e.g. the next
+      // sequence step after Resume). Don't redirect its pending keypress.
+      if (document.activeElement !== focusAtClose && document.activeElement !== document.body) return;
       if (top) {
         if (top.element.contains(entry.returnFocus) && !entry.returnFocus.matches(':disabled') && !entry.returnFocus.closest('[hidden],[inert]')) entry.returnFocus.focus();
         else (getFocusable(top.element)[0] || top.element).focus();

@@ -113,22 +113,27 @@ try {
   globalThis.clearTimeout = originalClearTimeout;
 }
 
-for (const mode of ['stroop', 'chaos']) {
+for (const rule of ['color', 'stroop']) {
   const engine = new GameEngine();
-  engine.mode = mode;
+  engine.mode = 'chaos';
   engine.practice = true;
   engine.rng = () => 0;
   engine._assignCorners();
+  engine._chaosRule = rule;
   engine._scheduleSpawn = () => {};
-  if (mode === 'stroop') engine._spawnStroop();
-  else engine._spawnChaos();
+  engine._spawnChaos();
 
   for (const corner of Object.values(engine.cornerMap)) {
-    assert.notEqual(corner.colorblind, corner.color, `${mode}: corner colorblind value must differ`);
+    assert.equal(corner.colorblind === corner.color, rule === 'stroop', 'Chaos only preserves literal ink on Stroop trials');
     assert.equal(typeof corner.colorblindPattern, 'string');
   }
-  assert.notEqual(engine.currentShape.colorblind, engine.currentShape.color, `${mode}: stimulus colorblind value must differ`);
+  assert.equal(engine.currentShape.colorblind === engine.currentShape.color, rule === 'stroop');
   assert.equal(typeof engine.currentShape.colorblindPattern, 'string');
+  if (rule === 'stroop') {
+    const target = engine.cornerMap[engine.currentShape.direction];
+    assert.equal(engine.currentShape.inkColor, target.colorblind);
+    assert.equal(engine.currentShape.colorblindPattern, target.colorblindPattern);
+  }
 }
 
 console.log('Engine release regression tests passed.');

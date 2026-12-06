@@ -48,14 +48,19 @@ export function createBestRun(game, mastery, duration) {
       if (previous && stats.score <= previous.score) return false;
       if (pace.at(-1).t !== stats.elapsed) pace.push({ t: stats.elapsed, s: stats.rawScore });
       else pace[pace.length - 1].s = stats.rawScore;
-      // At most two play types per current duration; old unscoped paces are
-      // deliberately not promoted because their rules cannot be established.
-      const runs = { ...(mastery.get(game.mode, 'bestRuns', {}) || {}) };
-      delete runs[key];
-      runs[key] = { score: stats.score, elapsed: stats.elapsed, pace };
-      const entries = Object.entries(runs).filter(([name]) => /^v1:(blitz|classic):\d+$/.test(name)).slice(-4);
-      mastery.set(game.mode, 'bestRuns', Object.fromEntries(entries));
-      return true;
+      return { key, score: stats.score, elapsed: stats.elapsed, pace };
     },
   };
+}
+
+// Apply only inside the score transaction: a failed save can retry this pace.
+export function saveBestRun(mastery, mode, candidate) {
+  if (!candidate || !mastery) return;
+  const { key, score, elapsed, pace } = candidate;
+  const runs = { ...mastery.get(mode, 'bestRuns', {}) };
+  if (validRun(runs[key]) && runs[key].score >= score) return;
+  delete runs[key];
+  runs[key] = { score, elapsed, pace };
+  mastery.set(mode, 'bestRuns', Object.fromEntries(Object.entries(runs)
+    .filter(([name]) => /^v1:(blitz|classic):\d+$/.test(name)).slice(-4)));
 }

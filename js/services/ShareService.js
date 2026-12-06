@@ -5,6 +5,7 @@
    ═══════════════════════════════════════ */
 import { t, getLanguage } from '../i18n.js';
 import { appDialog } from '../helpers/appDialog.js';
+import { showStatusToast } from './EffectsService.js';
 
 // Returning from the system chooser (including Back) completes this interaction.
 export async function tryNativeShare(payload) {
@@ -43,29 +44,11 @@ function generateShareText(stats) {
   return lines.join('\n');
 }
 
-export async function shareScore(stats, getBodyFx, opener = document.activeElement) {
+export async function shareScore(stats, notify = showStatusToast, opener = document.activeElement) {
   if (!stats) return;
   const text = generateShareText(stats);
   const title = t('share_title') || 'SCS Play';
   const copiedMsg = `📋 ${t('share_copied')}`;
-
-  function _showToast(msg) {
-    try {
-      const bodyFx = typeof getBodyFx === 'function' ? getBodyFx() : null;
-      if (bodyFx && bodyFx.achievementToast) { bodyFx.achievementToast(msg); return; }
-    } catch (_) {}
-    // Fallback: simple DOM toast
-    const el = document.createElement('div');
-    el.textContent = msg;
-    Object.assign(el.style, {
-      position:'fixed',bottom:'80px',left:'50%',transform:'translateX(-50%)',
-      background:'rgba(15,23,42,0.95)',color:'#fff',padding:'10px 20px',
-      borderRadius:'12px',fontSize:'0.9rem',fontWeight:'700',zIndex:'9999',
-      boxShadow:'0 4px 16px rgba(0,0,0,0.3)',transition:'opacity 0.3s'
-    });
-    document.body.appendChild(el);
-    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 2000);
-  }
 
   function _fallbackCopy(str) {
     const ta = document.createElement('textarea');
@@ -93,9 +76,9 @@ export async function shareScore(stats, getBodyFx, opener = document.activeEleme
         await navigator.share(payload);
       } },
     { test: () => navigator.clipboard?.writeText,
-      run:  async () => { await navigator.clipboard.writeText(text); _showToast(copiedMsg); } },
+      run:  async () => { await navigator.clipboard.writeText(text); notify(copiedMsg); } },
     { test: () => true,
-      run:  async () => { if (_fallbackCopy(text)) { _showToast(copiedMsg); return; } throw new Error('execCommand failed'); } }
+      run:  async () => { if (_fallbackCopy(text)) { notify(copiedMsg); return; } throw new Error('execCommand failed'); } }
   ];
 
   for (const s of strategies) {

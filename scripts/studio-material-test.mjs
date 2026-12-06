@@ -272,8 +272,13 @@ try {
         try {
           if (fault === 'missing-atlas') await page.route('**/img/materials/studio-finishes.png', route => route.fulfill({ contentType: 'image/png', body: Buffer.from('undecodable-finish-fixture') }));
           await start(page);
-          const fallback = ['shader', 'canvas', 'depth', 'vao'].includes(fault);
-          if (!fallback) await page.waitForSelector('#game[data-arena-solid="mesh-ggx"]');
+           const fallback = ['shader', 'canvas', 'depth', 'vao'].includes(fault);
+           if (!fallback) await page.waitForSelector('#game[data-arena-solid="mesh-ggx"]');
+           else if (fault !== 'canvas') {
+             // The DOM targets can accept input before the optional mesh has
+             // finished initializing. Observe the actual injected failure.
+             await page.waitForFunction(() => Boolean(__SCS_QA__.arcadeRendererState()?.solid?.error));
+           }
           const state = await page.evaluate(() => __SCS_QA__.arcadeRendererState());
           assert.equal(state.solid.enabled, !fallback);
           assert.equal(await page.locator('#game').getAttribute('data-arena-solid'), fallback ? null : 'mesh-ggx');

@@ -121,6 +121,7 @@ export class PrismSimulation {
     this.nodes = level.nodes.map(node => ({ ...node, active: false }));
     this.gates = level.gates.map(g => ({ ...g, open: false }));
     this.color = level.colors[0];
+    this.aim = { x: 210, y: 120 };
     this.shots = 0;
     this.phase = 'ready';
     this.flight = null;
@@ -137,7 +138,8 @@ export class PrismSimulation {
     if (this.phase !== 'ready' || this.shots >= this.level.shots) return false;
     const path = tracePulse(this, aim);
     if (!path) return false;
-    this.history.push({ nodes: this.nodes.map(n => ({ ...n })), gates: this.gates.map(g => ({ ...g })), shots: this.shots, color: this.color });
+    this.aim = { x: aim.x, y: aim.y };
+    this.history.push({ nodes: this.nodes.map(n => ({ ...n })), gates: this.gates.map(g => ({ ...g })), shots: this.shots, color: this.color, aim: this.aim });
     this.shots++;
     this.phase = 'flying';
     this.flight = { ...path, elapsed: 0, nextEvent: 0 };
@@ -175,6 +177,30 @@ export class PrismSimulation {
   }
 
   get stars() { return this.phase === 'won' ? Math.max(1, 3 - Math.max(0, this.shots - this.level.par)) : 0; }
+
+  // Only ready positions are resumable. An interrupted pulse returns to its
+  // pre-shot position, including its full undo stack, without spending a shot.
+  checkpoint() {
+    if (this.phase !== 'ready') return null;
+    return { version: 1, level: this.level.id, color: this.color, aim: this.aim,
+      moves: this.history.map(({ aim, color }) => ({ aim, color })) };
+  }
+
+  static restore(level, record) {
+    const legalAim = p => Number.isFinite(p?.x) && p.x >= 26 && p.x <= 394 &&
+      Number.isFinite(p.y) && p.y >= 26 && p.y <= 485;
+    if (record?.version !== 1 || record.level !== level.id || !legalAim(record.aim) ||
+        !level.colors.includes(record.color) || !Array.isArray(record.moves) || record.moves.length >= level.shots) return null;
+    const sim = new PrismSimulation(level);
+    for (const move of record.moves) {
+      if (!legalAim(move?.aim) || !sim.selectColor(move.color) || !sim.fire(move.aim)) return null;
+      sim.step(sim.flight.duration);
+      if (sim.phase !== 'ready') return null;
+    }
+    sim.aim = { x: record.aim.x, y: record.aim.y };
+    sim.selectColor(record.color);
+    return sim;
+  }
 
   snapshot() {
     return { level: this.level.id, phase: this.phase, color: this.color, shots: this.shots, stars: this.stars,

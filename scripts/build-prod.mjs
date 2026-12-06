@@ -26,6 +26,7 @@ const jsResult = await esbuild.build({
   minify: true,
   sourcemap: false,
   format: 'esm',
+  charset: 'utf8',
   target: ['es2022'],
   outdir: resolve(out, 'js'),
   chunkNames: 'chunks/[name]-[hash]',
@@ -57,6 +58,7 @@ writeFileSync(resolve(out, 'licenses/third-party-MIT.txt'), [
   ['EventEmitter3', 'eventemitter3/LICENSE'],
   ['Capacitor App', '@capacitor/app/LICENSE'],
   ['Capacitor Core', '@capacitor/core/LICENSE'],
+  ['Capacitor Share', '@capacitor/share/LICENSE'],
 ].map(([name, file]) => `${name}\n\n${readFileSync(resolve(root, 'node_modules', file), 'utf8')}\n`).join('\n'));
 
 // â”€â”€ 3. Copy static assets â”€â”€
@@ -84,8 +86,22 @@ copyDir(root, out);
 
 // â”€â”€ 4. Rewrite index.html to use bundled files â”€â”€
 let html = readFileSync(resolve(out, 'index.html'), 'utf8');
-// Bare imports are bundled in production; only the source server needs this map.
-html = html.replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, '');
+// Fetch the entry graph together instead of waiting for app.bundle to finish
+// before discovering its static chunks. Lazy routes are still demand-loaded.
+const jsOutputs = jsResult.metafile.outputs;
+const entryOutput = Object.keys(jsOutputs).find(path => jsOutputs[path].entryPoint?.replaceAll('\\', '/').endsWith('js/app.js'));
+const initialOutputs = new Set();
+function collectStaticImports(path) {
+  if (!path || initialOutputs.has(path)) return;
+  initialOutputs.add(path);
+  for (const item of jsOutputs[path]?.imports || []) {
+    if (!item.external && item.kind === 'import-statement') collectStaticImports(item.path);
+  }
+}
+collectStaticImports(entryOutput);
+const moduleLinks = [...initialOutputs].map(path =>
+  `<link rel="modulepreload" href="${path.replace(/^docs[\\/]/, '').replaceAll('\\', '/')}">`);
+html = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, moduleLinks.join('\n  '));
 html = html.replace(
   '<link rel="stylesheet" href="css/style.css">',
   '<link rel="stylesheet" href="css/style.bundle.css">'
@@ -98,14 +114,11 @@ writeFileSync(resolve(out, 'index.html'), html);
 
 // â”€â”€ 5. Rewrite sw.js to cache bundles instead of individual modules â”€â”€
 let sw = readFileSync(resolve(out, 'sw.js'), 'utf8');
-const bundledJsAssets = Object.keys(jsResult.metafile.outputs)
-  .filter(path => path.endsWith('.js'))
-  .map(path => `  './${path.replace(/^docs[\\/]/, '').replaceAll('\\', '/')}'`);
-const bundledFontAssets = Object.keys(cssResult.metafile.outputs)
-  .filter(path => path.endsWith('.woff2'))
-  .map(path => `  './${path.replace(/^docs[\\/]/, '').replaceAll('\\', '/')}'`);
-const bundledAssets = `const ASSETS = [
-  './',
+function outputFiles(result, extension) {
+  return Object.keys(result.metafile.outputs).filter(path => path.endsWith(extension))
+    .map(path => `./${path.replace(/^docs[\\/]/, '').replaceAll('\\', '/')}`);
+}
+const bundledAssets = [
   './index.html',
   './privacy-policy.html',
   './terms-of-service.html',
@@ -118,49 +131,40 @@ const bundledAssets = `const ASSETS = [
   './css/finish.css',
   './licenses/phaser-MIT.txt',
   './licenses/third-party-MIT.txt',
-${bundledFontAssets.join(',\n')},
-${bundledJsAssets.join(',\n')},
+  ...outputFiles(cssResult, '.woff2'),
+  ...outputFiles(jsResult, '.js'),
   './manifest.json',
   './img/icon-192.svg',
   './img/icon-512.svg',
   './img/install/icon-180.png',
   './img/install/garden.webp',
   './img/install/arcade.webp',
-${MATERIAL_FILES.map(file => `  './${file}',`).join('\n')}
-${readdirSync(resolve(root, 'img/scenery')).filter(file => /\.(webp|svg)$/.test(file)).map(file => `  './img/scenery/${file}',`).join('\n')}
+  ...MATERIAL_FILES.map(file => `./${file}`),
+  ...readdirSync(resolve(root, 'img/scenery')).filter(file => /\.(webp|svg)$/.test(file))
+    .map(file => `./img/scenery/${file}`),
   './audio/music/tracks.json',
   './audio/music/menu.mp3',
   './audio/music/classic.mp3',
   './audio/music/endless.mp3',
   './audio/music/blitz.mp3',
   './audio/music/competition.mp3'
-];`;
-sw = sw.replace(/const ASSETS\s*=\s*\[[\s\S]*?\];/, bundledAssets);
+];
+sw = sw.replace(/const ASSETS\s*=\s*\[[\s\S]*?\];/, `const ASSETS = ${JSON.stringify(bundledAssets, null, 2)};`);
 writeFileSync(resolve(out, 'sw.js'), sw);
 
 // â”€â”€ 5. Report sizes â”€â”€
-const jsOutputs = jsResult.metafile.outputs;
-const entryOutput = Object.keys(jsOutputs).find(path => jsOutputs[path].entryPoint?.replaceAll('\\', '/').endsWith('js/app.js'));
-const initialOutputs = new Set();
-function collectStaticImports(path) {
-  if (!path || initialOutputs.has(path)) return;
-  initialOutputs.add(path);
-  for (const item of jsOutputs[path]?.imports || []) {
-    if (!item.external && item.kind === 'import-statement') collectStaticImports(item.path);
-  }
-}
-collectStaticImports(entryOutput);
 const jsSize = [...initialOutputs].reduce((sum, path) => sum + (jsOutputs[path]?.bytes || 0), 0);
 const mainJsSize = statSync(resolve(out, 'js/app.bundle.js')).size;
 const cssSize = statSync(resolve(out, 'css/style.bundle.css')).size;
 const totalJsSize = Object.values(jsOutputs).reduce((sum, file) => sum + file.bytes, 0);
 const prismCssSize = statSync(resolve(out, 'css/prism.css')).size;
 const arcadeCssSize = statSync(resolve(out, 'css/arcade-engine.css')).size;
-const precacheSize = [...sw.matchAll(/'\.\/([^']+)'/g)].reduce((sum, match) => {
-  const file = resolve(out, match[1]);
-  return sum + (existsSync(file) && statSync(file).isFile() ? statSync(file).size : 0);
+const precacheSize = bundledAssets.reduce((sum, asset) => {
+  const file = statSync(resolve(out, asset));
+  if (!file.isFile()) throw new Error(`Expected a precache file: ${asset}`);
+  return sum + file.size;
 }, 0);
-console.log(`Prism: ${(prismCssSize / 1024).toFixed(1)} KB CSS; all JS ${(totalJsSize / 1024).toFixed(1)} KB; offline cache ${(precacheSize / 1048576).toFixed(2)} MB`);
+console.log(`Prism: ${(prismCssSize / 1024).toFixed(1)} KB CSS; all JS ${(totalJsSize / 1024).toFixed(1)} KB; offline cache ${(precacheSize / 1048576).toFixed(2)} MiB (${precacheSize} bytes)`);
 if (totalJsSize > 2600 * 1024 || prismCssSize > 20 * 1024 || arcadeCssSize > 12 * 1024 || precacheSize > 16 * 1048576) {
   throw new Error('Engine/offline budget exceeded (2600 KB total JS, 20 KB Prism CSS, 12 KB arcade engine CSS, 16 MB precache)');
 }

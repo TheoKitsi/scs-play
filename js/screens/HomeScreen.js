@@ -18,7 +18,7 @@ import { modePreview } from '../renderers/modePreview.js';
 import { arenaWorld } from '../renderers/arenaWorld.js';
 import { modeArtwork } from '../renderers/modeArtwork.js';
 import { icon } from '../renderers/icons.js';
-import { prismProgress } from '../services/PrismProgress.js';
+import { prismProgress, prismResumeIndex } from '../services/PrismProgress.js';
 import { prismIsland } from '../renderers/prismIsland.js';
 import { PRISM_LEVELS } from '../game/prism/levels.js';
 import { openModal, closeModal } from '../helpers/modal.js';
@@ -148,9 +148,10 @@ const MODE_GROUPS = [
   { key: 'section_reflex', modes: ['stroop', 'fokus', 'chaos'] },
 ];
 
-function openModePicker() {
+export function openModePicker(onCancel) {
   const grid = $('#modePickerGrid');
   if (!grid) return;
+  $('#heroSlider').removeAttribute('data-paging');
   window.dispatchEvent(new Event('scs:home-explore'));
   const selected = CONFIG.MODE_ORDER[carouselIdx];
   grid.innerHTML = MODE_GROUPS.map(group => `<section class="mode-picker-group" aria-labelledby="picker-${group.key}">
@@ -164,10 +165,43 @@ function openModePicker() {
         ${unlocked ? '' : `<span class="catalog-trial-note">${t('trial_start')}</span>`}
       </button>`;
     }).join('')}</div></section>`).join('');
-  openModal($('#modePicker'), {
+  // From the hub the detail screen already owns a history entry. From the
+  // carousel the sheet needs its own, so browser Back cannot leave the app.
+  const picker = $('#modePicker');
+  const detailState = { ...history.state };
+  const pickerEntry = performance.timeOrigin + performance.now();
+  history[onCancel ? 'replaceState' : 'pushState']({ ...detailState, scsPicker: pickerEntry }, '', location.href);
+  let choice = null, closing = false;
+  const dismiss = () => {
+    if (history.state?.scsPicker === pickerEntry) {
+      if (!closing) { closing = true; history.back(); }
+      return;
+    }
+    closeModal(picker, { restoreFocus: !choice && !onCancel });
+    if (!choice) { onCancel?.(); return; }
+    const target = app.save.isModeUnlocked(choice) ? $('#btnPlay') : $('#heroSlider [data-pos="current"] [data-trial]');
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'});
+  };
+  $('#btnCloseModes').onclick = dismiss;
+  picker.onclick = event => {
+    if (closing) return;
+    const mode = event.target.closest('[data-mode-choice]')?.dataset.modeChoice;
+    if (CONFIG.MODE_ORDER.includes(mode)) {
+      choice = mode;
+      carouselIdx = CONFIG.MODE_ORDER.indexOf(mode);
+      positionSlides();
+      updateBackdropAura();
+      updateHeroStats();
+      updatePlayTypeSelector();
+      if (onCancel) history.replaceState(detailState, '', location.href);
+      dismiss();
+    } else if (event.target === picker) dismiss();
+  };
+  openModal(picker, {
     returnFocus: $('#btnAllModes'),
     initialFocus: '[aria-pressed="true"]',
-    onDismiss: () => closeModal($('#modePicker')),
+    onDismiss: dismiss,
   });
 }
 
@@ -291,7 +325,7 @@ function positionSlides() {
   if (currentMode && app.save.isModeUnlocked(currentMode)) {
     if (app.selectedMode !== currentMode) {
       app.selectedMode = currentMode;
-      app.save.setSetting('gameMode', currentMode);
+      app.save.rememberSetting('gameMode', currentMode);
     }
   }
 }
@@ -326,13 +360,18 @@ function updatePlayCTA(currentMode) {
 function navigateCarousel(direction) {
   if (carouselAnimating) return;
   carouselAnimating = true;
+  const slider = $('#heroSlider');
+  slider.setAttribute('data-paging', '');
   const total = CONFIG.MODE_ORDER.length;
   carouselIdx = ((carouselIdx + direction) % total + total) % total;
   positionSlides();
   updateBackdropAura();
   updateHeroStats();
   updatePlayTypeSelector();
-  setTimeout(() => { carouselAnimating = false; }, 360);
+  setTimeout(() => {
+    slider.removeAttribute('data-paging');
+    carouselAnimating = false;
+  }, 360);
   checkOnboardingHints();
 }
 
@@ -374,26 +413,9 @@ function initCarouselListeners() {
   actions.before(heading);
   actions.after($('#home .prism-entry-row'));
   today.onclick = focusDailyActions;
-  window.addEventListener('scs:home-today', () => {
-    if (app.currentScreen === 'home') focusDailyActions();
-  });
   if (prevBtn) prevBtn.addEventListener('click', () => navigateCarousel(-1));
   if (nextBtn) nextBtn.addEventListener('click', () => navigateCarousel(1));
-  $('#btnAllModes')?.addEventListener('click', openModePicker);
-  $('#btnCloseModes')?.addEventListener('click', () => closeModal($('#modePicker')));
-  $('#modePicker')?.addEventListener('click', event => {
-    if (event.target === event.currentTarget) closeModal(event.currentTarget);
-    const choice = event.target.closest('[data-mode-choice]');
-    if (!choice) return;
-    const index = CONFIG.MODE_ORDER.indexOf(choice.dataset.modeChoice);
-    if (index < 0) return;
-    carouselIdx = index;
-    positionSlides();
-    updateBackdropAura();
-    updateHeroStats();
-    updatePlayTypeSelector();
-    closeModal($('#modePicker'));
-  });
+  $('#btnAllModes')?.addEventListener('click', () => openModePicker());
   window.addEventListener('scs:screenchange', ({ detail }) => {
     if (detail?.id !== 'home' && $('#modePicker')?.classList.contains('active')) {
       closeModal($('#modePicker'), { restoreFocus: false });
@@ -538,15 +560,20 @@ export function showHome() {
   updateHeroStats();
   applyTheme(save.getActiveTheme());
   const prism = prismProgress(save.data);
+  const savedIndex = prismResumeIndex(save, prism);
+  const level = PRISM_LEVELS[savedIndex ?? prism.unlocked];
   const prismArt = $('#prismEntryArt');
-  if (prismArt) prismArt.innerHTML = prismIsland(prism, PRISM_LEVELS[prism.unlocked].zone);
+  if (prismArt) prismArt.innerHTML = prismIsland(prism, level.zone);
   const entry = $('#prismEntryProgress');
   if (entry) {
     // Dynamic earned progress must not be overwritten by a later i18n pass.
     entry.removeAttribute('data-i18n');
     const total = PRISM_LEVELS.length;
-    entry.textContent = t(prism.completed === total ? 'prism_entry_complete' : prism.completed ? 'prism_entry_continue' : 'prism_entry_note',
-      { n: prism.unlocked + 1, stars: prism.stars, total, maxStars: total * 3 });
+    const key = savedIndex !== null ? 'prism_entry_resume' : prism.completed === total ? 'prism_entry_complete'
+      : prism.completed ? 'prism_entry_continue' : 'prism_entry_note';
+    const params = { n: (savedIndex ?? prism.unlocked) + 1, name:level.name[getLanguage() === 'de' ? 0 : 1],
+      done:prism.completed, total, stars:prism.stars, maxStars:total * 3 };
+    entry.textContent = t(key, params) + (prism.completed ? ` · ${t('prism_entry_progress', params)}` : '');
   }
   $('#btnPrismPlay')?.setAttribute('aria-label', `Prism Worlds. ${entry?.textContent || t('prism_entry_note')}`);
   document.body.classList.add('ad-free');
@@ -575,7 +602,7 @@ export function showHome() {
   if (fireEl) fireEl.textContent = save.getFireBalance();
 
   setText('#catalogToday', `${t('today_label')} ↓`);
-  setText('#catalogDailyHeading', t('today_label'));
+  setText('#catalogDailyHeading', `${t('today_label')} · ${getLanguage() === 'de' ? 'freiwillig' : 'optional'}`);
   updateDailyCard();
 
   updateAvatarDisplay();
@@ -587,7 +614,7 @@ export function showHome() {
   setText('#xpRateHint', rate < 1 ? t('xp_rate_info', { n: Math.round(rate * 100) }) : '');
 }
 
-function focusDailyActions() {
+export function focusDailyActions() {
   const heading = $('#catalogDailyHeading');
   heading?.focus({preventScroll:true});
   heading?.scrollIntoView({block:'start'});

@@ -8,6 +8,7 @@ import { $ } from '../helpers/dom.js';
 import app from '../appState.js';
 import { CONFIG } from '../config.js';
 import { closeModal, openModal } from '../helpers/modal.js';
+import { SaveConflict } from '../services/LocalSaveCommit.js';
 
 const PRIZES = [
   { type: 'life', amount: 1, weight: 25, color: '#EF4444', icon: '+1', label: () => t('wheel_prize_life', { n: 1 }) },
@@ -37,6 +38,7 @@ let pointerFrame = 0;
 let restoringWheelHistory = false;
 let lastReceipt = null;
 let pendingCredit = null;
+let conflictedSave = null;
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
@@ -446,7 +448,10 @@ function renderWheelStatus() {
   if (overlayStreak) overlayStreak.textContent = streakText || t('wheel_daily_spin');
   if (overlayBonus) overlayBonus.textContent = bonusReady ? t('wheel_bonus_ready') : bonusText;
   if (statusNote) {
-    if (retry) statusNote.textContent = getLanguage() === 'de' ? 'Gewinn nicht gespeichert. Dein Dreh bleibt verfügbar.' : 'Reward not saved. Your spin is still available.';
+    if (conflictedSave === app.save) statusNote.textContent = getLanguage() === 'de'
+      ? 'Der Spielstand hat sich geändert. Kein weiterer Gewinn gebucht. Bitte neu laden.'
+      : 'The save has changed. No additional reward was credited. Please reload.';
+    else if (retry) statusNote.textContent = getLanguage() === 'de' ? 'Gewinn nicht gespeichert. Dein Dreh bleibt verfügbar.' : 'Reward not saved. Your spin is still available.';
     else if (finished) statusNote.textContent = t('wheel_status_complete');
     else if (bonusReady) statusNote.textContent = t('wheel_bonus_ready');
     else if (usedBaseSpinToday()) statusNote.textContent = t('wheel_status_complete');
@@ -454,7 +459,7 @@ function renderWheelStatus() {
     statusNote.hidden = !statusNote.textContent;
   }
   if (spinBtn) {
-    spinBtn.disabled = !canSpinNow() || spinning;
+    spinBtn.disabled = !canSpinNow() || spinning || conflictedSave === app.save;
     spinBtn.textContent = retry ? t('settings_save_retry') : bonusSpin ? t('wheel_bonus_spin') : finished ? t('wheel_used') : t('wheel_spin');
   }
   const overlay = $('#wheelOverlay');
@@ -566,7 +571,7 @@ export function bindWheel() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) finishSpinAnimation?.(); });
 
   $('#btnWheelSpin')?.addEventListener('click', async () => {
-    if (spinning || !canSpinNow()) return;
+    if (spinning || !canSpinNow() || conflictedSave === app.save) return;
 
     const { save } = app;
     const today = todayKey();
@@ -585,6 +590,11 @@ export function bindWheel() {
       let result;
       try {
         result = await save.withBatch(async () => {
+          // A different save in this tab can import another tab's spin while
+          // the wheel animation is running. Never turn that spin into a bonus.
+          if (today !== todayKey() || !canSpinNow() || bonusSpin !== isBonusSpinActive() || upcomingStreak !== getUpcomingSpinStreak()) {
+            throw new SaveConflict();
+          }
           save.data.wheelSpinsToday = (save.data.wheelSpinsToday || 0) + 1;
           if (!bonusSpin) {
             save.data.lastWheelSpin = today;
@@ -595,8 +605,13 @@ export function bindWheel() {
           }
           return awardPrize(prizeIdx, upcomingStreak, !bonusSpin);
         });
-      } catch {
-        pendingCredit = { save, date: today, bonusSpin, prizeIdx };
+      } catch (error) {
+        if (error instanceof SaveConflict) {
+          conflictedSave = save;
+          pendingCredit = null;
+        } else {
+          pendingCredit = { save, date: today, bonusSpin, prizeIdx };
+        }
         return;
       }
       pendingCredit = null;

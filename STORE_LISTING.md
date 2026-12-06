@@ -14,7 +14,7 @@ Ein Impuls. Eine Kettenreaktion. Eine Welt erwacht.
 
 PRISM WORLDS
 
-Lenke Licht durch 18 handgestaltete Raetsel. Wecke passende Kristalle, nutze Spiegel, Farbringe und Schalter und bringe drei schwebende Gaerten zum Leuchten.
+Lenke Licht durch 180 Rätsel. Nutze Spiegel, Farbringe und Schalter, um drei schwebende Gärten zum Leuchten zu bringen.
 
 - Tippe zum Zielen und loese einen Impuls aus - oder ziehe und lass los.
 - Verbinde passende Kristalle zu Kettenreaktionen.
@@ -79,7 +79,7 @@ One pulse. One chain reaction. A world awakes.
 
 PRISM WORLDS
 
-Guide light through 18 handcrafted puzzles. Awaken matching crystals, use mirrors, colour rings and switches, and bring three floating gardens into bloom.
+Guide light through 180 puzzles. Use mirrors, colour rings and switches to bring three floating gardens into bloom.
 
 - Tap to aim and launch a pulse, or drag and release.
 - Connect matching crystals into chain reactions.

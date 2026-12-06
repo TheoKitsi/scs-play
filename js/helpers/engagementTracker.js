@@ -19,7 +19,7 @@ export class EngagementTracker {
     this._screensVisited = [];
     this._resultsShownAt = 0;
     this._currentScreen = 'boot';
-    this._inGame = false;
+    this._activeRoundId = null;
     this._init();
   }
 
@@ -72,7 +72,10 @@ export class EngagementTracker {
     const e = d.engagement;
     if (!e.firstSeen) e.firstSeen = new Date().toISOString();
     if (!e.postGameActions) e.postGameActions = { retryCount: 0, retryAfterGood: 0, retryAfterBad: 0, homeAfterBad: 0, totalResultsTimeSec: 0, totalResultsViews: 0, shareCount: 0 };
-    if (!e.quitPatterns) e.quitPatterns = { midGameQuits: 0, pauseToQuit: 0, earlyQuits: 0, totalGameStarts: 0 };
+    e.quitPatterns ??= {};
+    for (const key of ['midGameQuits', 'pauseToQuit', 'earlyQuits', 'totalGameStarts']) {
+      e.quitPatterns[key] ??= 0;
+    }
     if (!e.featureAdoption) e.featureAdoption = { screensVisited: [], modesPlayed: [], playTypesPlayed: [], avatarChanged: false, themeChanged: false, dailyChallengesPlayed: 0, tutorialCompleted: false };
     if (!e.microFeedback) e.microFeedback = [];
     if (!e.sessions) e.sessions = [];
@@ -111,18 +114,15 @@ export class EngagementTracker {
     if (e.sessions.length > MAX_SESSIONS) {
       e.sessions = e.sessions.slice(-MAX_SESSIONS);
     }
-    this._save.save();
+    this._save.save().catch(() => {}); // Optional session history must not interrupt play.
     this._sessionStart = null;
   }
 
   _bindVisibility() {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        // App went to background
+        // Backgrounding ends a session, but the same round can resume.
         const voluntary = this._currentScreen !== 'game';
-        if (this._inGame) {
-          this._eng().quitPatterns.midGameQuits++;
-        }
         this._endSession(voluntary);
       } else {
         // App came back
@@ -154,7 +154,6 @@ export class EngagementTracker {
 
   trackScreenVisit(screenId) {
     this._currentScreen = screenId;
-    this._inGame = screenId === 'game';
     if (!this._screensVisited.includes(screenId)) {
       this._screensVisited.push(screenId);
     }
@@ -166,14 +165,16 @@ export class EngagementTracker {
 
   /* ═══════ Game Start / End Tracking ═══════ */
 
-  trackGameStart() {
-    this._inGame = true;
+  trackGameStart(roundId) {
+    if (this._activeRoundId === roundId) return;
+    this._activeRoundId = roundId;
     this._eng().quitPatterns.totalGameStarts++;
   }
 
   trackGameEnd() {
+    if (!this._activeRoundId) return;
     this._sessionGames++;
-    this._inGame = false;
+    this._activeRoundId = null;
   }
 
   /* ═══════ Post-Game Actions ═══════ */
@@ -201,12 +202,12 @@ export class EngagementTracker {
 
   /* ═══════ Quit Patterns ═══════ */
 
-  trackPauseToQuit() {
-    this._eng().quitPatterns.pauseToQuit++;
-  }
-
-  trackEarlyQuit() {
-    this._eng().quitPatterns.earlyQuits++;
+  trackGameQuit(paused) {
+    if (!this._activeRoundId) return;
+    this._activeRoundId = null;
+    const reason = paused ? 'pauseToQuit' : 'midGameQuits';
+    this._eng().quitPatterns[reason]++;
+    this._save.save().catch(() => {});
   }
 
   /* ═══════ Feature Adoption ═══════ */
@@ -336,10 +337,10 @@ export class EngagementTracker {
       ? pga.retryCount / pga.totalResultsViews
       : 0;
 
-    // Quit rate
+    // Older saves can contain multiple background events for the same start.
     const qp = e.quitPatterns;
     const quitRate = qp.totalGameStarts > 0
-      ? (qp.midGameQuits + qp.pauseToQuit + qp.earlyQuits) / qp.totalGameStarts
+      ? Math.min(1, (qp.midGameQuits + qp.pauseToQuit + qp.earlyQuits) / qp.totalGameStarts)
       : 0;
 
     // Exploration
@@ -422,7 +423,7 @@ export class EngagementTracker {
     e.sessionPromptShown = true;
     e.lastPromptGame = context.sessionGame || 0;
     e.lastPromptDate = new Date().toISOString().slice(0, 10);
-    this._save.save();
+    this._save.save().catch(() => {});
   }
 
   /* ═══════ History for Charts ═══════ */

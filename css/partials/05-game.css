@@ -851,6 +851,8 @@ body:not(.ad-free) .center-platform{
 }
 
 /* ─── Countdown ─── */
+/* Keep the engine's target geometry measurable until the first task is ready. */
+#game[data-awaiting-task] :is(.corner-shape, #centerPlatform) { visibility: hidden }
 .countdown-overlay{
   position:absolute;inset:0;z-index:50;
   display:flex;align-items:center;justify-content:center;

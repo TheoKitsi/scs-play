@@ -8,7 +8,7 @@ import { $, $$, showScreen, escHTML } from '../helpers/dom.js';
 import { haptic }           from '../helpers/haptics.js';
 import { applyTheme }       from '../services/ThemeService.js';
 import app                   from '../appState.js';
-import { getBodyFx }        from '../services/EffectsService.js';
+import { showStatusToast }   from '../services/EffectsService.js';
 import { appDialog } from '../helpers/appDialog.js';
 import { icon } from '../renderers/icons.js';
 import { designPreview } from '../renderers/designPreview.js';
@@ -230,15 +230,16 @@ function renderUnlockItems(type, focusItemId = null) {
       }
       try {
         const equipped = await save.withBatch(async () => {
+          // A retry can import another tab's purchase after the dialog closed.
+          if (save.hasPurchase(`${prefix}_${id}`)) return false;
           if (!await save.spendFire(cost)) return false;
           await save.setPurchase(`${prefix}_${id}`);
           return itemType === 'themes' ? save.setActiveTheme(id) : save.setActiveTrail(id);
         });
-        if (!equipped) return;
+        if (!equipped) { renderShopContent(id); updateShopLives(); return; }
         if (itemType === 'themes') applyTheme(id);
       } catch { await shopSaveError(); return; }
-      const bodyFx = getBodyFx();
-      bodyFx.achievementToast(t('fire_purchase_success', { item: itemName }));
+      showStatusToast(t('fire_purchase_success', { item: itemName }));
       haptic('purchase', save);
       renderShopTabs();
       renderShopContent(id);

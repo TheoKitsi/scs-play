@@ -7,6 +7,9 @@ import { CONFIG } from './config.js';
 
 /* ─── Corner hit-test padding (px) for fat-finger tolerance ─── */
 const TAP_HIT_PADDING = 22;
+const FOCUS_GLYPH = { left: '←', right: '→', up: '↑', down: '↓' };
+const OFFSET_DECK_MODES = new Set(['klassik', 'mathe', 'memo', 'wissen']);
+const DECK_ANGLE_MARGIN = 2 * Math.PI / 180; // Require a two-degree lead over the next intersected pad.
 function fingerIn(list, id) {
   for (let i=0;i<list.length;i++) if (list[i].identifier === id) return list[i];
 }
@@ -50,6 +53,12 @@ export class SwipeHandler {
     this._hitRects = [...this.el.querySelectorAll('.corner-shape')]
       .filter(el => el.offsetParent !== null && (el.hasChildNodes() || el.dataset.value))
       .map(el => ({ dir: el.dataset.dir, rect: el.getBoundingClientRect() }));
+    this._deckBelow = false;
+    if (OFFSET_DECK_MODES.has(this.mode) && this._hitRects.length === 4) {
+      const center = this.el.querySelector('#centerPlatform')?.getBoundingClientRect();
+      this._deckBelow = !!center && this._hitRects.every(({ rect }) =>
+        rect.top + rect.height / 2 > center.top + center.height / 2);
+    }
   }
 
   bind() {
@@ -91,8 +100,14 @@ export class SwipeHandler {
   }
 
   _keyDown(e) {
-    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target?.tagName || '')) return;
+    if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    const target = e.target;
+    if (!(target instanceof Element) || document.querySelector('[aria-modal="true"].active') ||
+        (target !== document.body && !this.el.contains(target)) ||
+        target.isContentEditable || target.closest('[inert], [role="dialog"], input, select, textarea, a')) return;
+    const button = target.closest('button');
+    if (button && !button.matches('.corner-shape, #centerPlatform') &&
+        !(this.mode === 'fokus' && button.id === 'btnPause')) return;
     const directions = {
       Numpad7: 'ul', Numpad8: 'up', Numpad9: 'ur',
       Numpad4: 'left', Numpad6: 'right',
@@ -103,7 +118,10 @@ export class SwipeHandler {
     };
     let direction = directions[e.code];
     if (!direction) return;
-    if (this.mode !== 'expert' && this.mode !== 'ultra' && ['up', 'down', 'left', 'right'].includes(direction)) {
+    if (this.mode === 'fokus' && e.code.startsWith('Arrow')) {
+      direction = this._focusPad(direction);
+      if (!direction) return;
+    } else if (this.mode !== 'expert' && this.mode !== 'ultra' && ['up', 'down', 'left', 'right'].includes(direction)) {
       direction = { up: 'ul', right: 'ur', down: 'dr', left: 'dl' }[direction];
     }
     if (this.mode !== 'ultra' && ['ene', 'nnw', 'wsw', 'sse'].includes(direction)) return;
@@ -169,7 +187,7 @@ export class SwipeHandler {
     // Dropping on a key is an explicit choice, not a directional flick. Slow
     // drops still carry the original stimulus token; a later task rejects it.
     const tap = dist < CONFIG.SWIPE_MIN_DISTANCE;
-    const cornerHit = this.onCornerTap ? this._hitTestCorner(p.clientX, p.clientY, dt > CONFIG.SWIPE_MAX_TIME ? 0 : TAP_HIT_PADDING) : null;
+    const cornerHit = this.onCornerTap ? this._hitTestCorner(p.clientX, p.clientY, tap ? TAP_HIT_PADDING : 0) : null;
     if (dt > CONFIG.SWIPE_MAX_TIME && (tap || !cornerHit)) {
       if (this.onTrailEnd) this.onTrailEnd();
       return;
@@ -227,8 +245,41 @@ export class SwipeHandler {
     return nearest;
   }
 
+  _focusPad(direction) {
+    return this.el.querySelector(`.corner-shape[data-content="fokus"][data-value="${FOCUS_GLYPH[direction]}"]`)?.dataset.dir;
+  }
+
+  _aimAtDeck(dx, dy) {
+    let best = Infinity, next = Infinity, choice = null;
+    for (const { dir, rect } of this._hitRects) {
+      const x = rect.left + rect.width / 2 - this._sx;
+      const y = rect.top + rect.height / 2 - this._sy;
+      if (Math.abs(x) <= rect.width / 2 && Math.abs(y) <= rect.height / 2) continue;
+      const forward = dx * x + dy * y;
+      const cross = Math.abs(dx * y - dy * x);
+      // The forward ray must reach the rectangle. Both rows can pass this
+      // test; compare angles to their centers, independent of flick length.
+      if (forward <= 0 || 2 * cross > Math.abs(dx) * rect.height + Math.abs(dy) * rect.width) continue;
+      const error = Math.atan2(cross, forward);
+      if (error < best) {
+        next = best;
+        best = error;
+        choice = dir;
+      } else {
+        next = Math.min(next, error);
+      }
+    }
+    return next - best > DECK_ANGLE_MARGIN ? choice : null;
+  }
+
   /* ─── Classify direction from vector ─── */
   _classify(dx, dy) {
+    if (this.mode === 'fokus') {
+      if (Math.abs(dx) === Math.abs(dy)) return null;
+      if (Math.abs(dx) > Math.abs(dy)) return this._focusPad(dx > 0 ? 'right' : 'left');
+      return this._focusPad(dy > 0 ? 'down' : 'up');
+    }
+    if (this._deckBelow) return this._aimAtDeck(dx, dy);
     const angle = Math.atan2(-dy, dx) * (180 / Math.PI);
 
     if (this.mode === 'ultra') {

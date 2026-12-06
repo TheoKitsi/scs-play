@@ -8,13 +8,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#162535">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Erwecke den Lichtgarten in 18 handgebauten Rätseln oder spiele eine schnelle Arcade-Runde. SCS Play funktioniert auch offline.">
+  <meta name="description" content="180 Lichtgarten-Rätsel und zehn schnelle Arcade-Spiele. Auch offline spielbar.">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
 
   <!-- Open Graph -->
   <meta property="og:title" content="SCS Play &ndash; Prism Worlds">
-  <meta property="og:description" content="Ein Lichtimpuls erweckt den Garten. 18 Rätsel und zehn Arcade-Modi für dein Smartphone.">
+  <meta property="og:description" content="180 Lichtgarten-Rätsel und zehn Arcade-Spiele für dein Smartphone.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://theokitsi.github.io/scs-play/img/install/cover.jpg">
   <meta property="og:image:width" content="1200">
@@ -44,17 +44,32 @@
 <body>
 <!-- Skip to main content (a11y) -->
 <a href="#appMain" class="sr-skip-link" data-i18n="skip_to_content">Zum Inhalt springen</a>
-<!-- Live region for screen reader announcements -->
-<div id="a11yLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 <div class="ambient-bg-orbs" aria-hidden="true"></div>
 <noscript><p style="text-align:center;padding:2rem;font-family:sans-serif;color:#fff;background:#030014;min-height:100vh;display:flex;align-items:center;justify-content:center">SCS Play benötigt JavaScript. Bitte aktiviere JavaScript in deinem Browser.</p></noscript>
 
 <!-- SVG Icon Sprite (hidden) -->
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
+  <!-- Three etched wayfinding marks: a play prism, a floating island and a field journal. -->
+  <symbol id="dock-play" viewBox="0 0 32 24">
+    <path d="M8 2.5 27 12H14z" fill="var(--dock-facet, currentColor)"/>
+    <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M8 2.5 27 12 8 21.5zM8 2.5 14 12 8 21.5M14 12h13M3.5 7v10"/>
+    </g>
+  </symbol>
+  <symbol id="dock-worlds" viewBox="0 0 32 24">
+    <path d="m2 14 8 3 10 1 10-4-9 8-12-2z" fill="var(--dock-facet, currentColor)"/>
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <path d="m2 14 8 3 10 1 10-4-9 8-12-2zM2 14l8-4m13 1 7 3M12 8l5-7 4 7-5 5zM17 1l-1 12"/>
+    </g>
+  </symbol>
+  <symbol id="dock-collection" viewBox="0 0 32 24">
+    <path d="m7 4 4-.5 2 17-4 .5z" fill="var(--dock-facet, currentColor)"/>
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="m7 4 15-2 2 17-15 2zM11 3.5l2 17M26 6l2 15-15 2"/>
+      <path d="m17 6 1.4 2.8 2.4 1.3-2.1 1.7-.9 3-1.3-2.7-2.5-1.3 2.1-1.8z" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
   <!-- Etched optical bench. Decorative, never fed game or answer data. -->
-  <symbol id="dock-play" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="5"/><path d="m10 8 6 4-6 4z"/></g></symbol>
-  <symbol id="dock-worlds" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m3 14 9-4 9 4-9 7zM12 10V2l4 4-4 4-4-4 4-4"/><path d="m6 15 6 2 6-2"/></g></symbol>
-  <symbol id="dock-collection" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="4" width="8" height="7" rx="2"/><rect x="14" y="4" width="8" height="7" rx="2"/><rect x="2" y="15" width="8" height="5" rx="1.5"/><path d="m14 17.5 4-3.5 4 3.5-4 3.5z"/></g></symbol>
   <symbol id="studio-optics" viewBox="0 0 480 144">
     <g fill="none" stroke="currentColor">
       <path opacity=".16" d="M0 109h480M0 119h480M57 15v112m157-115v115m137-120v120"/>
@@ -219,7 +234,7 @@
 
       <div class="prism-entry-row"><button type="button" class="prism-entry" id="btnPrismPlay">
         <span class="prism-entry-art" id="prismEntryArt" aria-hidden="true"></span>
-        <span class="prism-entry-copy"><span class="prism-entry-kicker" data-i18n="prism_entry_kicker">LICHTRÄTSEL · OHNE ZEITDRUCK</span><span class="prism-entry-title">Prism Worlds</span><span class="prism-entry-note" id="prismEntryProgress">18 Rätsel. Ein Impuls. Eine Kettenreaktion.</span></span>
+        <span class="prism-entry-copy"><span class="prism-entry-kicker" data-i18n="prism_entry_kicker">LICHTRÄTSEL · OHNE ZEITDRUCK</span><span class="prism-entry-title">Prism Worlds</span><span class="prism-entry-note" id="prismEntryProgress">180 Lichtgarten-Rätsel</span></span>
         <span class="prism-entry-arrow" aria-hidden="true">↗</span>
       </button><button type="button" class="prism-map-link" id="btnPrism" data-i18n="prism_map">Weltkarte</button></div>
 
@@ -450,24 +465,23 @@
     </div>
 
     <!-- ═══ FOOTER NAV ═══ -->
-    <nav class="footer-nav" id="footerNav" aria-label="Navigation">
-      <button id="btnLeaderboard" class="footer-item">
-        <span class="footer-icon"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-trophy"></use></svg></span>
-        <span class="footer-label" data-i18n="leaderboard_short">Rang</span>
+    <nav class="footer-nav menu-dock" id="footerNav" aria-label="Arcade">
+      <button id="btnLeaderboard" class="footer-item" type="button">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="#icon-trophy"></use></svg>
+        <span data-i18n="leaderboard_short">Rekorde</span>
       </button>
-      <button id="btnAchievements" class="footer-item">
-        <span class="footer-icon"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-star"></use></svg></span>
-        <span class="footer-label" data-i18n="achievements_short">Erfolge</span>
+      <button id="btnAchievements" class="footer-item" type="button">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="#icon-star"></use></svg>
+        <span data-i18n="awards_footer">Erfolge</span>
       </button>
-      <button id="btnStore" class="footer-item">
-        <span class="footer-icon"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-cart"></use></svg></span>
-        <span class="footer-label" data-i18n="store_short">Shop</span>
+      <button id="btnStore" class="footer-item" type="button">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="#icon-cart"></use></svg>
+        <span data-i18n="store_short">Shop</span>
       </button>
-      <button id="btnSettings" class="footer-item">
-        <span class="footer-icon"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-gear"></use></svg></span>
-        <span class="footer-label" data-i18n="settings_footer">Mehr</span>
+      <button id="btnSettings" class="footer-item" type="button">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="#icon-gear"></use></svg>
+        <span data-i18n="settings_footer">Optionen</span>
       </button>
-
     </nav>
   </div>
 </div>
@@ -544,7 +558,8 @@
 </div>
 
 <!-- ═══════ GAME ═══════ -->
-<div id="game" class="screen" aria-label="Spielfeld">
+<div id="game" class="screen" aria-label="Spielfeld" data-awaiting-task>
+  <div id="a11yLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <!-- Timer progress bar (v14) -->
   <div class="timer-bar" role="progressbar" data-i18n-aria="timer_bar" aria-label="Verbleibende Zeit"><div id="timerBarFill" class="timer-bar-fill"></div></div>
 
@@ -575,7 +590,8 @@
     <div class="hud-top">
       <button id="btnPause" class="btn-pause" aria-label="Pause"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-pause"></use></svg></button>
       <div class="hud-instruction"><div id="modeIndicator" class="mode-indicator" data-screen-focus>Prism Arcade</div>
-        <div id="modeRuleLabel" class="mode-rule-label"></div></div>
+        <div id="modeRuleLabel" class="mode-rule-label"></div>
+        <div id="modeDetail"></div></div>
       <div id="hudTimer" class="hud-timer">30</div>
     </div>
     <div class="hud-scores">
@@ -584,7 +600,7 @@
         <span id="hudScore" class="hud-value">0</span>
       </div>
       <div id="arenaPhase" class="hud-score-group arena-phase" role="note">
-        <span id="arenaPhaseLabel" class="hud-label">Faktor</span>
+        <span id="arenaPhaseLabel" class="hud-label" aria-live="polite">Faktor</span>
         <span id="hudMultiplier" class="hud-multiplier">x1</span>
         <span class="arena-phase-meter" aria-hidden="true"><i></i></span>
       </div>
@@ -635,20 +651,18 @@
   <button type="button" class="corner-shape ultra-only" data-dir="sse" data-i18n-aria="direction_sse" aria-label="Süd-Südost"></button>
 
   <!-- Center shape -->
-  <div id="modeDetail" aria-hidden="true"></div>
-  <p id="deckInstruction" class="deck-instruction"></p>
   <button type="button" id="centerPlatform" class="center-platform" data-i18n-aria="center_stimulus" aria-label="Zu sortierendes Element">
     <span id="centerShape" class="center-shape"></span>
   </button>
 
   <!-- Countdown -->
-  <div id="countdownOverlay" class="countdown-overlay" role="alert" aria-live="assertive">
+  <div id="countdownOverlay" class="countdown-overlay" role="dialog" aria-modal="true" aria-labelledby="countdownTitle" aria-describedby="countdownGuide" hidden inert>
     <div class="round-marquee">
       <div class="round-porthole" aria-hidden="true"></div>
       <div class="round-slate">
         <div><small id="countdownWorld"></small><strong id="countdownTitle"></strong></div>
-        <span id="countdownNum" class="countdown-num">3</span>
-        <p class="round-count-guide"></p>
+        <span id="countdownNum" class="countdown-num" role="timer" aria-live="polite" aria-atomic="true">3</span>
+        <p id="countdownGuide" class="round-count-guide"></p>
       </div>
     </div>
   </div>
@@ -693,6 +707,8 @@
       <div class="ticket-total"><strong id="resScore" class="results-score-num">0</strong> <span class="results-score-label" data-i18n="score">Punkte</span></div>
       </header>
       <p id="resSummary" class="results-summary"></p>
+      <p id="resSaveStatus" class="results-summary" role="status" hidden></p>
+      <button id="btnRetryRoundSave" class="btn btn-primary" type="button" hidden></button>
       <p id="resHighlight" class="results-summary" hidden></p>
     <div id="resMilestone" class="results-milestone" role="status" hidden></div>
 

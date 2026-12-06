@@ -5,14 +5,17 @@
 #home[data-world-family="reflex"],.catalog-cover[data-family="reflex"]{--paper:#283951}
 #home .hero-backdrop{display:none}
 #home .hero-zone{flex:0 0 auto;gap:5px}
-#home .mode-browser-bar{gap:6px;justify-content:flex-start;padding:5px 0}
+#home .mode-browser-bar{gap:6px;justify-content:flex-start;flex-wrap:wrap;padding:5px 0}
 #home #catalogHub{margin-right:auto;border:0;padding-inline:0;background:none}
 #home .mode-browser-bar .btn-mode-browser{gap:5px}
 #home .hero-slider{
-  width:min(100%,1080px);margin:0;min-height:0;flex:none;border-radius:6px;
+  width:min(100%,1080px);margin:0;min-height:0;flex:none;border-radius:6px;overflow:clip;
   background:linear-gradient(88deg,var(--paper) 6%,color-mix(in srgb,var(--paper) 88%,transparent) 49%,transparent 95%),var(--room) center 48%/cover,var(--paper)
 }
 #home .hero-slider::before{display:none}
+/* Paging animates one card across. Catalog jumps must land before the chosen
+   action receives focus; only the outer page should scroll to that action. */
+#home .hero-slider:not([data-paging]) .hero-slide{transition:none}
 #home .hero-slide,#home .hero-slide-locked{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,32%);grid-template-rows:auto;
   align-content:center;justify-items:start;align-items:center;text-align:start;gap:6px 12px;
@@ -41,6 +44,7 @@
 #home .home-bottom-sheet{display:flex;max-height:none;overflow:visible;background:var(--bg);padding-block:16px;gap:9px}
 #home #catalogDailyHeading,#home .today-actions,#home .prism-entry-row{width:min(100%,920px);margin:0 auto}
 #catalogDailyHeading{font:600 1.45rem/1.2 var(--font-display);letter-spacing:-.04em;scroll-margin-block:12px}
+#catalogDailyHeading:focus-visible{outline:2px solid var(--primary-glow);outline-offset:2px}
 #home .today-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));align-items:stretch}
 #home .today-actions :is(.daily-card,.wheel-card){
   border:0;border-radius:6px;justify-content:space-between;align-items:stretch;gap:5px;padding:14px;color:#fff3df;
@@ -56,9 +60,14 @@
 #home .today-actions .daily-card.daily-done .btn-daily-cta{display:block;text-align:left;min-height:0;color:#ffdfa1;opacity:1}
 #home .daily-done .btn-daily-cta::after{display:none}
 #home .today-actions .daily-timer{font:.83rem/1.35 var(--font-display);color:#fff}
-#home .prism-entry-row{margin-top:8px}
-#home .footer-nav{width:min(calc(100% - 2 * var(--phone-gutter)),920px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.25rem),1fr));padding:4px}
-#home .footer-label{white-space:normal;overflow-wrap:anywhere}
+#home .prism-entry-row{margin-top:8px;flex-wrap:wrap;container-type:inline-size}
+#home .prism-entry-arrow{line-height:1;font-size:min(1.5rem,36px)}
+/* Give the map its own row before enlarged labels squeeze the garden title
+   under its arrow or force individual letters of “World map” to wrap. */
+@container (max-width:22rem){
+  #home .prism-entry-row .prism-entry{flex:auto;width:100%;border-radius:8px}
+  #home .prism-map-link{max-width:none;width:100%;min-height:44px;border-radius:8px;overflow-wrap:normal}
+}
 
 /* A small illustrated index uses the exact stage materials even on a short phone. */
 #modePicker .mode-picker-header{padding:12px 16px;background:var(--surface)}
@@ -175,8 +184,7 @@
 #hub .hub-entry[data-action=today]{width:100%;margin-top:8px}
 #hub .hub-duration{border-radius:3px;padding:3px 5px;background:#131b27de;font-size:.76rem}
 @media(max-width:355px){
-  #home .footer-nav,#leaderboard #lbFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #home .footer-item{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;padding-inline:8px}
+  #leaderboard #lbFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(forced-colors:active){
   #home .hero-slider,#modePicker .mode-choice,#home .daily-card,#home .wheel-card,.catalog-cover{background:Canvas;border:1px solid CanvasText}

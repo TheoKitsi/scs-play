@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 const tokenCss = readFileSync(new URL('../css/partials/01-tokens.css', import.meta.url), 'utf8');
 const themeCss = readFileSync(new URL('../css/partials/09-extensions.css', import.meta.url), 'utf8');
 const prismCss = readFileSync(new URL('../css/prism.css', import.meta.url), 'utf8');
+const dockCss = readFileSync(new URL('../css/navigation-finish.css', import.meta.url), 'utf8');
 function cssColor(css, name, fallback) {
   const match = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6}|#[0-9a-f]{3})(?=[;\\s])`, 'i'));
   if (match) return match[1];
@@ -118,6 +119,10 @@ const LIGHT = {
 // type: 'text' (normal ≥4.5), 'largeText' (≥3), 'ui' (≥3), 'enhanced' (≥7)
 
 const checks = [
+  // Test the fully tinted end of each selected key; its other end uses --text.
+  ...[...dockCss.matchAll(/--dock-facet:(#[0-9a-f]{6})/gi)].flatMap(([, facet]) =>
+    [DARK, LIGHT].map(theme => ({ label: `Current navigation key: ${facet}`, fg: theme.bg,
+      bg: compositeRgba(facet, 0.35, theme.text), min: 4.5, type: 'text' }))),
   ...['#1c3040','#111f30'].map(bg => ({ label: `Prism console: supporting text on ${bg}`, fg: cssColor(prismCss, 'pw-muted'), bg, min: 4.5, type: 'text' })),
   ...[['Twilight caption','#d3c8cc','#514051'],['Twilight launch','#332634','#ffdcaa'],['Quick colours caption','#e0d0d4','#302e41']]
     .map(([label,fg,bg]) => ({ label, fg, bg, min: 4.5, type: 'text' })),
@@ -267,16 +272,20 @@ const channel = Math.ceil(255 * Number(ceiling[1]) ** (1 / 2.2)).toString(16).pa
 checks.push({ label: '3D chassis: task label at the actual LDR exposure ceiling', fg: DARK.text, bg: `#${channel.repeat(3)}`, min: 4.5, type: 'text' });
 
 // Exact Stroop ink must not sit directly on a moving specular highlight. Its
-// opaque neutral plate protects both the ordinary and accessible inks.
+// opaque neutral plate protects the same literal inks with or without patterns.
 const configSource = readFileSync(new URL('../js/config.js', import.meta.url), 'utf8');
+const sortCss = readFileSync(new URL('../css/detail-sort.css', import.meta.url), 'utf8');
+const outline = sortCss.match(/\[data-material-face\] > \* \{\s*stroke:\s*(#[\da-f]{6})/i)?.[1];
+if (!outline) throw new Error('Missing visible outer edge on shape silhouettes');
+// The measured charcoal backing of the formerly indistinct blue answer.
+checks.push({ label: 'Formen: silhouette edge on the blue key backing', fg: outline, bg: '#525152', min: 3, type: 'ui' });
 const inkBlock = configSource.match(/STROOP_COLORS_4:\s*\[([\s\S]*?)\]/)?.[1];
 const inks = [...(inkBlock || '').matchAll(/hex:'(#[0-9a-f]{6})'/gi)].map(match => match[1]);
 if (inks.length !== 4) throw new Error('Missing canonical Stroop ink palette');
 const detailCss = readFileSync(new URL('../css/detail-focus.css',import.meta.url),'utf8');
 const matte = detailCss.match(/#centerShape \.stroop-display\s*\{[^}]*background:\s*(#[\da-f]{6})/i)?.[1];
 if (!matte) throw new Error('Missing Stroop matte');
-const altInks = configSource.match(/colorblind:\s*\[([^\]]+)/)?.[1].match(/#[\da-f]{6}/gi).slice(0,4);
-for (const ink of [...inks,...altInks]) {
+for (const ink of inks) {
   checks.push({ label: `Stroop: exact ink ${ink} on the matte`, fg: ink, bg: matte, min: 3, type: 'text' });
 }
 

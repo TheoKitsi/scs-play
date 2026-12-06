@@ -9,6 +9,7 @@ import { applyTheme } from '../services/ThemeService.js';
 import { EngagementTracker }   from '../helpers/engagementTracker.js';
 import app                     from '../appState.js';
 import { applyMotionPreference } from '../helpers/perfMode.js';
+import { appDialog } from '../helpers/appDialog.js';
 
 export function applyLoadedSave() {
   const { save, audio } = app;
@@ -36,7 +37,7 @@ export function applyLoadedSave() {
 }
 
 export async function boot(showHome, showAuth, showGarden) {
-  const { save, auth, audio } = app;
+  const { save, auth } = app;
 
   showScreen('boot', app);
   $$('[data-brand-scene]').forEach(el => {
@@ -51,15 +52,16 @@ export async function boot(showHome, showAuth, showGarden) {
   setProgress(20);
   try { await auth.init(); } catch {}
   const arcadeEntry = new URL(location.href).searchParams.get('view') === 'arcade';
+  let storageUnavailable = false;
   if (!arcadeEntry && !auth.user && !auth.fbReady) {
-    try { auth.signInAsGuest(); } catch { /* Local play can still start without persistent storage. */ }
+    try { auth.signInAsGuest(); } catch { storageUnavailable = true; }
   }
   setText('#bootStatus', t('boot_audio'));
   setProgress(40);
 
   setText('#bootStatus', t('boot_sync'));
   setProgress(60);
-  try { await save.load(); } catch {}
+  try { await save.load(); } catch { storageUnavailable = true; }
   setProgress(80);
 
   applyLoadedSave();
@@ -70,17 +72,11 @@ export async function boot(showHome, showAuth, showGarden) {
     const icons = CONFIG.AVATAR_ICONS;
     const randomIcon = icons[Math.floor(Math.random() * icons.length)];
     const randomCI = Math.floor(Math.random() * CONFIG.AVATAR_COLORS_INDICES.length);
-    await save.setAvatar(randomIcon, randomCI);
+    try { await save.setAvatar(randomIcon, randomCI); } catch { storageUnavailable = true; }
   }
 
   setProgress(100);
   setText('#bootStatus', t('boot_ready'));
-  if (typeof audio.bootJingle === 'function') audio.bootJingle();
-
-  /* The APK already serves offline assets and updates them as a unit. */
-  if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
 
   /* Ready means ready: no decorative minimum wait before the next screen. */
   if (!arcadeEntry && (auth.user || !auth.fbReady)) {
@@ -90,4 +86,9 @@ export async function boot(showHome, showAuth, showGarden) {
   } else {
     showAuth();
   }
+  // Give the first screen's modules priority over downloading the offline library.
+  if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  if (storageUnavailable) await appDialog({ title: t('session_storage_title'), message: t('session_storage_help') });
 }

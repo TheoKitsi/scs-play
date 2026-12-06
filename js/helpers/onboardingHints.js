@@ -31,7 +31,7 @@ function markShown(id) {
   if (!app.save?.data) return;
   if (!app.save.data.hintsShown) app.save.data.hintsShown = {};
   app.save.data.hintsShown[id] = true;
-  app.save.save();
+  app.save.save().catch(() => {}); // The dismissed hint remains dismissed this session.
 }
 
 function createOverlay() {

@@ -6,10 +6,12 @@
    ═══════════════════════════════════════ */
 import { CONFIG } from './config.js';
 import { challengeDay, recordRuleset } from './game/roundRules.js';
-import { getLanguage } from './i18n.js';
+import { getLanguage, t } from './i18n.js';
 import { isModeUnlocked as isModeUnlockedByData } from './helpers/modeUnlockHelper.js';
 import { ensureProgression, getRoundRewards, isQualifiedRound, recordRoundProgress, DAILY_REWARD } from './services/ProgressionService.js';
 import { ModeMastery } from './game/ModeMastery.js';
+import { mergeLocalSave, SaveConflict, withLocalSaveLock } from './services/LocalSaveCommit.js';
+import { showStatusToast } from './services/EffectsService.js';
 import {
   ensureAchStats, updateAchStats, checkAllAchievements,
   migrateOldAchievements, getAchById
@@ -17,6 +19,11 @@ import {
 
 const LEGACY_KEY = 'scs_save';
 const KEY_PREFIX = 'scs_save:';
+
+function readLocalSource(key) {
+  const raw = localStorage.getItem(key);
+  return raw !== null ? { key, raw } : { key: LEGACY_KEY, raw: localStorage.getItem(LEGACY_KEY) };
+}
 
 function defaults() {
   return {
@@ -137,6 +144,8 @@ export class SaveService {
     this._activeScope = null;
     this._activeKey = null;
     this._batchDepth = 0;
+    this._writes = Promise.resolve();
+    this._generation = 0;
   }
 
   _scope() {
@@ -150,17 +159,35 @@ export class SaveService {
   async load() {
     const scope = this._scope();
     const key = this._key(scope);
+    const generation = ++this._generation;
+    this._loaded = false;
+    this._mustReload = false;
+    this._refreshBeforeBatch = false;
+    this._lastRaw = null;
+    this._pendingLegacyRaw = null;
     this._activeScope = scope;
     this._activeKey = key;
     this.data = defaults();
     try {
-      let raw = localStorage.getItem(key);
-      const legacy = localStorage.getItem(LEGACY_KEY);
-      if (!raw && legacy) {
-        localStorage.setItem(key, legacy);
-        raw = legacy;
-        localStorage.removeItem(LEGACY_KEY);
+      let source = readLocalSource(key);
+      if (source.key === LEGACY_KEY) {
+        try {
+          source = await withLocalSaveLock(() => {
+            const latest = readLocalSource(key);
+            if (latest.key === key || latest.raw === null || generation !== this._generation) return latest;
+            localStorage.setItem(key, latest.raw);
+            localStorage.removeItem(LEGACY_KEY);
+            return { key, raw: latest.raw };
+          });
+        } catch {
+          // A full store can still be read. Another tab may already have
+          // migrated it by the time the failed lock/write returns.
+          source = readLocalSource(key);
+        }
+        if (generation !== this._generation) return this.data;
       }
+      const { raw } = source;
+      this._lastRaw = raw;
       if (raw) {
         const parsed = JSON.parse(raw);
         this.data = { ...defaults(), ...parsed, settings: { ...defaults().settings, ...(parsed.settings || {}) } };
@@ -195,6 +222,7 @@ export class SaveService {
         if (!this.data.modeMastery) this.data.modeMastery = {};
         /* v12: recalc level with new thresholds */
         this.data.level = this._calcLevel(this.data.totalXP);
+        if (source.key === LEGACY_KEY) this._pendingLegacyRaw = raw;
       }
     } catch { /* ignore corrupt data */ }
 
@@ -202,7 +230,7 @@ export class SaveService {
     if (scope !== 'guest') {
       try {
         const cloud = await this.auth.cloudLoad('saves');
-        if (this._scope() !== scope) return this.data;
+        if (this._scope() !== scope || generation !== this._generation) return this.data;
         if (cloud) {
           const local = this.data;
           this.data = {
@@ -271,12 +299,14 @@ export class SaveService {
         }
       } catch {}
     }
+    if (generation !== this._generation) return this.data;
     /* v20: Achievement system migration & achStats init */
     migrateOldAchievements(this.data);
     ensureAchStats(this.data);
     ensureProgression(this.data);
     new ModeMastery(this).migrateRanks();
 
+    this._baseline = JSON.stringify(this.data);
     this._loaded = true;
     return this.data;
   }
@@ -290,56 +320,117 @@ export class SaveService {
     return [...map.values()].sort((x, y) => y.score - x.score).slice(0, 50);
   }
 
-  async save() {
-    if (this._batchDepth > 0) return true;
-    if (!this._activeKey || this._scope() !== this._activeScope) return false;
-    localStorage.setItem(this._activeKey, JSON.stringify(this.data));
+  _queueWrite(operation, requireActive = false) {
+    const generation = this._generation;
+    const write = this._writes.then(() => {
+      if (this._mustReload) throw new SaveConflict();
+      if (!this._loaded || generation !== this._generation || this._scope() !== this._activeScope) {
+        if (requireActive) throw new Error('No active save profile');
+        return false;
+      }
+      return operation(generation);
+    }).catch(error => {
+      if (error instanceof SaveConflict) this._showSyncToast('save_conflict');
+      throw error;
+    });
+    this._writes = write.catch(() => {});
+    return write;
+  }
+
+  _mergeLatest(raw) {
+    if (raw === this._lastRaw) return this.data;
+    if (!raw) throw new SaveConflict();
+    return mergeLocalSave(JSON.parse(this._baseline), this.data, JSON.parse(raw));
+  }
+
+  _currentSource() {
+    const source = readLocalSource(this._activeKey);
+    // Only the exact legacy snapshot we loaded can be promoted. A replaced
+    // or removed source may belong to a different profile.
+    if (source.key === LEGACY_KEY && source.raw !== this._pendingLegacyRaw) throw new SaveConflict();
+    return source;
+  }
+
+  async _commit(generation) {
+    const committed = await withLocalSaveLock(() => {
+      if (generation !== this._generation || this._scope() !== this._activeScope) return false;
+      const source = this._currentSource();
+      const next = this._mergeLatest(source.raw);
+      const serialized = JSON.stringify(next);
+      localStorage.setItem(this._activeKey, serialized);
+      if (source.key === LEGACY_KEY && source.raw !== null) localStorage.removeItem(LEGACY_KEY);
+      this._pendingLegacyRaw = null;
+      this._lastRaw = this._baseline = serialized;
+      this.data = next;
+      return true;
+    });
+    if (!committed || generation !== this._generation || this._scope() !== this._activeScope) return false;
     if (this._activeScope !== 'guest') {
-      try { await this.auth.cloudSave('saves', this.data); } catch (e) {
+      try { await this.auth.cloudSave('saves', JSON.parse(this._lastRaw)); } catch (e) {
         this._showSyncToast();
       }
     }
     return true;
   }
 
-  /* Completed-round mutations commit together, including goals and receipts. */
-  async withBatch(callback) {
-    const outer = this._batchDepth === 0;
-    const snapshot = outer ? JSON.parse(JSON.stringify(this.data)) : null;
-    this._batchDepth++;
-    try {
-      const result = await callback();
-      this._batchDepth--;
-      if (outer) await this.save();
-      return result;
-    } catch (error) {
-      if (this._batchDepth > 0) this._batchDepth--;
-      if (outer) this.data = snapshot;
-      throw error;
-    }
+  async save() {
+    if (this._batchDepth > 0) return true;
+    return this._queueWrite(generation => this._commit(generation));
   }
 
-  _showSyncToast() {
-    let c = document.getElementById('toastContainer');
-    if (!c) {
-      c = document.createElement('div');
-      c.id = 'toastContainer';
-      c.className = 'toast-container';
-      c.setAttribute('role', 'status');
-      c.setAttribute('aria-live', 'polite');
-      document.body.appendChild(c);
-    }
-    const el = document.createElement('div');
-    el.className = 'achievement-toast cat-special';
-    el.style.animationDuration = '5000ms';
-    el.innerHTML = `<span class="toast-icon"><svg class="ui-icon" viewBox="0 0 24 24"><use href="#icon-close"></use></svg></span><span class="toast-text">${this._t('sync_failed')}</span>`;
-    c.appendChild(el);
-    while (c.children.length > 3) c.removeChild(c.firstChild);
-    el.addEventListener('animationend', () => { if (el.parentNode) el.remove(); });
+  /* Completed-round mutations commit together, including goals and receipts. */
+  async withBatch(callback) {
+    if (this._batchDepth) return callback();
+    return this._queueWrite(async generation => {
+      // An explicit retry reruns the game's eligibility/best-record logic on
+      // current progress. Never replay a failed reward callback automatically.
+      if (this._refreshBeforeBatch) {
+        const { raw } = this._currentSource();
+        if (raw !== this._lastRaw) {
+          this.data = this._mergeLatest(raw);
+          this._baseline = this._lastRaw = raw;
+        }
+        this._refreshBeforeBatch = false;
+      }
+      const snapshot = JSON.parse(JSON.stringify(this.data));
+      let staged;
+      try {
+        this._batchDepth++;
+        let result;
+        try { result = await callback(); } finally { this._batchDepth--; }
+        staged = JSON.stringify(this.data);
+        if (!await this._commit(generation)) throw new Error('Save profile changed');
+        return result;
+      } catch (error) {
+        if (generation === this._generation) {
+          this._refreshBeforeBatch = true;
+          const current = this.data;
+          this.data = snapshot;
+          // A preference/other ordinary mutation can arrive while awaiting the
+          // cross-tab lock. Roll back the failed batch, not that later edit.
+          if (staged && staged !== JSON.stringify(current)) {
+            try { this.data = mergeLocalSave(JSON.parse(staged), current, snapshot); }
+            catch {
+              this._mustReload = true;
+              error = new SaveConflict();
+            }
+          }
+        }
+        throw error;
+      }
+    }, true);
+  }
+
+  _showSyncToast(key = 'sync_failed') {
+    if (globalThis.document?.body) showStatusToast(this._t(key));
   }
 
   _t(key) {
-    const msgs = { sync_failed: navigator.language?.startsWith('de') ? 'Cloud-Sync fehlgeschlagen – lokal gespeichert' : 'Cloud sync failed – saved locally' };
+    const de = getLanguage() === 'de';
+    const msgs = {
+      sync_failed: de ? 'Cloud-Sync fehlgeschlagen – lokal gespeichert' : 'Cloud sync failed – saved locally',
+      save_conflict: de ? 'Ein anderer Tab hat gespeichert. Änderung nicht gespeichert. Bitte erneut versuchen oder neu laden.' : 'Another tab saved changes. Your change was not saved. Try again or reload.',
+    };
     return msgs[key] || key;
   }
 
@@ -561,6 +652,15 @@ export class SaveService {
   /* ─── Settings ─── */
   getSetting(key) { return this.data.settings[key]; }
   async setSetting(key, val) { this.data.settings[key] = val; await this.save(); }
+
+  // Menu navigation can continue with an in-session choice after a failed
+  // write. Settings with an explicit retry still use the rejecting setSetting.
+  async rememberSetting(key, val) {
+    try { await this.setSetting(key, val); }
+    catch (error) {
+      if (!(error instanceof SaveConflict) && globalThis.document?.body) showStatusToast(t('settings_save_error'));
+    }
+  }
 
   /* ─── Mode instruction view tracking ─── */
   getInstructionViews(mode) { return (this.data.instructionViews || {})[mode] || 0; }

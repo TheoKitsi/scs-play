@@ -12,7 +12,6 @@ const app = {
   game:    null,
   effects: null,
   swipe:   null,
-  bodyFx:  null,
   engagement: null,
 
   /* ─── UI / navigation ─── */

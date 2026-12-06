@@ -138,6 +138,9 @@ export class GameEngine {
     this._seqRound = 0;
     this._seqPattern = [];
     this._seqInputIndex = 0;
+    this._seqWatchIndex = -1;
+    this._seqRetry = false;
+    this._seqReplayPending = false;
     this._seqPhase = 'idle'; // 'idle' | 'watch' | 'go'
     this._seqFlashTimeouts = [];
     clearTimeout(this._seqInputTimeout);
@@ -341,26 +344,13 @@ export class GameEngine {
     if (this.isMemoMode) {
       this._memoRevealCount = 0;
       this._memoCorrectSinceReveal = 0;
-      const previewMs = CONFIG.MEMO_PREVIEW_MS;
-      this._memoPhase = 'initialPreview';
-      this._memoPhaseStartedAt = Date.now();
-      this._memoPhaseRemainingMs = previewMs;
-      if (this.onMemoPreview) this.onMemoPreview(this.cornerMap, previewMs);
-      this._memoPreviewTimeout = setTimeout(() => {
-        if (!this.running || this.paused) return;
-        this._memoPhase = 'playing';
-        this._memoPhaseRemainingMs = 0;
-        if (this.onMemoCover) this.onMemoCover();
-        if (!this.practice && dur > 0) this._startTimer();
-        this._startElapsedTimer();
-        this._scheduleSpawn(600);
-      }, previewMs);
+      this._showMemoPreview('initialPreview', CONFIG.MEMO_PREVIEW_MS, 600);
       return this.cornerMap;
     }
 
     if (!this.practice && dur > 0) this._startTimer();
     this._startElapsedTimer();
-    this._scheduleSpawn(600);
+    this._startTask();
     return this.cornerMap;
   }
 
@@ -441,18 +431,9 @@ export class GameEngine {
 
     /* ── STROOP: corners show color swatches ── */
     if (this.mode === 'stroop') {
-      const lang = this._lang || 'de';
       const pool = dirs.length <= 4 ? CONFIG.STROOP_COLORS_4 : CONFIG.STROOP_COLORS_8;
-      const colors = pool.slice(0, dirs.length);
       this.cornerMap = {};
-      dirs.forEach((d, i) => {
-        const c = colors[i];
-        this.cornerMap[d] = {
-          display: c[`name_${lang}`] || c.name_en,
-          value: c.hex, type: 'stroop',
-          color: c.hex, ...colorblindMetadata(i), colorIndex: i
-        };
-      });
+      this._assignStroopCorners(pool);
       return;
     }
 
@@ -591,10 +572,12 @@ export class GameEngine {
       this._feverStartedAt = performance.now();
       this._feverTimeout = setTimeout(() => this._endFever(), this._feverRemainingMs);
     }
-    /* Sequenz: restart current round from scratch if interrupted during watch */
+    /* A practice step stays available to read, including the last one before recall. */
     if (this.isSequenzMode) {
-      this._seqPhase = 'idle';
-      this._scheduleSequenzRound(600);
+      if (!this.practice || this._seqPhase === 'idle') {
+        this._scheduleSequenzRound(600, this._seqPhase !== 'idle' || this._seqReplayPending);
+        this._seqPhase = 'idle';
+      }
       return;
     }
     /* Restart countdown tick if we have an active timer */
@@ -630,22 +613,7 @@ export class GameEngine {
       const previewMs = wasInitialPreview
         ? this._memoPhaseRemainingMs
         : Math.max(250, this._memoPhaseRemainingMs || CONFIG.MEMO_PREVIEW_MIN_MS);
-      this._memoPhaseStartedAt = Date.now();
-      this._memoPhaseRemainingMs = previewMs;
-      if (wasInitialPreview && this.onMemoPreview) this.onMemoPreview(this.cornerMap, previewMs);
-      else if (this.onMemoReveal) this.onMemoReveal(this.cornerMap, previewMs);
-      this._memoPreviewTimeout = setTimeout(() => {
-        if (!this.running || this.paused) return;
-        this._memoPhase = 'playing';
-        this._memoPhaseRemainingMs = 0;
-        if (this.onMemoCover) this.onMemoCover();
-        this.currentShape = null;
-        if (wasInitialPreview) {
-          if (!this.practice && this._getDuration() > 0) this._startTimer();
-          this._startElapsedTimer();
-        }
-        this._scheduleSpawn(400);
-      }, previewMs);
+      this._showMemoPreview(this._memoPhase, previewMs, 400);
       return;
     }
     if (this._shuffleInProgress) {
@@ -684,8 +652,14 @@ export class GameEngine {
     this._gameOverFinalized = false;
     this._startTimer();
     this._startElapsedTimer();
-    this._scheduleSpawn(600);
+    this._startTask();
     return true;
+  }
+
+  _startTask() {
+    // The calculator opens on a real equation as soon as the countdown ends.
+    if (this.mode === 'mathe') this._spawnMath();
+    else this._scheduleSpawn(600);
   }
 
   _scheduleSpawn(delay) {
@@ -779,91 +753,87 @@ export class GameEngine {
   }
 
   _generateEquation(phase) {
-    const op = phase.ops[Math.floor(this.rng() * phase.ops.length)];
+    let op = phase.ops[Math.floor(this.rng() * phase.ops.length)];
     let a, b, answer;
     switch (op) {
       case '+':
         a = randomIntInclusive(phase.min, phase.max, this.rng);
         b = randomIntInclusive(phase.min, phase.max, this.rng);
         answer = a + b;
-        return { equation: `${a} + ${b}`, answer };
+        break;
       case '\u2212':
         a = randomIntInclusive(phase.min + 1, phase.max, this.rng);
         b = randomIntInclusive(phase.min, a - 1, this.rng);
         answer = a - b;
-        return { equation: `${a} \u2212 ${b}`, answer };
+        break;
       case '\u00D7': {
         const mMax = phase.multMax || phase.max;
         a = Math.floor(this.rng() * (mMax - 1)) + 2;
         b = Math.floor(this.rng() * (mMax - 1)) + 2;
         answer = a * b;
-        return { equation: `${a} \u00D7 ${b}`, answer };
+        break;
       }
       case '\u00F7': {
         const dMax = phase.divMax || phase.max;
         b = Math.floor(this.rng() * (dMax - 1)) + 2;
         answer = Math.floor(this.rng() * (dMax - 1)) + 2;
         a = b * answer;
-        return { equation: `${a} \u00F7 ${b}`, answer };
+        break;
       }
       default:
+        op = '+';
         a = Math.floor(this.rng() * 10) + 1;
         b = Math.floor(this.rng() * 10) + 1;
         answer = a + b;
-        return { equation: `${a} + ${b}`, answer };
     }
+    return { equation: `${a} ${op} ${b}`, answer, a, op, b };
   }
 
-  _generateDistractors(correct, count) {
-    const set = new Set();
-    const tryAdd = v => { if (v > 0 && v !== correct && !set.has(v)) set.add(v); };
-
-    // Phase 1: Plausible distractors — digit swap, +/-1, +/-2, common math errors
-    if (correct > 10) {
-      const str = String(correct);
-      if (str.length === 2 && str[0] !== str[1]) {
-        tryAdd(parseInt(str[1] + str[0], 10));
-      }
-    }
-    tryAdd(correct + 1);
-    tryAdd(correct - 1);
-    tryAdd(correct + 2);
-    tryAdd(correct - 2);
-    if (correct > 10) { tryAdd(correct + 10); tryAdd(correct - 10); }
-    tryAdd(correct + 5);
-    tryAdd(correct - 5);
-
-    // Phase 2: Evenly-spaced offsets to fill remaining slots
-    if (set.size < count) {
-      const range = Math.max(10, Math.ceil(correct * 0.3));
-      for (let i = 1; set.size < count && i <= range; i++) {
-        tryAdd(correct + i * 3);
-        if (set.size < count) tryAdd(correct - i * 3);
-      }
+  _generateDistractors(correct, count, { a, op, b } = {}) {
+    const candidates = new Set();
+    switch (op) {
+      case '+':
+        candidates.add(Math.abs(a - b));
+        if (a % 10 + b % 10 >= 10) candidates.add(correct - 10); // missed carry
+        break;
+      case '−':
+        candidates.add(a + b);
+        if (a % 10 < b % 10) candidates.add(correct + 10); // missed borrowing
+        break;
+      case '×':
+        candidates.add(a + b);
+        for (const step of [a, b]) {
+          candidates.add(correct - step);
+          candidates.add(correct + step);
+        }
+        break;
+      case '÷':
+        candidates.add(b); // confused divisor and quotient
+        candidates.add(a / (b + 1));
+        candidates.add(a / (b - 1));
+        break;
     }
 
-    // Phase 3: Sequential fallback — guaranteed to fill
-    for (let i = 1; set.size < count; i++) {
-      tryAdd(correct + i);
-      if (set.size < count) tryAdd(Math.max(1, correct - i));
+    // Counting slips also provide enough choices on each feasible side, even for 1 or 2.
+    for (let step = 1; step <= count + 1; step++) {
+      candidates.add(correct - step);
+      candidates.add(correct + step);
     }
-
-    // Shuffle and return exactly count distractors
-    const arr = [...set].slice(0, count);
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
+    const pool = shuffle([...candidates].filter(n => Number.isInteger(n) && n > 0), this.rng);
+    const lowerCount = randomIntInclusive(0, Math.min(correct - 1, count), this.rng);
+    const lower = pool.filter(n => n < correct).slice(0, lowerCount);
+    const higher = pool.filter(n => n > correct).slice(0, count - lowerCount);
+    return shuffle([...lower, ...higher], this.rng);
   }
 
   _spawnMath() {
     const dirs = this.directions;
     const phase = this._getMathPhase();
-    const { equation, answer } = this._generateEquation(phase);
+    const problem = this._generateEquation(phase);
+    const { equation, answer } = problem;
     const correctIdx = Math.floor(this.rng() * dirs.length);
     const correctDir = dirs[correctIdx];
-    const distractors = this._generateDistractors(answer, dirs.length - 1);
+    const distractors = this._generateDistractors(answer, dirs.length - 1, problem);
 
     let dIdx = 0;
     dirs.forEach((d, i) => {
@@ -1273,6 +1243,18 @@ export class GameEngine {
   }
 
   /* ═══ STROOP spawn ═══ */
+  _assignStroopCorners(colors) {
+    this.directions.forEach((dir, index) => {
+      const ink = colors[index];
+      // Recoloring ink would change the meaning of congruent trials.
+      this.cornerMap[dir] = {
+        type: 'stroop', display: ink[`name_${this._lang}`] || ink.name_en,
+        value: ink.hex, color: ink.hex, colorblind: ink.hex,
+        colorIndex: index, colorblindPattern: COLORBLIND_PATTERNS[index],
+      };
+    });
+  }
+
   _getStroopCongruentRate() {
     const curve = CONFIG.STROOP_CONGRUENT_CURVE || [];
     if (curve.length === 0) return CONFIG.STROOP_CONGRUENT_RATE ?? 0.2;
@@ -1328,8 +1310,9 @@ export class GameEngine {
       isCongruent: wordIdx === inkIdx,
       type: 'stroop',
       color: inkColor.hex,
-      ...colorblindMetadata(inkIdx),
-      inkColorblind: colorblindMetadata(inkIdx).colorblind,
+      wordColor: wordColor.hex,
+      colorblind: inkColor.hex,
+      colorblindPattern: this.cornerMap[correctDir].colorblindPattern,
       bonus
     };
     this.bonusType = bonus;
@@ -1397,10 +1380,11 @@ export class GameEngine {
     /* ── CHAOS-MATH: show equation, corners show numbers ── */
     if (rule === 'math') {
       const phase = { ops: ['+', '\u2212'], min: 1, max: 15 };
-      const { equation, answer } = this._generateEquation(phase);
+      const problem = this._generateEquation(phase);
+      const { equation, answer } = problem;
       const correctIdx = Math.floor(this.rng() * dirs.length);
       const correctDir = dirs[correctIdx];
-      const distractors = this._generateDistractors(answer, dirs.length - 1);
+      const distractors = this._generateDistractors(answer, dirs.length - 1, problem);
       let dIdx = 0;
       dirs.forEach((d, i) => {
         if (i === correctIdx) {
@@ -1437,14 +1421,7 @@ export class GameEngine {
       const lang = this._lang || 'de';
       const pool = CONFIG.STROOP_COLORS_4;
       const colors = pool.slice(0, dirs.length);
-      dirs.forEach((d, i) => {
-        const c = colors[i];
-        this.cornerMap[d] = {
-          display: c[`name_${lang}`] || c.name_en,
-          value: c.hex, type: 'stroop',
-          color: c.hex, ...colorblindMetadata(i), colorIndex: i
-        };
-      });
+      this._assignStroopCorners(colors);
       const inkIdx = Math.floor(this.rng() * colors.length);
       const inkColor = colors[inkIdx];
       const correctDir = dirs[inkIdx];
@@ -1462,8 +1439,9 @@ export class GameEngine {
       this.currentShape = {
         direction: correctDir, display: displayWord,
         inkColor: inkColor.hex, type: 'stroop', chaosRule: rule,
-        color: inkColor.hex, ...colorblindMetadata(inkIdx),
-        inkColorblind: colorblindMetadata(inkIdx).colorblind, bonus
+        wordColor: wordColor.hex, isCongruent: wordIdx === inkIdx,
+        color: inkColor.hex, colorblind: inkColor.hex,
+        colorblindPattern: this.cornerMap[correctDir].colorblindPattern, bonus
       };
       this.bonusType = bonus;
 
@@ -1682,38 +1660,23 @@ export class GameEngine {
             if (this.onWissenLevelUp) this.onWissenLevelUp(newLevel);
           }
         }
-
-        /* ── Memo: check if it's time for a corner re-reveal ── */
-        if (this.isMemoMode) {
-          this._memoCorrectSinceReveal++;
-          if (this._memoCorrectSinceReveal >= CONFIG.MEMO_REVEAL_EVERY) {
-            this._memoCorrectSinceReveal = 0;
-            this._memoRevealCount++;
-            /* Shuffle corner positions periodically to increase difficulty */
-            if (this._memoRevealCount % CONFIG.MEMO_SHUFFLE_AFTER === 0) {
-              this._shuffleCorners();
-            }
-            const previewMs = Math.max(
-              CONFIG.MEMO_PREVIEW_MIN_MS,
-              CONFIG.MEMO_PREVIEW_MS - this._memoRevealCount * CONFIG.MEMO_PREVIEW_SHRINK
-            );
-            this._memoPhase = 'reveal';
-            this._memoPhaseStartedAt = Date.now();
-            this._memoPhaseRemainingMs = previewMs;
-            if (this._timerWallStart && this.timer > 0) {
-              this._timerTarget += previewMs / 1000;
-            }
-            /* Pause spawning during reveal */
-            clearTimeout(this._spawnTimeout);
-            if (this.onMemoReveal) this.onMemoReveal(this.cornerMap, previewMs);
-            this._memoPreviewTimeout = setTimeout(() => {
-              if (!this.running || this.paused) return;
-              this._memoPhase = 'playing';
-              this._memoPhaseRemainingMs = 0;
-              if (this.onMemoCover) this.onMemoCover();
-              this._scheduleSpawn(400);
-            }, previewMs);
+      }
+      /* Both practice and scored rounds periodically show the mapping again. */
+      if (this.isMemoMode) {
+        this._memoCorrectSinceReveal++;
+        if (this._memoCorrectSinceReveal >= CONFIG.MEMO_REVEAL_EVERY) {
+          this._memoCorrectSinceReveal = 0;
+          this._memoRevealCount++;
+          if (this._memoRevealCount % CONFIG.MEMO_SHUFFLE_AFTER === 0) {
+            this._shuffleCorners();
           }
+          const previewMs = Math.max(
+            CONFIG.MEMO_PREVIEW_MIN_MS,
+            CONFIG.MEMO_PREVIEW_MS - this._memoRevealCount * CONFIG.MEMO_PREVIEW_SHRINK
+          );
+          if (this._timerWallStart && this.timer > 0) this._timerTarget += previewMs / 1000;
+          clearTimeout(this._spawnTimeout);
+          this._showMemoPreview('reveal', previewMs, 400);
         }
       }
       this.reactionTimes.push(reaction);
@@ -1959,6 +1922,34 @@ export class GameEngine {
     return result;
   }
 
+  _showMemoPreview(phase, duration, spawnDelay) {
+    this._memoPhase = phase;
+    this._memoPhaseStartedAt = Date.now();
+    this._memoPhaseRemainingMs = this.practice ? 0 : duration;
+    if (phase === 'initialPreview') this.onMemoPreview?.(this.cornerMap, this._memoPhaseRemainingMs);
+    else this.onMemoReveal?.(this.cornerMap, this._memoPhaseRemainingMs);
+    if (!this.practice) this._memoPreviewTimeout = setTimeout(() => this._coverMemo(spawnDelay), duration);
+  }
+
+  coverMemoPractice() {
+    if (this.practice) this._coverMemo(400);
+  }
+
+  _coverMemo(spawnDelay) {
+    if (!this.isMemoMode || !this.running || this.paused || !['initialPreview', 'reveal'].includes(this._memoPhase)) return;
+    const initial = this._memoPhase === 'initialPreview';
+    this._memoPhase = 'playing';
+    this._memoPhaseRemainingMs = 0;
+    this._memoPreviewTimeout = null;
+    this.currentShape = null;
+    this.onMemoCover?.();
+    if (initial) {
+      if (!this.practice && this._getDuration() > 0) this._startTimer();
+      this._startElapsedTimer();
+    }
+    this._scheduleSpawn(spawnDelay);
+  }
+
   /* ─── Sequenz (Simon Says) Mode ─── */
 
   _getSequenzFlashMs() {
@@ -1968,15 +1959,16 @@ export class GameEngine {
     return Math.max(min, base - Math.floor(this._seqRound / every) * (CONFIG.SEQUENZ_SPEED_STEP || 50));
   }
 
-  _scheduleSequenzRound(delay) {
+  _scheduleSequenzRound(delay, replay = false) {
+    this._seqReplayPending = replay;
     clearTimeout(this._seqStartTimeout);
     this._seqStartTimeout = setTimeout(() => {
       this._seqStartTimeout = null;
-      this._startSequenzRound();
+      this._startSequenzRound(replay);
     }, delay);
   }
 
-  _startSequenzRound() {
+  _startSequenzRound(replay = false) {
     if (!this.running || this.paused) return;
     const dirs = this.directions;
     const seqLen = Math.min(
@@ -1985,39 +1977,56 @@ export class GameEngine {
     );
 
     /* Generate random pattern */
-    this._seqPattern = [];
-    for (let i = 0; i < seqLen; i++) {
-      this._seqPattern.push(dirs[Math.floor(this.rng() * dirs.length)]);
+    if (!replay) {
+      this._seqPattern = Array.from({ length: seqLen }, () => dirs[Math.floor(this.rng() * dirs.length)]);
     }
     this._seqInputIndex = 0;
+    this._seqWatchIndex = -1;
     this._seqPhase = 'watch';
+    this._seqRetry = false;
 
     if (this.onSequenzRoundStart) this.onSequenzRoundStart(this._seqRound, seqLen);
+    if (this.practice) return;
 
     /* Flash each direction one by one */
     const flashMs = this._getSequenzFlashMs();
     const pauseMs = CONFIG.SEQUENZ_PAUSE_MS;
     this._seqFlashTimeouts = [];
 
-    this._seqPattern.forEach((dir, i) => {
+    this._seqPattern.forEach((_dir, i) => {
       const delay = (flashMs + pauseMs) * i + pauseMs;
       const t = setTimeout(() => {
-        if (!this.running || this.paused) return;
-        if (this.onSequenzFlash) this.onSequenzFlash(dir, i, seqLen, flashMs);
+        this._flashSequenzStep(i, flashMs);
       }, delay);
       this._seqFlashTimeouts.push(t);
     });
 
     /* After final flash, enter "go" phase */
     const totalDelay = (flashMs + pauseMs) * seqLen + (CONFIG.SEQUENZ_READY_DELAY || 400);
-    const readyT = setTimeout(() => {
-      if (!this.running || this.paused) return;
-      this._seqPhase = 'go';
-      this.lastSpawnTime = performance.now();
-      if (this.onSequenzReady) this.onSequenzReady(seqLen);
-      this._startSeqInputTimeout();
-    }, totalDelay);
+    const readyT = setTimeout(() => this._beginSequenzRecall(), totalDelay);
     this._seqFlashTimeouts.push(readyT);
+  }
+
+  advanceSequenzPractice() {
+    if (!this.practice || !this.running || this.paused || this._seqPhase !== 'watch') return;
+    const next = this._seqWatchIndex + 1;
+    if (next === this._seqPattern.length) this._beginSequenzRecall();
+    else this._flashSequenzStep(next, this._getSequenzFlashMs());
+  }
+
+  _flashSequenzStep(index, flashMs) {
+    if (!this.running || this.paused || this._seqPhase !== 'watch') return;
+    this._seqWatchIndex = index;
+    this.onSequenzFlash?.(this._seqPattern[index], index, this._seqPattern.length, flashMs);
+  }
+
+  _beginSequenzRecall() {
+    if (!this.running || this.paused || this._seqPhase !== 'watch') return;
+    this._seqPhase = 'go';
+    this._seqWatchIndex = -1;
+    this.lastSpawnTime = performance.now();
+    this.onSequenzReady?.(this._seqPattern.length);
+    this._startSeqInputTimeout();
   }
 
   _startSeqInputTimeout() {
@@ -2157,6 +2166,8 @@ export class GameEngine {
       if (this.onEndlessMiss) this.onEndlessMiss(this.endlessLives);
     }
 
+    this._seqPhase = 'idle';
+    this._seqRetry = direction === '__timeout__' ? 'timeout' : 'wrong';
     const fail = {
       correct: false, direction, expected, points: 0, reaction,
       streak: 0, multiplier: this.multiplier, score: this.score,
@@ -2167,8 +2178,7 @@ export class GameEngine {
     if (this.endlessLives <= 0) { this._endGame(); return fail; }
 
     /* Retry same round */
-    this._seqPhase = 'idle';
-    this._scheduleSequenzRound(1500);
+    this._scheduleSequenzRound(1500, true);
     return fail;
   }
 

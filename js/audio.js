@@ -198,6 +198,7 @@ export class AudioManager {
 
   _ensure() {
     if (this._pageHidden) return false;
+    if (globalThis.navigator?.userActivation?.hasBeenActive === false && this.ctx?.state !== 'running') return false;
     if (!this.ctx) {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Context) return false;
@@ -767,64 +768,6 @@ export class AudioManager {
     }, 1000);
   }
 
-  /**
-   * Boot / intro jingle — ascending 5-note motif
-   * followed by sustained pad chord and filtered noise shimmer.
-   */
-  bootJingle() {
-    if (!this.enabled) return;
-    if (!this._ensure()) return;
-
-    // Five rising notes: C5-E5-G5-B5-C6
-    const notes   = [523, 659, 784, 988, 1047];
-    const spacing = 90;
-
-    notes.forEach((f, i) => {
-      const isLast = i === notes.length - 1;
-      const dur = isLast ? 0.4 : 0.15;
-      const vol = isLast ? 0.13 : 0.1;
-      this._scheduleSfx(() => {
-        this._play(f, 'sine', dur, vol);
-        this._play(f * 2, 'sine', dur * 0.6, vol * 0.2);
-      }, i * spacing);
-    });
-
-    // Soft pad on final note
-    const padStart = (notes.length - 1) * spacing + 20;
-    this._scheduleSfx(() => {
-      this._play(523, 'triangle', 0.5, 0.04);
-      this._play(784, 'triangle', 0.5, 0.03);
-    }, padStart);
-
-    // Enhanced: sustained pad chord [262,330,392] with +/-3 detune
-    const chordDelay = notes.length * spacing + 80;
-    this._scheduleSfx(() => {
-      if (!this.enabled) return;
-      if (!this._ensure()) return;
-      const t = this.ctx.currentTime;
-
-      [262, 330, 392].forEach(f => {
-        for (const det of [-3, 3]) {
-          const osc = this.ctx.createOscillator();
-          const eg = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.value = f;
-          osc.detune.value = det;
-          eg.gain.setValueAtTime(0, t);
-          eg.gain.linearRampToValueAtTime(0.03, t + 0.08);
-          eg.gain.setValueAtTime(0.03, t + 0.7);
-          eg.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
-          osc.connect(eg).connect(this._sfxGain);
-          osc.start(t);
-          osc.stop(t + 1.05);
-        }
-      });
-
-      // Filtered noise shimmer burst (60ms, highpass 6kHz, vol 0.02)
-      this._playNoise(0.06, 0.02, 6000);
-    }, chordDelay);
-  }
-
   /** Screen transition — filtered noise whoosh with tonal sweep. */
   screenTransition() {
     if (!this.enabled) return;
@@ -1272,7 +1215,8 @@ export class AudioManager {
     const target = Math.max(0, Math.min(1, targetVolume));
     const startedAt = performance.now();
     this._musicFadeTimer = setInterval(() => {
-      const progress = Math.min(1, (performance.now() - startedAt) / durationMs);
+      const elapsed = performance.now() - startedAt;
+      const progress = elapsed < 0 || durationMs <= 0 ? 1 : Math.min(1, elapsed / durationMs);
       this._musicAudio.volume = startVolume + (target - startVolume) * progress;
       if (progress >= 1) {
         clearInterval(this._musicFadeTimer);
@@ -1487,6 +1431,21 @@ export class AudioManager {
     clearTimeout(this._musicEndTimer);
     this._musicRequested = true;
     if (!this.musicEnabled || this._pageHidden || this._musicRunning) return;
+    if (globalThis.navigator?.userActivation?.hasBeenActive === false) {
+      if (!this._musicActivation) {
+        this._musicActivation = new AbortController();
+        const resume = () => {
+          if (!navigator.userActivation.hasBeenActive) return;
+          this._musicActivation.abort();
+          this._musicActivation = null;
+          this.startMusic();
+        };
+        for (const type of ['pointerup', 'keydown', 'click']) {
+          document.addEventListener(type, resume, { signal: this._musicActivation.signal });
+        }
+      }
+      return;
+    }
     const synthReady = this._ensure();
     this._musicRunning = true;
     this._musicEpoch = this.ctx?.currentTime || 0;
@@ -1942,6 +1901,8 @@ export class AudioManager {
   }
 
   stopMusic({ preserveRequest = false } = {}) {
+    this._musicActivation?.abort();
+    this._musicActivation = null;
     clearTimeout(this._phaseTimer);
     this._phaseTimer = null;
     this._arenaPhase = this._requestedArenaPhase = 'calm';

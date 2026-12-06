@@ -11,12 +11,11 @@ import { updateXPBar }      from '../helpers/xpBarHelper.js';
 import { updateLivesDisplay } from '../helpers/livesDisplayHelper.js';
 import { maybeShowFeedback } from '../helpers/microFeedback.js';
 import { getKlassikInsights, getFormenInsights, getExpertInsights, getUltraInsights, getMatheInsights, getAlgebraInsights, getWorteInsights, getHauptstaedteInsights, getWissenInsights, getMemoInsights, getSequenzInsights, getStroopInsights, getFokusInsights, getChaosInsights } from '../game/ModeMastery.js';
-import { getOrSeedQuests, recordGameResult as recordQuestProgress, autoClaim as autoClaimQuests } from '../services/DailyQuestService.js';
+import { getOrSeedQuests } from '../services/DailyQuestService.js';
 import { isQualifiedRound, getRoundRequirements } from '../services/ProgressionService.js';
 import { arenaWorld } from '../renderers/arenaWorld.js';
 import { roundHighlight, practiceSuggestion } from '../helpers/roundSummary.js';
-import { recordRuleset } from '../game/roundRules.js';
-import { missReceipt } from './gameHud/roundGuide.js';
+import { saveRound } from './gameHud/saveRound.js';
 
 let _resultGeneration = 0;
 let _resultCountUpCancel = null;
@@ -71,16 +70,15 @@ export function wasLastGameGood() {
 
 export async function showResults(stats, canContinue = false) {
   const inPlace = app.currentScreen === 'results' && app.lastResultStats?.roundId === stats.roundId;
+  const retryingSave = inPlace && $('#results').dataset.resultState === 'unsaved';
   const resultGeneration = cancelResultWork();
   const { save, audio, effects, engagement } = app;
   app.lastResultStats = stats;
-  const ruleset = recordRuleset(stats);
-  const previousPB = save.getPB(stats.mode, ruleset) || 0;
   // Keep an existing continuation card stable while its one receipt is saved.
   $('#resPhase3').inert = true;
 
   const alreadySaved = stats.roundId && save.data.progression?.recentRounds.some(round => round.id === stats.roundId);
-  if (!canContinue && !alreadySaved) {
+  if (!canContinue && !alreadySaved && !retryingSave) {
     app.sessionGames++;
 
     /* Engagement: track game end + mode/playType adoption */
@@ -94,43 +92,17 @@ export async function showResults(stats, canContinue = false) {
 
   if (stats.score > app.sessionBest) app.sessionBest = stats.score;
 
-  let isNewPB = false, leveledUp = false, unlocked = [], fireEarned = 0, gameXPEarned = 0;
-  let completedGoal = false, ultraUnlocked = false, duplicate = false;
-  let dailyReward = null;
+  let settlement = null;
   if (!canContinue) {
-    await save.withBatch(async () => {
-      const scoreResult = await save.addScore(stats);
-      ({ isNewPB, leveledUp, fireEarned, xpEarned: gameXPEarned, duplicate = false } = scoreResult);
-      fireEarned = fireEarned || 0;
-      if (!duplicate && stats.playType === 'competition' && stats.competitionWon) {
-        const stars = stats.competitionStars;
-        const wasUnlocked = save.isUltraUnlockedViaCompetition();
-        ultraUnlocked = await save.completeCompetitionLevel(stats.competitionLevel, stars) && !wasUnlocked;
-      }
-      if (!duplicate) {
-        completedGoal = recordQuestProgress(save, stats).length > 0;
-        const claim = await autoClaimQuests(save);
-        leveledUp = leveledUp || claim.leveledUp;
-        gameXPEarned += claim.xp;
-        fireEarned += claim.fire;
-        if (stats.isDaily) {
-          const reward = await save.claimDailyReward(stats);
-          if (reward) {
-            dailyReward = reward;
-            leveledUp = leveledUp || reward.leveledUp;
-            gameXPEarned += reward.xp;
-            fireEarned += reward.fire;
-          }
-        }
-        unlocked = save.checkAchievements(stats, app.sessionGames);
-        app.mastery?.getMasteryTier(stats.mode);
-        const receipt = save.data.progression?.recentRounds.find(round => round.id === stats.roundId);
-        if (receipt) Object.assign(receipt.result, { xpEarned: gameXPEarned, fireEarned, leveledUp });
-        await save.save();
-      }
-    });
+    settlement = await saveRound(save, app.mastery, stats, app.sessionGames).catch(() => null);
   }
+  const unsaved = !canContinue && !settlement;
+  const { previousPB = 0, isNewPB, leveledUp, unlocked = [], fireEarned = 0, xpEarned: gameXPEarned = 0,
+    completedGoal, ultraUnlocked, duplicate, dailyReward } = settlement || {};
 
+  // Gameplay already loaded these round-specific labels and the in-memory
+  // miss receipt. Opening the hub alone needn't fetch the Arcade guide.
+  const { missReceipt, roundReceipt } = await import('./gameHud/roundGuide.js');
   if (resultGeneration !== _resultGeneration) return;
 
   const world = arenaWorld(stats.mode);
@@ -144,10 +116,25 @@ export async function showResults(stats, canContinue = false) {
   // still has no player accuracy to display, unlike a submitted wrong pick.
   const receipt = missReceipt(stats.roundId);
   const empty = !(Number(stats.total) > (receipt?.late || 0));
-  $('#results').dataset.resultState = canContinue ? 'continue' : empty ? 'empty'
+  $('#results').dataset.resultState = unsaved ? 'unsaved' : canContinue ? 'continue' : empty ? 'empty'
     : stats.playType === 'competition' ? 'competition' : stats.isDaily ? 'daily' : isNewPB ? 'record' : 'complete';
-  setText('#resSummary', t(canContinue ? (save.getLives() > 0 ? 'result_continue_help' : 'result_no_lives')
-    : empty ? 'result_empty_help' : 'result_round_help', { correct: stats.correct, total: stats.total }));
+  setText('#resSummary', canContinue ? t(save.getLives() > 0 ? 'result_continue_help' : 'result_no_lives')
+    : empty ? t('result_empty_help') : roundReceipt(stats));
+  const de = getLanguage() === 'de';
+  const status = $('#resSaveStatus');
+  status.hidden = !unsaved && !retryingSave;
+  status.textContent = unsaved
+    ? (de ? 'Punkte und Belohnungen wurden nicht gespeichert. Du kannst es hier erneut versuchen.' : 'Score and rewards were not saved. You can try saving again here.')
+    : retryingSave ? (de ? 'Runde gespeichert.' : 'Round saved.') : '';
+  const retrySave = $('#btnRetryRoundSave');
+  retrySave.hidden = !unsaved;
+  retrySave.disabled = !unsaved;
+  retrySave.textContent = de ? 'Speichern wiederholen' : 'Retry saving';
+  retrySave.onclick = unsaved ? () => {
+    if (retrySave.disabled || resultGeneration !== _resultGeneration) return;
+    retrySave.disabled = true;
+    return showResults(stats);
+  } : null;
   const recordDelta = isNewPB && previousPB > 0 && stats.score > previousPB;
   const highlight = !canContinue && !empty && (stats.streak >= 5 || recordDelta)
     ? roundHighlight(stats, isNewPB ? previousPB : 0) : '';
@@ -165,7 +152,9 @@ export async function showResults(stats, canContinue = false) {
 
   const headingEl = $('[data-i18n="game_over"]');
   if (headingEl) {
-    if (canContinue) {
+    if (unsaved) {
+      headingEl.textContent = de ? 'Runde nicht gespeichert' : 'Round not saved';
+    } else if (canContinue) {
       headingEl.textContent = t(save.getLives() > 0 ? 'continue_title' : 'round_time_up');
     } else if (empty) {
       headingEl.textContent = t('result_empty_title');
@@ -328,7 +317,7 @@ export async function showResults(stats, canContinue = false) {
     if (resNormalBtns) resNormalBtns.style.display = '';
   }
 
-  const milestone = !canContinue && !duplicate
+  const milestone = settlement && !duplicate
     ? ultraUnlocked ? t('competition_finished')
       : stats.playType === 'competition' ? `${t('competition_level', { n: stats.competitionLevel + 1 })} · ${t(stats.competitionWon ? 'competition_complete' : 'competition_failed')}`
         : leveledUp ? `${t('level_up')} ${save.getLevelName()}`
@@ -356,6 +345,7 @@ export async function showResults(stats, canContinue = false) {
   const hubRound = $('#game').hasAttribute('data-hub-round');
   setText('#btnHome', hubRound ? (getLanguage() === 'de' ? 'Spiel wechseln' : 'Switch game') : t('home'));
   if (retryBtn) {
+    retryBtn.hidden = unsaved;
     retryBtn.classList.remove('retry-glow', 'cta-pulse');
   }
 
@@ -387,7 +377,7 @@ export async function showResults(stats, canContinue = false) {
   for (const [id,value] of [['reviewPrompt',review?.prompt],['reviewChoice',review?.choice],['reviewSolution',review?.solution]]) setText('#'+id,value || '');
   if (details) {
     details.open = false;
-    details.hidden = canContinue;
+    details.hidden = canContinue || unsaved;
     let rendered = false;
     details.ontoggle = () => {
       if (!details.open || rendered || resultGeneration !== _resultGeneration) return;
@@ -407,7 +397,7 @@ export async function showResults(stats, canContinue = false) {
   $('#btnResContinueNo').disabled = false;
   if (!inPlace) showScreen('results', app);
   else if (headingEl) { headingEl.tabIndex = -1; headingEl.focus({ preventScroll: true }); }
-  if (engagement) engagement.markResultsShown();
+  if (engagement && !retryingSave) engagement.markResultsShown();
 }
 
 /* ═══════ Mode Mastery Insights ═══════ */
@@ -1186,7 +1176,14 @@ export async function doContinue(resume) {
   const generation = _resultGeneration;
   $('#btnResContinueUse').disabled = $('#btnResContinueNo').disabled = true;
   try {
-    const ok = await app.save.useLive();
+    const ok = await app.save.withBatch(() => app.save.useLive()).catch(() => {
+      if (generation === _resultGeneration) {
+        setText('#resSummary', getLanguage() === 'de'
+          ? 'Das Leben konnte nicht eingelöst werden. Versuche es erneut oder beende die Runde.'
+          : 'Could not use a life. Try again or finish the round.');
+      }
+      return false;
+    });
     if (!ok) return;
     if (generation !== _resultGeneration || app.currentScreen !== 'results') {
       await app.save.addLives(1);

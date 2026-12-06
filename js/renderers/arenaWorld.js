@@ -12,6 +12,20 @@ const WORLDS = {
   chaos: { family: 'reflex', path: 'M12 32V18H34L40 24H60L66 18H88V32M12 68V82H34L40 76H60L66 82H88V68M8 40L18 34V46L8 52ZM82 54L92 48V60L82 66ZM30 12L36 18M64 82L70 88M70 12L64 18M36 82L30 88' },
 };
 const ALIASES = { ultra: 'expert', algebra: 'mathe', worte: 'wissen', hauptstaedte: 'wissen' };
+// Permanent maker's marks, never generated from the current task. They are
+// also the coloured inlay on the real instrument, independent of answer ink.
+const INLAYS = {
+  klassik: ['#deae79', 'M4 17 10 5l7 12ZM2 12h5m8-1 7-3m-6 6 6 1m-5 2 4 3'],
+  beginner: ['#baa3da', 'M3 15 8 5l5 10ZM12 17l5-8 5 8-5 4Z'],
+  expert: ['#9ec9da', 'M12 2v3m10 7h-3m-7 10v-3M2 12h3m12-5-3 7-7 3 3-7Zm-7 3 4 4'],
+  mathe: ['#8bcfba', 'M3 6h18M3 12h18M3 18h18M6 4v4m3-4v4m6 2v4m3-4v4M7 16v4m3-4v4'],
+  wissen: ['#e4bc79', 'M2 5q6-2 10 2 4-4 10-2v13q-6-2-10 2-4-4-10-2Zm10 2v13M5 9l4 1m6 0 4-1'],
+  memo: ['#db9cb3', 'M7 4h13v14H7zM4 7v14h13m-4-14 3 4-3 4-3-4Z'],
+  sequenz: ['#9cb9ef', 'M2 14h4V8h4v10h4V5h4v9h4M3 21h18'],
+  stroop: ['#d8a6c5', 'M3 17 8 5l5 12M5 13h6m3-7h7m-3.5 0v11M3 21h18'],
+  fokus: ['#9fd2c4', 'M3 9V4h5m8 0h5v5m0 7v5h-5m-8 0H3v-5m3-4h12m-5-5 5 5-5 5'],
+  chaos: ['#e8a385', 'M2 6h5l10 12h5m-4-4 4 4-4 4M2 18h5l3-4m4-5 3-3h5m-4-4 4 4-4 4'],
+};
 const ROOMS = {
   klassik:'arcade-optics.svg', beginner:'sunhall.webp', expert:'arcade-orbit.svg',
   mathe:'arcade-register.svg', wissen:'archive.webp', memo:'arcade-recall.svg',
@@ -33,7 +47,11 @@ const DECKS = {
 
 export function arenaWorld(mode) {
   const id = Object.hasOwn(WORLDS, mode) ? mode : Object.hasOwn(ALIASES, mode) ? ALIASES[mode] : 'klassik';
-  return { id, ...WORLDS[id], room: `img/scenery/${ROOMS[id]}` };
+  return { id, ...WORLDS[id], metal: INLAYS[id][0], room: `img/scenery/${ROOMS[id]}` };
+}
+
+export function instrumentMark(world) {
+  return `<svg class="instrument-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${INLAYS[world.id][1]}"/></svg>`;
 }
 
 export function arenaBlueprint(mode) {

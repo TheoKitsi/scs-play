@@ -109,7 +109,7 @@ body[data-perf-mode="low"] .design-preview :is(.design-bloom, .design-flecks) { 
 #designPreviewOverlay .app-dialog-panel > * { flex: none; margin: 0; min-width: 0 }
 .collection-preview-body {
   display:grid; align-content:start; gap:9px; min-height:0; padding:clamp(14px,4vw,22px);
-  overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y;
+  overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y pinch-zoom;
 }
 .collection-preview-body > * {margin:0; min-width:0}
 .collection-preview-kicker, #avatarPreviewCaption > span {

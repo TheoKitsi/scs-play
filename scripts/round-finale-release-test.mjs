@@ -74,6 +74,100 @@ async function answers(page, count) {
 
 async function noErrors(page) { assert.deepEqual(await page.evaluate(() => __finaleErrors), []); }
 
+async function checkHubStorage(browser, engine) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true,
+    locale: 'de-DE', serviceWorkers: 'block', reducedMotion: 'reduce' });
+  try {
+    await context.addInitScript(() => {
+      localStorage.setItem('scsQa', '1');
+      window.__finaleErrors = [];
+      window.addEventListener('error', e => __finaleErrors.push(e.message));
+      window.addEventListener('unhandledrejection', e => __finaleErrors.push(String(e.reason)));
+    });
+    const page = await context.newPage();
+    await page.goto(`${base}?view=play`);
+    const pick = page.locator('#hub.active [data-action=mathe]');
+    await pick.tap();
+    await answers(page, 11);
+    const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('scs_save:guest')));
+    const before = await readSave();
+    // Exhaust only this fresh browser context's real localStorage quota.
+    await page.evaluate(() => {
+      let payload = '';
+      for (let size = 1024 * 1024; size >= 1; size = Math.floor(size / 2)) {
+        const block = 'x'.repeat(size);
+        for (;;) {
+          try { localStorage.setItem('quota-fixture', payload + block); }
+          catch (error) { if (error.name !== 'QuotaExceededError') throw error; break; }
+          payload += block;
+        }
+      }
+    });
+    const failed = page.locator('#results.active[data-result-state=unsaved]');
+    const retry = failed.locator('#btnRetryRoundSave');
+    await failed.waitFor({ timeout: 65000 });
+    assert.ok(await retry.isEnabled());
+    assert.equal(await page.locator('#game.active').count(), 0);
+    assert.match(await failed.innerText(), /Runde nicht gespeichert/);
+    assert.equal(await page.locator('#resXPSection').isVisible(), false);
+    assert.equal(await page.locator('#resMilestone').isVisible(), false);
+    const points = Number(await page.locator('#resScore').getAttribute('data-final-score'));
+    assert.ok(points > 0);
+    assert.deepEqual(await readSave(), before);
+    if (out) await page.screenshot({ path: resolve(out, `${engine}-quota-unsaved.png`) });
+
+    // A denied read on retry must also leave a usable result and no receipt.
+    await page.evaluate(() => {
+      window.allowReads = Storage.prototype.getItem;
+      window.deniedReads = 0;
+      Storage.prototype.getItem = function(key) {
+        if (key === 'scs_save:guest') {
+          window.deniedReads++;
+          throw new DOMException('Access denied', 'SecurityError');
+        }
+        return window.allowReads.call(this, key);
+      };
+    });
+    await retry.tap();
+    await page.waitForFunction(() => window.deniedReads > 0 && !document.querySelector('#btnRetryRoundSave').disabled);
+    assert.equal(await page.locator('#btnHome').isEnabled(), true);
+    await page.evaluate(() => { Storage.prototype.getItem = window.allowReads; localStorage.removeItem('quota-fixture'); });
+    assert.deepEqual(await readSave(), before);
+    await retry.evaluate(button => { button.click(); button.click(); });
+    await page.locator('#results.active:not([data-result-state=unsaved]) #btnOneMore').waitFor();
+    assert.match(await page.locator('#resSaveStatus').innerText(), /Runde gespeichert/);
+    const after = await readSave();
+    const receipt = after.progression.recentRounds.at(-1);
+    assert.equal(after.progression.recentRounds.length, before.progression.recentRounds.length + 1);
+    assert.equal(after.gamesPlayed, before.gamesPlayed + 1);
+    assert.equal(after.scores_mathe.length, (before.scores_mathe?.length || 0) + 1);
+    assert.equal(after.scores_mathe[0].score, points);
+    assert.equal(after.modeMastery.mathe.totalGames, (before.modeMastery?.mathe?.totalGames || 0) + 1);
+    assert.equal(after.progression.qualifiedRounds, before.progression.qualifiedRounds + 1);
+    assert.equal(after.dailyQuests.quests[0].progress, 1);
+    assert.ok(receipt.result.xpEarned > 0 && receipt.result.fireEarned > 0);
+    assert.equal(after.totalXP - before.totalXP, receipt.result.xpEarned);
+    assert.equal(after.fire - before.fire, receipt.result.fireEarned);
+    await page.locator('#btnHome').tap();
+    await pick.tap();
+    await answers(page, 1);
+    // Browser policy can deny access to the storage object itself, including
+    // reads. Keep it denied until the player has actually returned to the hub.
+    await page.evaluate(() => {
+      window.restoreStorage = Object.getOwnPropertyDescriptor(window, 'localStorage');
+      Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('Denied', 'SecurityError'); } });
+      __SCS_QA__.forceGameOver();
+    });
+    await failed.waitFor();
+    await page.locator('#btnHome').tap();
+    await pick.waitFor();
+    await page.evaluate(() => Object.defineProperty(window, 'localStorage', window.restoreStorage));
+    assert.equal((await readSave()).gamesPlayed, after.gamesPlayed);
+    await noErrors(page);
+    console.log(`PASS ${engine}: real full quota at Hub Blitz timeout, denied retry, double-click saves ${points} points, ${receipt.result.xpEarned} XP and ${receipt.result.fireEarned} fire once; unsaved exit on denied writes`);
+  } finally { await context.close(); }
+}
+
 try {
   for (const engine of (process.env.SCS_BROWSERS || 'chromium').split(',')) {
     assert.ok(engines[engine]);
@@ -149,6 +243,17 @@ try {
       await answers(page, 3);
       await page.locator('#results.active[data-result-state="continue"]').waitFor({ timeout: 65000 });
       const lives = await page.evaluate(() => __SCS_QA__.progressionState().lives);
+      await page.evaluate(() => {
+        window.allowWrites = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) {
+          if (key === 'scs_save:guest') throw new DOMException('Denied', 'SecurityError');
+          return window.allowWrites.call(this, key, value);
+        };
+      });
+      await page.locator('#btnResContinueUse').click();
+      await page.waitForFunction(() => document.querySelector('#resSummary').textContent.includes('nicht eingelöst'));
+      assert.equal(await page.evaluate(() => __SCS_QA__.progressionState().lives), lives);
+      await page.evaluate(() => { Storage.prototype.setItem = window.allowWrites; });
       await page.evaluate(() => { document.querySelector('#btnResContinueUse').click(); document.querySelector('#btnResContinueUse').click(); });
       await page.waitForFunction(() => __SCS_QA__.gameState().continued && __SCS_QA__.gameState().running, null, { timeout: 10000 });
       assert.equal(await page.evaluate(() => __SCS_QA__.progressionState().lives), lives - 1, 'Double activation consumes one life');
@@ -220,6 +325,7 @@ try {
         await noErrors(reduced);
         console.log(`PASS ${engine}: empty/no-life result, reduced motion, immediate actions and enlarged English layout`);
       } finally { await reducedContext.close(); }
+      await checkHubStorage(browser, engine);
     } finally { await context.close(); await browser.close(); }
   }
 } finally { if (server) await server.close(); }

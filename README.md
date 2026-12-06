@@ -1,6 +1,6 @@
 # SCS Play
 
-SCS Play is a mobile-first offline game for Web/PWA and Capacitor Android. **Prism Worlds** adds a Phaser 4 action-puzzle adventure: aim energy pulses, trigger crystal chains, use mirrors, colour rings and switches, and restore three illustrated floating gardens across 18 handcrafted puzzles. **Prism Arcade** upgrades all ten existing reflex, math, memory and attention modes with engine-rendered stages while retaining their rules and saves.
+SCS Play is a mobile-first offline game for Web/PWA and Capacitor Android. **Prism Worlds** has 180 light puzzles: aim pulses, trigger crystal chains and use mirrors, colour rings and switches to restore three floating gardens. **Prism Arcade** offers ten quick games of reflex, maths, memory and attention.
 
 ## In-game details
 

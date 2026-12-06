@@ -538,7 +538,7 @@
   display:flex;
   align-items:center;
   overflow:hidden;
-  touch-action:pan-y;
+  touch-action:pan-y pinch-zoom;
 }
 .hero-slide{
   position:absolute;

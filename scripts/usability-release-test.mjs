@@ -96,9 +96,10 @@ try {
           await page.locator('[data-mode-choice="wissen"]').click();
           await page.waitForTimeout(400);
           await noClippedText(page, '#home', `${label}/locked-mode`);
-          await page.locator('#btnSettings').click();
+           await page.locator('#btnSettings').click();
+           await page.locator('#settings.active').waitFor();
           assert.equal(await page.locator('#landscapeWarning').isVisible(), false);
-          if (view.width >= 1200) assert.ok(await page.locator('#settings>.screen-content').evaluate(el => el.getBoundingClientRect().width) >= 1000, 'Desktop settings must actually use the intended wide layout, not lose to selector specificity');
+          if (view.width >= 1200) assert.ok(await page.locator('#settings>.screen-content').evaluate(el => el.offsetWidth) >= 1000, 'Desktop settings must actually use the intended wide layout, not lose to selector specificity');
           for (const section of ['settingsAudio', 'settingsProfile', 'settingsDisplay']) {
             await page.locator(`[data-settings-section="${section}"]`).click();
             assert.equal(await page.evaluate(() => document.activeElement.parentElement.id), section, `${label}: section shortcut moves focus`);

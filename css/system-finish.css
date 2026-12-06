@@ -117,10 +117,51 @@ html:where(:has(#settings.active, #appDialog.active)) { font-size: 100% }
 @media (prefers-contrast: more) {
   :is(#settings,#appDialog,#offlineToast,#toastContainer,#pwaInstallBanner,#landscapeWarning) { --outline: var(--text-muted); --outline-subtle: var(--text-muted); --text-dim: var(--text) }
 }
+
+/* The labels printed on a catalog thumbnail scale with the user's font.
+   Scale their column too; when space runs out, put the picture above the copy. */
+#modePicker .mode-picker-content { container: mode-catalog / inline-size }
+#modePicker .mode-choice { grid-template-columns: clamp(3.75rem,20vw,5.25rem) minmax(0,1fr) }
+@container mode-catalog (max-width: 13rem) {
+  #modePicker .mode-choice { display: flex; flex-direction: column; align-items: flex-start }
+  #modePicker .catalog-cover { width: 100%; height: 4.5rem }
+  #modePicker .mode-choice .mode-preview { width: min(100%,4.5rem); height: 100% }
+}
+
 @media (forced-colors: active) {
   #settings input[type="checkbox"] { appearance: auto; width: 28px; height: 28px; flex-basis: 28px; accent-color: auto }
   #settings input[type="checkbox"]::after { content: none }
   #settings .setting-volume input[type="range"] { appearance: auto }
   #settings .settings-nav button[aria-current="true"] { border: 2px solid Highlight; text-decoration: underline }
   :is(#settings,#appDialog,#pwaInstallBanner) :focus-visible { outline-color: Highlight }
+
+  /* The normal panel fill is a gradient. Once it is removed, the catalog
+     must still cover the labels and controls on the screen beneath it. */
+  #modePicker .mode-picker-panel { background: Canvas }
+  /* The illustrated half of these cards is hidden in system colors. Return
+     its space to the title, especially with a larger default font. */
+  #hub :is(.hub-resume strong,.hub-mode,.hub-first-star,.hub-record-note) { max-width: 100% }
+  #hub :is(.hub-resume,.hub-record) { min-height: auto }
+  #modePicker .mode-choice[aria-pressed=true] .mode-choice-name,
+  .pw-target-picker button[aria-pressed=true] > span:last-child {
+    text-decoration: underline;
+    text-underline-offset: .15em;
+  }
+
+  /* Preserve literal ink and swatches. Only the optional pattern badge uses
+     the user's ink/paper pair, including when its parent is a Stroop swatch. */
+  #game .colorblind-pattern-mark {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+    font: bold clamp(14px,.875rem,18px)/1 monospace;
+    letter-spacing: normal;
+  }
+  /* A pale memory symbol can otherwise disappear into a light system canvas.
+     Follow its actual silhouette; covered cards continue to hide the SVG. */
+  #game[data-arena-mode=memo] [data-material-face] > * {
+    stroke: CanvasText;
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+  }
 }

@@ -1,5 +1,9 @@
 /* Authored, deterministic puzzles. Coordinates belong to the simulation, not
    the device. Solutions are test fixtures in scripts, never shipped hints. */
+import { LOWER_GARDENS } from './gardens/lower.js';
+import { TERRACE_GARDENS } from './gardens/terraces.js';
+import { UPPER_GARDENS } from './gardens/upper.js';
+
 const crystal = (id, x, y, color = 'mint') => ({ id, kind: 'crystal', x, y, color });
 const mirror = (id, x, y, slope = '/') => ({ id, kind: 'mirror', x, y, slope });
 const paint = (id, x, y, color) => ({ id, kind: 'paint', x, y, color });
@@ -61,4 +65,5 @@ export const PRISM_LEVELS = Object.freeze([
   { id: 'three-voices', name: ['Das Abendkonzert', 'Evening concert'], zone: 2, par: 3, shots: 5, colors: ['mint','amber'],
     gates: [gate('g',50,274,320,14)],
     nodes: [relay('s',205,338),crystal('a',200,168),paint('p',124,350,'violet'),crystal('b',38,192,'violet'),mirror('m',267,326,'\\'),crystal('c',162,359,'amber')] },
+  ...LOWER_GARDENS, ...TERRACE_GARDENS, ...UPPER_GARDENS,
 ].map(level => Object.freeze({ launch: { x: 210, y: 508 }, chainRadius: 116, walls: [], gates: [], ...level })));
