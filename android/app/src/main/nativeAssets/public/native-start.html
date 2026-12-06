@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>SCS Play</title>
+<style>html { background: #080c14 }</style>
+<script type="module">
+  // Older APKs installed the PWA worker. Enter the updated app only after
+  // retiring it, so its cached shell cannot mix two versions of the game.
+  try {
+    const worker = await navigator.serviceWorker?.getRegistration('./');
+    if (worker?.active?.scriptURL === new URL('./sw.js', location.href).href) {
+      await worker.unregister();
+      const names = await caches.keys();
+      await Promise.all(names.filter(name => /^scs-v\d+$/.test(name)).map(name => caches.delete(name)));
+    }
+  } finally {
+    location.replace('./');
+  }
+</script>

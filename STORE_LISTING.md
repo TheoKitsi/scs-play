@@ -1,10 +1,10 @@
 # SCS Play — Store Listing
 
 ## Kurzbeschreibung (80 Zeichen max)
-12 Licht-Raetsel mit Kettenreaktionen - plus 10 schnelle Arcade-Modi.
+18 Licht-Raetsel mit Kettenreaktionen - plus 10 schnelle Arcade-Modi.
 
 ## Short Description (80 chars max)
-12 light puzzles with chain reactions, plus 10 quick arcade modes.
+18 light puzzles with chain reactions, plus 10 quick arcade modes.
 
 ## Vollstaendige Beschreibung (DE)
 
@@ -14,7 +14,7 @@ Ein Impuls. Eine Kettenreaktion. Eine Welt erwacht.
 
 PRISM WORLDS
 
-Lenke Licht durch zwoelf handgestaltete Raetsel. Wecke passende Kristalle, nutze Spiegel, Farbringe und Schalter und bringe drei schwebende Gaerten zum Leuchten.
+Lenke Licht durch 18 handgestaltete Raetsel. Wecke passende Kristalle, nutze Spiegel, Farbringe und Schalter und bringe drei schwebende Gaerten zum Leuchten.
 
 - Tippe zum Zielen und loese einen Impuls aus - oder ziehe und lass los.
 - Verbinde passende Kristalle zu Kettenreaktionen.
@@ -79,7 +79,7 @@ One pulse. One chain reaction. A world awakes.
 
 PRISM WORLDS
 
-Guide light through twelve handcrafted puzzles. Awaken matching crystals, use mirrors, colour rings and switches, and bring three floating gardens into bloom.
+Guide light through 18 handcrafted puzzles. Awaken matching crystals, use mirrors, colour rings and switches, and bring three floating gardens into bloom.
 
 - Tap to aim and launch a pulse, or drag and release.
 - Connect matching crystals into chain reactions.

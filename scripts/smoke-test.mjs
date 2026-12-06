@@ -42,7 +42,7 @@ async function run() {
     /* Production error boundaries preventDefault; capture errors before they
        suppress the browser's normal pageerror/console reporting. */
     window.addEventListener('error', event => {
-      if (event.message) console.error('[Smoke runtime error]', event.message);
+      if (event.message) console.error('[Smoke runtime error]', event.error?.stack || event.message);
     });
     window.addEventListener('unhandledrejection', event => {
       console.error('[Smoke unhandled rejection]', String(event.reason?.stack || event.reason));

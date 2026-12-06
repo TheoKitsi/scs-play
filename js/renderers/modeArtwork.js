@@ -1,7 +1,6 @@
-import { modePreview } from './modePreview.js';
+import { arenaWorld } from './arenaWorld.js';
 
-/* End-of-round and result artwork use the same actual stage/objects as the
-   selector, not a second set of schematic vector worlds. Static and inert. */
+/* Between tasks, show the setting without displaying a playable example. */
 export function modeArtwork(mode) {
-  return modePreview(mode);
+  return `<img class="arcade-room-art" src="${arenaWorld(mode).room}" alt="" decoding="async">`;
 }

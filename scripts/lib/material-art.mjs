@@ -3,8 +3,8 @@
    directional lighting, leaves and crystal facets are baked into WebP. */
 export function drawMaterialArt({ kind, zone = 0, mode = 'klassik' }) {
   const canvas = document.createElement('canvas');
-  canvas.width = kind === 'island' ? 3200 : kind === 'crystals' ? 1280 : kind === 'deck' ? 768 : 840;
-  canvas.height = kind === 'island' ? 480 : kind === 'crystals' ? 192 : kind === 'deck' ? 1024 : 1120;
+  canvas.width = kind === 'island' ? 7 * 512 : kind === 'crystals' ? 1280 : kind === 'deck' ? 768 : 840;
+  canvas.height = kind === 'island' ? 384 : kind === 'crystals' ? 192 : kind === 'deck' ? 1024 : 1120;
   const ctx = canvas.getContext('2d');
   let seed = 1097 + zone * 191;
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -167,9 +167,10 @@ export function drawMaterialArt({ kind, zone = 0, mode = 'klassik' }) {
     ctx.restore();
     line([[31, 17.6], [354, 17.6]], '#fff9', .7);
   } else if (kind === 'island') {
-    // Five authored restoration frames per region. Each frame repeats the
-    // same seeded rock/architecture; only earned light and plant beds grow.
-    for (let state = 0; state <= 4; state++) {
+    // Keep the entire strip below 4096px, with one bed for each puzzle.
+    const beds = [[141, 274], [231, 308], [409, 302], [488, 263], [354, 320], [184, 288]];
+    ctx.scale(512 / 640, 384 / 480);
+    for (let state = 0; state <= beds.length; state++) {
       ctx.save(); ctx.translate(state * 640, 0); seed = 4321 + zone * 313;
       const surface = zone === 0 ? [[82, 239], [194, 167], [428, 171], [558, 237], [514, 293], [300, 337], [127, 296]]
         : zone === 1 ? [[65, 248], [172, 182], [291, 199], [350, 169], [560, 242], [504, 294], [389, 310], [313, 283], [187, 326], [83, 284]]
@@ -218,9 +219,7 @@ export function drawMaterialArt({ kind, zone = 0, mode = 'klassik' }) {
         column(202, 235, 91); column(393, 235, 91);
         ctx.beginPath(); ctx.ellipse(298, 145, 96, 67, 0, Math.PI, Math.PI * 2); ctx.strokeStyle = '#405e63'; ctx.lineWidth = 18; ctx.stroke();
         ctx.beginPath(); ctx.ellipse(297, 141, 96, 67, 0, Math.PI, Math.PI * 2); ctx.strokeStyle = '#a8beb0'; ctx.lineWidth = 10; ctx.stroke();
-        // Four earned stages retract the conservatory shutters. The opening
-        // changes silhouette even when the island is a small home thumbnail.
-        const span = (4 - state) * 21;
+        const span = (1 - state / beds.length) * 84;
         for (const side of [-1, 1]) if (span > 0) {
           const jamb = side < 0 ? 208 : 388, end = jamb - side * span;
           poly([[jamb,143],[end,123],[end,226],[jamb,236]], linear(jamb,140,end,225,[[0,'#647873'],[.48,'#30464d'],[1,'#233942']]), '#82988b', 1.8);
@@ -249,14 +248,13 @@ export function drawMaterialArt({ kind, zone = 0, mode = 'klassik' }) {
         ring(0, 0, 90, 88, '#102637', 15); ring(-2, -3, 90, 88, '#ba9f6c', 9); ring(-3, -4, 81, 79, '#f6e0a275', 2);
         ring(-2, -3, 94, 29, '#d3bb88', 5);
         for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; line([[Math.cos(a) * 82, Math.sin(a) * 80], [Math.cos(a) * (i % 3 ? 87 : 91), Math.sin(a) * (i % 3 ? 85 : 89)]], '#fae4ac99', 1.1); }
-        ctx.restore(); crystal(328, 225, 100, state === 4);
-        if (state === 4) glow(328, 170, 111, '#ffdd7b28');
+        ctx.restore(); crystal(328, 225, 100, state === beds.length);
+        if (state === beds.length) glow(328, 170, 111, '#ffdd7b28');
       }
       for (const [x, y, size, angle] of [[110, 267, 15, -.2], [485, 289, 17, .2], [276, 327, 11, .5], [512, 244, 10, -.5]]) stone(x, y, size, angle);
       // One local bed and light for each earned puzzle. Never light another
       // region merely because a global completion count happens to be high.
-      for (let i = 0; i < 4; i++) {
-        const x = [141, 231, 409, 488][i], y = [274, 308, 302, 263][i];
+      for (const [i, [x, y]] of beds.entries()) {
         ellipse(x, y, 29, 9, '#1e383c');
         if (i < state) {
           plant(x, y, 19 + i * 2, i);

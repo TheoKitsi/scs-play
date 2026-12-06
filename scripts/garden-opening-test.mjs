@@ -31,7 +31,26 @@ try {
   await page.locator('#hub [data-action=resume]').tap();
   await page.waitForSelector('#pwArena canvas');
   assert.match(await page.locator('.pw-level-heading').innerText(), /Hinter dem Stein/);
-  await stroke(10, -40);
+  await page.setViewportSize({width:980,height:700});
+  await page.locator('#pwArena .pw-loading').waitFor({state:'detached'});
+  const laptopBoard = await page.locator('#pwArena canvas').boundingBox();
+  assert.ok(laptopBoard.y >= 0 && laptopBoard.y + laptopBoard.height <= 700, 'The entire board fits on a short laptop screen');
+  await page.setViewportSize({width:800,height:360});
+  await page.locator('#pwResume').tap();
+  await page.locator('#pwArena .pw-loading').waitFor({state:'detached'});
+  const field = page.locator('#pwArena canvas');
+  const landscape = await field.boundingBox();
+  assert.ok(landscape.y >= 0 && landscape.y + landscape.height <= 360, 'The entire landscape ray and launcher fit without scrolling');
+  await page.locator('.pw-hint summary').tap();
+  assert.deepEqual(await field.boundingBox(), landscape, 'Reading the instrument panel keeps the board in place');
+  // Final release differs from the last move: the mirror must receive the
+  // release direction even if the device coalesced the last move sample.
+  const x = landscape.x + landscape.width / 2, y = landscape.y + landscape.height * 508 / 560;
+  await touch.send('Input.dispatchMouseEvent', {type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
+  await touch.send('Input.dispatchMouseEvent', {type:'mouseMoved',x,y:y-30,buttons:1});
+  await touch.send('Input.dispatchMouseEvent', {type:'mouseReleased',x:x+10,y:y-40,button:'left',buttons:0,clickCount:1});
+  await page.locator('#pwNext:not(:disabled)').waitFor();
+  await page.setViewportSize({width:360,height:640});
   await page.locator('#pwNext').tap();
   await page.locator('#pwQuickColors').tap();
   await page.waitForFunction(() => globalThis.__SCS_QA__.gameState().stimulusId != null);

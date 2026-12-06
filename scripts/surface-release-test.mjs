@@ -7,11 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
 
-// Composited translation can report 44 CSS px as 43.999996. Keep checking
-// painted geometry (not just offset size), with 0.001 CSS-px rounding tolerance.
-function hasFullTouchTarget({ width, height, layoutWidth, layoutHeight }) {
-  return layoutWidth >= 44 && layoutHeight >= 44 && width >= 44 - 0.001 && height >= 44 - 0.001;
-}
+import { hasFullTouchTarget } from './lib/touch-target.mjs';
 
 export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '', only = process.env.SCS_REVIEW_VIEW || '' } = {}) {
   const server = await startStaticServer({ root: '.', port: 0 });
@@ -63,11 +59,13 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         await page.locator('#homeLivesBadge').click();
         await page.waitForFunction(() => document.activeElement.id === 'appDialogConfirm');
         assert.match(await page.locator('#appDialogMessage').textContent(), /Endlos/);
+        assert.match(await page.locator('#appDialogBalance dd').textContent(), /^\d+ \/ 10$/);
         await shot('04-reserve-lives');
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => document.activeElement.id === 'homeLivesBadge');
         await page.locator('#btnAllModes').click();
         assert.equal(await page.locator('.mode-choice-task').count(), 10);
+        assert.equal(await page.locator('[data-mode-choice=expert] .preview-object').count(), 8);
         assert.ok(await page.locator('.mode-choice--locked .line-icon').count());
         await shot('05-catalog');
         await page.locator('.mode-picker-content').evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -106,6 +104,7 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         const item = await buy.getAttribute('data-id');
         const cost = Number(await buy.getAttribute('data-cost'));
         await buy.click(); await page.waitForFunction(() => document.activeElement.id === 'appDialogCancel');
+        assert.equal(await page.locator('#appDialogBalance dd').textContent(), `5000 → ${5000 - cost}`);
         await shot('13-shop-confirm');
         await page.keyboard.press('Escape');
         assert.equal(await appState(async () => (await import('/js/appState.js')).default.save.getFireBalance()), 5000);
@@ -182,7 +181,20 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         assert.equal(await page.locator('.tutorial-slide:not(.active)').evaluateAll(slides => slides.every(slide => slide.inert)), true, 'Hidden tutorial controls are not reachable by keyboard');
         await shot('25-tutorial-1');
         await page.locator('#btnTutorialNext').click(); await shot('26-tutorial-2');
-        await page.locator('[data-tutorial-dir="ul"]').focus(); await page.keyboard.press('Enter');
+        const answer = page.locator('[data-tutorial-dir="ul"]');
+        if (view.name === 'phone') {
+          const center = await page.locator('#tutTryCenter').boundingBox();
+          const key = await answer.boundingBox();
+          assert.ok(key.y > center.y + center.height, 'Phone tutorial uses the same answer dock as play');
+          await page.mouse.move(center.x + center.width / 2, center.y + center.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2, { steps: 6 });
+          await page.mouse.up();
+        } else {
+          await answer.focus();
+          await page.keyboard.press('Enter');
+        }
+        await page.locator('.tutorial-slide.active[data-step="2"]').waitFor();
         await page.waitForTimeout(950); await shot('27-tutorial-3');
         await page.locator('#btnTutorialNext').click(); await shot('28-tutorial-4');
         await page.locator('#btnTutorialNext').click();
@@ -220,6 +232,7 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         assert.equal(await page.locator('#resContinueDesc').isVisible(), false, 'No time bonus is advertised without a reserve life');
         assert.equal(await page.locator('#resContinueDesc').textContent(), '');
         assert.match(await page.locator('#resSummary').textContent(), /Keine Vorratsleben/);
+        assert.equal(await page.locator('#resContinue .btn-primary:visible').getAttribute('id'), 'btnResContinueNo');
         await shot('32-results-no-reserve');
         await page.evaluate(async () => {
           const { default: app } = await import('/js/appState.js');
@@ -227,6 +240,7 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
           await (await import('/js/screens/ResultsScreen.js')).showResults(app.lastResultStats, true);
         });
         await page.locator('#btnResContinueUse').waitFor({ state: 'visible' });
+        assert.equal(await page.locator('#resContinue .btn-primary:visible').getAttribute('id'), 'btnResContinueUse');
         assert.equal(await page.locator('#resContinueDesc').isVisible(), true, 'The bonus description is restored for a later eligible continuation');
         await shot('32-results-reserve-restored');
         await home();

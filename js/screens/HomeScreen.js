@@ -11,10 +11,12 @@ import { updateAvatarDisplay } from '../helpers/avatarDisplayHelper.js';
 import { applyTheme }       from '../services/ThemeService.js';
 import { updateXPBar }      from '../helpers/xpBarHelper.js';
 import { checkOnboardingHints } from '../helpers/onboardingHints.js';
+import { roundDuration, challengeDay } from '../game/roundRules.js';
 import { getOrSeedQuests, countCompleted as questsCompleted } from '../services/DailyQuestService.js';
 import { DAILY_REWARD } from '../services/ProgressionService.js';
 import { modePreview } from '../renderers/modePreview.js';
 import { arenaWorld } from '../renderers/arenaWorld.js';
+import { modeArtwork } from '../renderers/modeArtwork.js';
 import { icon } from '../renderers/icons.js';
 import { prismProgress } from '../services/PrismProgress.js';
 import { prismIsland } from '../renderers/prismIsland.js';
@@ -29,12 +31,12 @@ let carouselAnimating = false;  // prevent double-swipe
 const SWIPE_THRESHOLD = 40;     // px minimum for swipe
 
 /* ═══════ Daily Countdown Timer ═══════ */
-let dailyCountdownInterval = null;
+let dailyTimer = null;
 
 function getTimeUntilMidnight() {
   const now = new Date();
   const midnight = new Date(now);
-  midnight.setHours(24, 0, 0, 0);
+  midnight.setUTCHours(24, 0, 0, 0);
   return midnight - now;
 }
 
@@ -60,34 +62,27 @@ function getOrCreateTimerEl() {
   return el;
 }
 
-function startDailyCountdown() {
+function startDailyCountdown(played) {
+  stopDailyCountdown();
   const timerEl = getOrCreateTimerEl();
   if (!timerEl) return;
-  
-  // Clear any existing interval
-  if (dailyCountdownInterval) {
-    clearInterval(dailyCountdownInterval);
-    dailyCountdownInterval = null;
-  }
-  
+  const day = challengeDay();
   const updateTimer = () => {
-    const ms = getTimeUntilMidnight();
-    if (!app.save.hasDailyToday()) {
+    if (day !== challengeDay()) {
       updateDailyCard();
+      window.dispatchEvent(new Event('scs:update-wheel-card'));
       return;
     }
-    timerEl.textContent = `⏱ ${formatCountdown(ms)}`;
+    const ms = getTimeUntilMidnight();
+    timerEl.textContent = played ? `⏱ ${formatCountdown(ms)}` : '';
+    dailyTimer = setTimeout(updateTimer, played ? Math.min(ms, 1000) : ms);
   };
-  
   updateTimer();
-  dailyCountdownInterval = setInterval(updateTimer, 1000);
 }
 
 function stopDailyCountdown() {
-  if (dailyCountdownInterval) {
-    clearInterval(dailyCountdownInterval);
-    dailyCountdownInterval = null;
-  }
+  clearTimeout(dailyTimer);
+  dailyTimer = null;
 }
 
 /* Register on app so showScreen() can stop it without circular imports */
@@ -162,7 +157,7 @@ function openModePicker() {
     <h3 id="picker-${group.key}">${t(group.key)} <span>${String(group.modes.length).padStart(2,'0')}</span></h3><div class="mode-picker-grid">${group.modes.map(mode => {
       const unlocked = app.save.isModeUnlocked(mode);
       return `<button type="button" class="mode-choice${unlocked ? '' : ' mode-choice--locked'}" data-mode-choice="${mode}" aria-pressed="${mode === selected}">
-        <span class="catalog-cover" data-family="${arenaWorld(mode).family}">${getModeSVG(mode)}</span>
+        <span class="catalog-cover" data-family="${arenaWorld(mode).family}">${modeArtwork(mode)}${getModeSVG(mode)}</span>
         <span class="mode-choice-name">${t(`mode_${mode}`)}</span>
         <span class="mode-choice-task">${t(`task_${mode}`)}</span>
         <span class="mode-choice-meta">${unlocked ? t(`world_${arenaWorld(mode).id}`) : `${icon('lock')}${t('mode_locked', { n: getUnlockLevel(mode) })}`}</span>
@@ -170,6 +165,7 @@ function openModePicker() {
       </button>`;
     }).join('')}</div></section>`).join('');
   openModal($('#modePicker'), {
+    returnFocus: $('#btnAllModes'),
     initialFocus: '[aria-pressed="true"]',
     onDismiss: () => closeModal($('#modePicker')),
   });
@@ -198,8 +194,8 @@ function buildSlide(mode) {
       <span class="hero-slide-name">${modeName}</span>
       <span class="hero-slide-desc">${t(MODE_DESC_KEYS[mode] || 'mode_klassik_desc')}</span>
       <div class="hero-slide-personal">
-        <span class="hero-slide-personal-label">${pb > 0 ? t('personal_best') : t('hero_next_step')}</span>
-        <strong>${pb > 0 ? pb.toLocaleString() : t('hero_first_record')}</strong>
+        <span class="hero-slide-personal-label">${pb > 0 ? t('mode_record_all') : t('hero_next_step')}</span>
+        <strong>${pb > 0 ? pb.toLocaleString(getLanguage()) : t('hero_first_record')}</strong>
       </div>
       <div class="hero-slide-badges" aria-label="${t('hero_progress')}">
         ${lv > 0 ? `<span class="hero-slide-badge hero-slide-badge--level">Lv.${lv} ${lvName}</span>` : ''}
@@ -280,7 +276,10 @@ function positionSlides() {
 
   // Update selected mode
   const currentMode = CONFIG.MODE_ORDER[carouselIdx];
-  $('#home')?.setAttribute('data-world-family', arenaWorld(currentMode).family);
+  const world = arenaWorld(currentMode);
+  const home = $('#home');
+  home.dataset.worldFamily = world.family;
+  home.style.setProperty('--room', `url("${new URL(world.room, document.baseURI).href}")`);
   setText('#modePosition', `${String(carouselIdx + 1).padStart(2, '0')} / ${total}`);
   const currentSlide = slides[carouselIdx];
   const status = $('#heroCarouselStatus');
@@ -309,8 +308,8 @@ function updatePlayCTA(currentMode) {
   btn.setAttribute('aria-disabled', String(!unlocked));
 
   if (unlocked) {
-    if (label) label.textContent = app.selectedPlayType === 'blitz' && ['klassik','beginner','expert'].includes(currentMode)
-      ? t('arcade_blitz_start', { mode: t(`mode_${currentMode}`), n: CONFIG.DURATION_BLITZ }) : t('play');
+    if (label) label.textContent = ['blitz','classic'].includes(app.selectedPlayType)
+      ? t('arcade_blitz_start', { mode: t(`mode_${currentMode}`), n: roundDuration(currentMode, app.selectedPlayType) }) : t('play');
     btn.removeAttribute('aria-label');
     btn.removeAttribute('title');
     return;
@@ -545,8 +544,9 @@ export function showHome() {
   if (entry) {
     // Dynamic earned progress must not be overwritten by a later i18n pass.
     entry.removeAttribute('data-i18n');
-    entry.textContent = prism.completed === 12 ? t('prism_entry_complete', { stars: prism.stars })
-      : prism.completed ? t('prism_entry_continue', { n: prism.unlocked + 1, stars: prism.stars }) : t('prism_entry_note');
+    const total = PRISM_LEVELS.length;
+    entry.textContent = t(prism.completed === total ? 'prism_entry_complete' : prism.completed ? 'prism_entry_continue' : 'prism_entry_note',
+      { n: prism.unlocked + 1, stars: prism.stars, total, maxStars: total * 3 });
   }
   $('#btnPrismPlay')?.setAttribute('aria-label', `Prism Worlds. ${entry?.textContent || t('prism_entry_note')}`);
   document.body.classList.add('ad-free');
@@ -610,6 +610,7 @@ function updateDailyCard() {
       title.before(topic);
     }
     const daily = app.game.constructor.dailyConfig();
+    dailyCard.style.setProperty('--daily-room', `url("${new URL(arenaWorld(daily.mode).room, document.baseURI).href}")`);
     topic.textContent = `${t(`mode_${daily.mode}`)} · ${t(`play_${daily.playType}`)}`;
     for (const el of [dailyBtn, dailyReward]) el?.removeAttribute('data-i18n');
     if (dailyBtn) dailyBtn.disabled = hasDailyPlayed;
@@ -617,15 +618,13 @@ function updateDailyCard() {
       dailyCard.classList.add('daily-done');
       if (dailyBtn) dailyBtn.textContent = t('daily_done');
       if (dailyReward) dailyReward.textContent = `${t('score')}: ${save.getDailyScore().toLocaleString(getLanguage())}`;
-      startDailyCountdown();
     } else {
       dailyCard.classList.remove('daily-done');
       if (dailyBtn) dailyBtn.textContent = t('play');
       if (dailyReward) {
         dailyReward.textContent = t('daily_reward_lean', { xp: DAILY_REWARD.xp, fire: DAILY_REWARD.fire });
       }
-      stopDailyCountdown();
-      setText('#dailyTimer','');
     }
+    startDailyCountdown(hasDailyPlayed);
   }
 }

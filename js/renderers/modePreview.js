@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { CONFIG, COLORBLIND_MARKS, COLORBLIND_PATTERNS } from '../config.js';
 import { shapeSVG } from './shapes.js';
 import { arenaWorld } from './arenaWorld.js';
 import { directionIcon } from './icons.js';
@@ -8,11 +8,12 @@ import { MATERIAL_ASSETS } from '../engine/materialAssets.js';
 export function modePreview(mode, colorblind = false, defer = false) {
   mode = arenaWorld(mode).id;
   const colors = CONFIG.COLORS[colorblind ? 'colorblind' : 'normal'];
-  const shapes = mode === 'klassik' ? ['square', 'square', 'square', 'square']
-    : ['circle', 'square', 'triangle', 'star'];
-  const tiles = shapes.map((shape, i) => `<span class="preview-object preview-object--${i + 1}">${shapeSVG(shape, colors[i], 48)}</span>`).join('');
+  const shapes = mode === 'expert' ? CONFIG.SHAPES_EXPERT : CONFIG.SHAPES_BEGINNER;
+  const tile = i => shapeSVG(mode === 'klassik' ? 'square' : shapes[i], colors[i], 48) +
+    (mode === 'klassik' && colorblind ? `<small class="preview-print">${COLORBLIND_MARKS[COLORBLIND_PATTERNS[i]]}</small>` : '');
+  const tiles = shapes.map((_, i) => `<span class="preview-object preview-object--${i + 1}">${tile(i)}</span>`).join('');
   const labels = {
-    klassik: `${tiles}<span class="preview-sample">${shapeSVG('square', colors[3], 48)}</span>`,
+    klassik: `${tiles}<span class="preview-sample">${tile(3)}</span>`,
     mathe: '<span class="preview-equation">2 × 4<span>= ?</span></span>',
     wissen: '<span class="preview-question">?<span>···</span></span>',
     memo: '<span class="preview-recall">?</span>',

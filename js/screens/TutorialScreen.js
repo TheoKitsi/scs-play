@@ -45,7 +45,7 @@ export function showTutorial() {
 
 /* ─── Interactive swipe demo (step 2) ─── */
 let _tryStartX = 0, _tryStartY = 0, _tryActive = false;
-const SWIPE_DIST = 30;
+const SWIPE_DIST = CONFIG.SWIPE_MIN_DISTANCE;
 
 function _bindTrySwipe() {
   if (_tryBound) return;
@@ -59,6 +59,7 @@ function _bindTrySwipe() {
   });
 
   area.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0 || _step !== 1) return;
     _tryStartX = e.clientX;
     _tryStartY = e.clientY;
     _tryActive = true;
@@ -68,7 +69,7 @@ function _bindTrySwipe() {
   });
 
   area.addEventListener('pointermove', (e) => {
-    if (!_tryActive) return;
+    if (!_tryActive || !e.isPrimary) return;
     const dx = e.clientX - _tryStartX;
     const dy = e.clientY - _tryStartY;
     const center = $('#tutTryCenter');
@@ -80,7 +81,7 @@ function _bindTrySwipe() {
   });
 
   area.addEventListener('pointerup', (e) => {
-    if (!_tryActive) return;
+    if (!_tryActive || !e.isPrimary) return;
     _tryActive = false;
     const center = $('#tutTryCenter');
     if (center) center.style.transform = 'translate(-50%,-50%)';
@@ -89,20 +90,14 @@ function _bindTrySwipe() {
     const dy = e.clientY - _tryStartY;
     const dist = Math.sqrt(dx * dx + dy * dy);
 
-    /* Tap detection — if distance is short, check if a corner was tapped */
-    if (dist < SWIPE_DIST) {
-      const tapped = document.elementFromPoint(e.clientX, e.clientY);
-      const cornerEl = tapped?.closest('.tut-try-corner');
-      if (cornerEl) {
-        const isUL = cornerEl.classList.contains('tut-tc-ul');
-        const isUR = cornerEl.classList.contains('tut-tc-ur');
-        const isDL = cornerEl.classList.contains('tut-tc-dl');
-        const isDR = cornerEl.classList.contains('tut-tc-dr');
-        const dir = isUL ? 'ul' : isUR ? 'ur' : isDL ? 'dl' : isDR ? 'dr' : null;
-        if (dir) { _showTryFeedback(dir === 'ul', dir); return; }
-      }
+    // As in the arena, an explicit drop on a key takes precedence over
+    // direction. The upper-left key is below the receiver on phones.
+    const key = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-tutorial-dir]');
+    if (key && area.contains(key)) {
+      _showTryFeedback(key.dataset.tutorialDir === 'ul', key.dataset.tutorialDir);
       return;
     }
+    if (dist < SWIPE_DIST) return;
 
     /* Determine swipe direction (4 diagonal) */
     const isUp = dy < 0;
@@ -117,7 +112,8 @@ function _bindTrySwipe() {
     _showTryFeedback(correct, dir);
   });
 
-  area.addEventListener('pointercancel', () => {
+  area.addEventListener('pointercancel', e => {
+    if (!e.isPrimary) return;
     _tryActive = false;
     const center = $('#tutTryCenter');
     if (center) center.style.transform = 'translate(-50%,-50%)';

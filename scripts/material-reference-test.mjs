@@ -38,9 +38,10 @@ assert.deepEqual(prismRegions(late), [0, 0, 1]);
 assert.equal(JSON.stringify(source), before, 'Artwork cannot mutate saved progress');
 assert.match(prismIsland(late, 2), /data-restored="1"/);
 assert.match(prismIsland(late, 0), /data-restored="0"/);
-for (let count = 0; count <= 12; count++) {
+for (let count = 0; count <= PRISM_LEVELS.length; count++) {
   const progress = prismProgress({ prism: { version: 1, levels: Object.fromEntries(PRISM_LEVELS.slice(0, count).map(level => [level.id, { stars: 3, bestShots: level.par }])) } });
   assert.deepEqual(prismRegions(progress), [0, 1, 2].map(zone => PRISM_LEVELS.slice(0, count).filter(level => level.zone === zone).length));
+  if (count === 12) assert.equal(progress.unlocked, 12, 'A complete original save opens the first encore puzzle');
 }
 console.log('PASS 18 bounded offline assets, ten distinct materials, canonical regional identities and pure artwork fixtures');
 

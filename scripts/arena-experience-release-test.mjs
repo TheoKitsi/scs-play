@@ -232,8 +232,13 @@ try {
               }
               if (mode !== 'sequenz') assert.equal(Number(view.read), 1);
               const state = await page.evaluate(() => __SCS_QA__.gameState());
-              if (state.stimulusId != null) {
-                await page.clock.runFor(mode === 'wissen' ? 1600 : 180);
+               if (state.stimulusId != null) {
+                 if (mode === 'wissen') {
+                   await answer(state.direction);
+                   assert.match(await page.locator('#gameNotice').innerText(), /Lesezeit|Reading time/);
+                   assert.equal(await page.locator('#game .corner-correct,#game .corner-wrong').count(), 0);
+                 }
+                 await page.clock.runFor(mode === 'wissen' ? 1600 : 180);
                 await answer(state.direction);
                 const hit = await page.evaluate(() => ({ kind: document.querySelector('.corner-correct')?.dataset.impact,
                   state: __SCS_QA__.gameState() }));

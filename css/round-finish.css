@@ -1,20 +1,58 @@
 /* Round briefing, recovery and receipt. All surfaces are inside the existing
    overlays or task faces; the playfield keeps its measured hit rectangles. */
 #game #countdownOverlay {
-  flex-direction: column;
-  gap: 14px;
+  padding: max(10px,var(--safe-top)) max(12px,var(--safe-right)) max(10px,var(--safe-bottom)) max(12px,var(--safe-left));
+  background:var(--bg);
+  overflow:auto;
 }
+.round-marquee {
+  width:min(100%,32rem); margin:auto; overflow:hidden; border:1px solid var(--outline);
+  border-radius:24px 6px; background:var(--surface); color:var(--text); box-shadow:0 12px 40px #0005;
+}
+.round-porthole {
+  height:clamp(72px,31svh,260px); position:relative; isolation:isolate; overflow:hidden;
+  background:var(--arcade-room) center 40% / cover;
+}
+.round-porthole::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border-block-end:3px double #f1e4c28c;
+  background:linear-gradient(180deg,#1218290d 55%,#11182785);
+}
+.round-slate {
+  padding:clamp(14px,4vw,25px); display:grid; grid-template-columns:minmax(0,1fr) auto;
+  gap:10px 12px; align-items:center; text-align:start;
+}
+.round-slate small,.round-slate strong {display:block; overflow-wrap:anywhere}
+.round-slate small {color:var(--text-dim); font:650 .78rem/1.3 var(--font-display); letter-spacing:.09em; text-transform:uppercase}
+.round-slate strong {margin-top:3px; font:600 clamp(1.7rem,7vw,2.65rem)/1.07 Georgia,serif}
+#game .round-slate .countdown-num {width:clamp(66px,18vw,92px); font-size:clamp(1.35rem,5.6vw,2rem); letter-spacing:-.04em}
 .round-count-guide {
+  grid-column:1/-1;
   margin: 0;
-  padding: .4em .75em;
-  max-width: min(90%, 26rem);
-  text-align: center;
+  padding: .65em 0 0;
+  text-align: start;
   overflow-wrap: anywhere;
   background: var(--surface);
   color: var(--text);
-  border-block: 1px solid var(--outline);
+  border-top: 1px solid var(--outline);
   font: 550 1rem/1.3 var(--font-display);
 }
+@media (orientation:landscape) and (max-height:500px) {
+  .round-marquee {display:grid; grid-template-columns:30% 1fr; width:min(100%,42rem)}
+  .round-porthole {height:100%}
+}
+@media(prefers-reduced-motion:no-preference) {
+  body[data-perf-mode=high]:not([data-reduced-motion]) #countdownOverlay.active .round-porthole {
+    animation:room-arrival .65s ease-out both;
+  }
+}
+@keyframes room-arrival {from{opacity:.65;transform:scale(1.035)}to{opacity:1;transform:none}}
+/* Continue the scene into the margins of the instrument. A dark scrim at
+   the HUD and play surface keeps the actual task faces independent of the art. */
+#game[data-mode-world] .arcade-engine-layer {
+  background:linear-gradient(180deg,var(--bg) 7%,color-mix(in srgb,var(--bg) 60%,transparent) 30%,var(--bg) 80%),
+    var(--arcade-room) center 40% / cover no-repeat,var(--bg);
+}
+@media(forced-colors:active){.round-porthole{display:none}.round-marquee{display:block}}
 #game .mode-instruction-panel, #game .pause-panel {
   width: min(100%, 26rem);
   max-height: calc(100% - 16px);
@@ -33,10 +71,7 @@
   text-align: start;
 }
 #game #modeInstructionIcon { width: 68px; height: 60px; margin: 0 }
-#game #modeInstructionIcon .mode-preview { width: 100%; height: 100%; box-shadow: none }
-#modeInstructionIcon :is(.preview-equation,.preview-question,.preview-recall,.preview-ink) { font-size: 21px; white-space: nowrap }
-#modeInstructionIcon .preview-arrows { font-size: 14px; gap: 2px }
-#modeInstructionIcon .preview-sequence i { font-size: 12px }
+#game .arcade-room-art { display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; border:1px solid var(--outline) }
 #game :is(#modeInstructionTitle,.pause-mode-badge) {
   margin: 0;
   font: 600 clamp(1.3rem, 5vw, 1.75rem)/1.12 Georgia, serif;
@@ -107,6 +142,10 @@
   background: none;
 }
 #game .pause-world { grid-row: 1 / span 2; align-self: center; width: 64px; height: 57px }
+@media (min-height:640px) and (orientation:portrait) {
+  #game #pauseGameInfo .pause-world { display:block; grid-column:1/-1; grid-row:1; width:100%; height:clamp(64px,12svh,120px); margin-bottom:5px }
+  #game #pauseGameInfo :is(.pause-mode-badge,.pause-rule) { grid-column:1/-1 }
+}
 .pause-rule { grid-column: 2; color: var(--text-dim); font-size: .9rem; line-height: 1.25; overflow-wrap: anywhere }
 .pause-facts {
   grid-column: 1 / -1;

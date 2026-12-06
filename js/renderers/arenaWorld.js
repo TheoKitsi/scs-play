@@ -12,6 +12,11 @@ const WORLDS = {
   chaos: { family: 'reflex', path: 'M12 32V18H34L40 24H60L66 18H88V32M12 68V82H34L40 76H60L66 82H88V68M8 40L18 34V46L8 52ZM82 54L92 48V60L82 66ZM30 12L36 18M64 82L70 88M70 12L64 18M36 82L30 88' },
 };
 const ALIASES = { ultra: 'expert', algebra: 'mathe', worte: 'wissen', hauptstaedte: 'wissen' };
+const ROOMS = {
+  klassik:'arcade-optics.svg', beginner:'sunhall.webp', expert:'arcade-orbit.svg',
+  mathe:'arcade-register.svg', wissen:'archive.webp', memo:'arcade-recall.svg',
+  sequenz:'arcade-recall.svg', stroop:'arcade-optics.svg', fokus:'arcade-orbit.svg', chaos:'moonhall.webp',
+};
 // Opaque architectural relief, drawn once. No stimulus/target data is accepted.
 const DECKS = {
   klassik: 'M4 12H96V88H4ZM8 16V84H92V16Z',
@@ -28,7 +33,7 @@ const DECKS = {
 
 export function arenaWorld(mode) {
   const id = Object.hasOwn(WORLDS, mode) ? mode : Object.hasOwn(ALIASES, mode) ? ALIASES[mode] : 'klassik';
-  return { id, ...WORLDS[id] };
+  return { id, ...WORLDS[id], room: `img/scenery/${ROOMS[id]}` };
 }
 
 export function arenaBlueprint(mode) {

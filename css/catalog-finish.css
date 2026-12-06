@@ -1,8 +1,8 @@
 /* Arcade field guide. The same four rooms lead from the index into the stage. */
-#home[data-world-family="sort"],.catalog-cover[data-family="sort"]{--room:url("../img/scenery/optics.webp");--paper:#522e3d}
-#home[data-world-family="think"],.catalog-cover[data-family="think"]{--room:url("../img/scenery/calculus.webp");--paper:#20454c}
-#home[data-world-family="memory"],.catalog-cover[data-family="memory"]{--room:url("../img/scenery/archive.webp");--paper:#40374c}
-#home[data-world-family="reflex"],.catalog-cover[data-family="reflex"]{--room:url("../img/scenery/moonhall.webp");--paper:#283951}
+#home[data-world-family="sort"],.catalog-cover[data-family="sort"]{--paper:#522e3d}
+#home[data-world-family="think"],.catalog-cover[data-family="think"]{--paper:#20454c}
+#home[data-world-family="memory"],.catalog-cover[data-family="memory"]{--paper:#40374c}
+#home[data-world-family="reflex"],.catalog-cover[data-family="reflex"]{--paper:#283951}
 #home .hero-backdrop{display:none}
 #home .hero-zone{flex:0 0 auto;gap:5px}
 #home .mode-browser-bar{gap:6px;justify-content:flex-start;padding:5px 0}
@@ -44,7 +44,7 @@
 #home .today-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));align-items:stretch}
 #home .today-actions :is(.daily-card,.wheel-card){
   border:0;border-radius:6px;justify-content:space-between;align-items:stretch;gap:5px;padding:14px;color:#fff3df;
-  background:linear-gradient(92deg,#2d354bf7,#2d354be8 55%,#2d354b82),url("../img/scenery/harbour.webp") center/cover;
+  background:linear-gradient(92deg,#2d354bf7,#2d354be8 55%,#2d354b82),var(--daily-room,none) center/cover;
 }
 #home .today-actions .wheel-card{background:linear-gradient(92deg,#463746f7,#463746e8 55%,#46374682),url("../img/scenery/sunhall.webp") center/cover}
 #home .today-actions .daily-info{display:grid;gap:3px}
@@ -73,7 +73,8 @@
   background:var(--surface);box-shadow:none;border:1px solid var(--outline)
 }
 #modePicker .mode-choice[aria-pressed=true]{border-color:var(--primary-glow);box-shadow:inset 3px 0 var(--primary-glow)}
-.catalog-cover{grid-column:1;grid-row:1/span 4;align-self:stretch;width:100%;display:grid;place-items:center;border-radius:4px;background:linear-gradient(#18172444,#15152263),var(--room) center/cover,var(--paper)}
+.catalog-cover{position:relative;overflow:hidden;grid-column:1;grid-row:1/span 4;align-self:stretch;width:100%;display:grid;place-items:center;border-radius:4px;background:var(--paper)}
+.catalog-cover>.arcade-room-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.8}
 #modePicker .mode-choice .mode-preview{width:76%;height:auto;aspect-ratio:1.05;filter:none}
 #modePicker .preview-equation,.records-preview .preview-equation{font-size:1rem;white-space:nowrap;line-height:1.1}
 #modePicker .preview-arrows,.records-preview .preview-arrows{font-size:.85rem;gap:1px}

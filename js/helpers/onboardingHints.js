@@ -120,7 +120,9 @@ function positionSpotlight(overlay, hint) {
 }
 
 function showHint(hint) {
-  if (!isHomeActive()) return;
+  // A delayed hint must not take over a purchase, reserve explanation or
+  // other dialog that the player opened during the initial delay.
+  if (!isHomeActive() || document.querySelector('[aria-modal="true"].active')) return;
   const overlay = createOverlay();
   overlay.dataset.hintId = hint.id;
   _activeHint = hint;

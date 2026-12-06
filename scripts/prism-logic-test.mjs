@@ -40,8 +40,8 @@ for (const [index, level] of PRISM_LEVELS.entries()) {
   assert.equal(new Set(signals.filter(e => e.kind === 'activate').map(e => e.id)).size, level.nodes.filter(n => n.kind === 'crystal').length);
   console.log(`PASS ${String(index + 1).padStart(2, '0')} ${level.id}: ${sim.shots} pulse(s), 3 stars`);
 }
-assert.equal(prismProgress(save.data).completed, 12);
-assert.equal(prismProgress(save.data).stars, 36);
+assert.equal(prismProgress(save.data).completed, PRISM_LEVELS.length);
+assert.equal(prismProgress(save.data).stars, PRISM_LEVELS.length * 3);
 const { prism: _prism, ...legacy } = save.data;
 assert.equal(JSON.stringify(legacy), original, 'Arcade progress, currency and awards survive unchanged');
 

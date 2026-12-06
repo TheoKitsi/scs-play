@@ -127,7 +127,7 @@ ${bundledJsAssets.join(',\n')},
   './img/install/garden.webp',
   './img/install/arcade.webp',
 ${MATERIAL_FILES.map(file => `  './${file}',`).join('\n')}
-${readdirSync(resolve(root, 'img/scenery')).filter(file => file.endsWith('.webp')).map(file => `  './img/scenery/${file}',`).join('\n')}
+${readdirSync(resolve(root, 'img/scenery')).filter(file => /\.(webp|svg)$/.test(file)).map(file => `  './img/scenery/${file}',`).join('\n')}
   './audio/music/tracks.json',
   './audio/music/menu.mp3',
   './audio/music/classic.mp3',

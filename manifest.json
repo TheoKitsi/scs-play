@@ -1,7 +1,7 @@
 {
   "name": "SCS Play — Swipe Sort Score",
   "short_name": "SCS Play",
-  "description": "Erwecke die schwebenden Gärten mit Licht. Spiele zwölf Rätsel und zehn Arcade-Modi offline.",
+  "description": "Erwecke die schwebenden Gärten mit Licht. Spiele 18 Rätsel und zehn Arcade-Modi offline.",
   "shortcuts": [
     { "name": "Lichtgarten weiterspielen", "short_name": "Lichtgarten", "url": "./index.html?view=garden" },
     { "name": "Spiele auswählen", "short_name": "Spielen", "url": "./index.html?view=play" },

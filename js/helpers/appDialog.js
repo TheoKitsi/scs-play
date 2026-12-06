@@ -15,13 +15,13 @@ function finish(value, restoreFocus = true) {
 }
 
 /** One bounded, text-only application dialog. Back/Escape never confirm. */
-export function appDialog({ title, message, confirmLabel, cancelLabel, copyText } = {}) {
+export function appDialog({ title, message, confirmLabel, cancelLabel, copyText, balance, returnFocus } = {}) {
   if (pending) {
     const previousOpener = opener;
     finish(false, false);
     previousOpener?.focus({ preventScroll: true });
   }
-  opener = document.activeElement;
+  opener = returnFocus ?? document.activeElement;
   if (!root) {
     root = document.createElement('div');
     root.id = 'appDialog';
@@ -30,7 +30,7 @@ export function appDialog({ title, message, confirmLabel, cancelLabel, copyText 
     root.setAttribute('aria-labelledby', 'appDialogTitle');
     root.setAttribute('aria-describedby', 'appDialogMessage');
     root.innerHTML = `<section class="app-dialog-panel">
-      <div class="app-dialog-body" role="group" aria-labelledby="appDialogTitle"><h2 id="appDialogTitle"></h2><p id="appDialogMessage"></p><textarea id="appDialogCopy" readonly hidden></textarea></div>
+      <div class="app-dialog-body" role="group" aria-labelledby="appDialogTitle"><h2 id="appDialogTitle"></h2><p id="appDialogMessage"></p><dl id="appDialogBalance" hidden><dt></dt><dd></dd></dl><textarea id="appDialogCopy" readonly hidden></textarea></div>
       <div class="app-dialog-actions"><button type="button" id="appDialogCancel" class="btn btn-secondary"></button><button type="button" id="appDialogConfirm" class="btn btn-primary"></button></div>
     </section>`;
     document.body.appendChild(root);
@@ -41,11 +41,17 @@ export function appDialog({ title, message, confirmLabel, cancelLabel, copyText 
     }).observe(body);
     root.querySelector('#appDialogConfirm').addEventListener('click', () => finish(true));
     root.querySelector('#appDialogCancel').addEventListener('click', () => finish(false));
+    root.querySelector('#appDialogCopy').addEventListener('focus', event => event.target.select());
     root.addEventListener('click', event => { if (event.target === root) finish(false); });
     window.addEventListener('scs:screenchange', () => finish(false, false));
   }
   root.querySelector('#appDialogTitle').textContent = title || t('app_title');
   root.querySelector('#appDialogMessage').textContent = message || '';
+  const ledger = root.querySelector('#appDialogBalance');
+  ledger.hidden = !balance;
+  ledger.querySelector('dt').textContent = balance?.label || '';
+  ledger.querySelector('dd').textContent = balance?.value || '';
+  root.setAttribute('aria-describedby', balance ? 'appDialogMessage appDialogBalance' : 'appDialogMessage');
   root.querySelector('#appDialogConfirm').textContent = confirmLabel || t('dialog_ok');
   const cancel = root.querySelector('#appDialogCancel');
   cancel.hidden = !cancelLabel;
@@ -57,7 +63,7 @@ export function appDialog({ title, message, confirmLabel, cancelLabel, copyText 
   root.querySelector('.app-dialog-panel').scrollTop = 0;
   return new Promise(resolve => {
     pending = resolve;
-    openModal(root, { initialFocus: cancelLabel ? '#appDialogCancel' : '#appDialogConfirm', onDismiss: () => finish(false) });
+    openModal(root, { returnFocus: opener, initialFocus: cancelLabel ? '#appDialogCancel' : '#appDialogConfirm', onDismiss: () => finish(false) });
     root.querySelector('.app-dialog-body').scrollTop = 0;
   });
 }

@@ -1,7 +1,7 @@
 ﻿/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    SCS Play â€” Service Worker
    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
-const CACHE = 'scs-v85';
+const CACHE = 'scs-v87';
 const ASSETS = [
   './',
   './index.html',
@@ -39,6 +39,10 @@ const ASSETS = [
   './img/scenery/optics.webp',
   './img/scenery/archive.webp',
   './img/scenery/calculus.webp',
+  './img/scenery/arcade-optics.svg',
+  './img/scenery/arcade-register.svg',
+  './img/scenery/arcade-recall.svg',
+  './img/scenery/arcade-orbit.svg',
   './js/screens/PlayHub.js',
   './js/renderers/playDock.js',
   './js/helpers/lastPlay.js',
@@ -73,6 +77,7 @@ const ASSETS = [
   './img/materials/prism-crystals.webp',
   './img/materials/studio-finishes.png',
   './js/game/prism/levels.js',
+  './js/game/prism/briefings.js',
   './js/game/prism/PrismSimulation.js',
   './js/renderers/prismIsland.js',
   './js/services/PrismProgress.js',
