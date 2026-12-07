@@ -47,6 +47,8 @@ try {
   await page.locator('#home.active').waitFor();
   await check(1, 0); // Keep the older counters even when their raw ratio exceeds 100%.
 
+  // Use the classic clock for the cancellable countdown; sorting Blitz opens directly.
+  await page.locator('.play-type-btn[data-play=classic]').click();
   await page.locator('#btnPlay').evaluate(button => { button.click(); button.click(); });
   await page.locator('#countdownOverlay.active').waitFor();
   await page.keyboard.press('Escape');
@@ -55,6 +57,7 @@ try {
 
   const app = await page.evaluateHandle(async () => (await import('/js/appState.js')).default);
   await page.waitForFunction(state => !state.gameStarting, app);
+  await page.locator('.play-type-btn[data-play=blitz]').click();
   await page.locator('#btnPlay').click();
   await running();
   for (let i = 0; i < 2; i++) {

@@ -1,10 +1,10 @@
 {
   "name": "SCS Play — Swipe Sort Score",
   "short_name": "SCS Play",
-  "description": "180 Lichtgarten-Rätsel und zehn Arcade-Spiele. Auch offline spielbar.",
+  "description": "Sortiere Farben und Formen im Blitz und schlage deine beste Serie. Auch offline spielbar.",
   "shortcuts": [
+    { "name": "Farben und Formen spielen", "short_name": "Sortieren", "url": "./index.html?view=play" },
     { "name": "Lichtgarten weiterspielen", "short_name": "Lichtgarten", "url": "./index.html?view=garden" },
-    { "name": "Spiele auswählen", "short_name": "Spielen", "url": "./index.html?view=play" },
     { "name": "Meine Sammlung", "short_name": "Sammlung", "url": "./index.html?view=collection" }
   ],
   "start_url": "./index.html",
@@ -45,18 +45,25 @@
   ],
   "screenshots": [
     {
+      "src": "img/install/arcade.webp",
+      "sizes": "360x640",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Farben-Blitz – sortiere den Spielstein ins passende Ziel"
+    },
+    {
+      "src": "img/install/shapes.webp",
+      "sizes": "360x640",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Formen-Blitz – finde die passende Silhouette"
+    },
+    {
       "src": "img/install/garden.webp",
       "sizes": "360x640",
       "type": "image/webp",
       "form_factor": "narrow",
       "label": "Lichtgarten – ziele mit dem Prisma auf die Kristalle"
-    },
-    {
-      "src": "img/install/arcade.webp",
-      "sizes": "360x640",
-      "type": "image/webp",
-      "form_factor": "narrow",
-      "label": "Arcade – ordne die Farben zu"
     }
   ],
   "prefer_related_applications": false

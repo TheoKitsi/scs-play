@@ -597,7 +597,7 @@ export function openPrism({ onHome, onHub, onQuickColors, challengeId = null, pl
       } else {
         arena = createPrismArena($('#pwArena'), level, callbacks, policy(), restored);
       }
-      app.audio.setMusicMode('endless'); startGardenMusic();
+      app.audio.setMusicMode('garden'); startGardenMusic();
       app.requestWakeLock?.(); setGameplayPerformanceActive(true);
     } catch {
       releaseArena();

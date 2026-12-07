@@ -3,8 +3,7 @@
   "appName": "SCS Play",
   "webDir": "docs",
   "server": {
-    "androidScheme": "https",
-    "appStartPath": "/native-start.html"
+    "androidScheme": "https"
   },
   "android": {
     "backgroundColor": "#080C14",

@@ -15,12 +15,14 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { targetPalette } from '../js/config.js';
 
 // Read production tokens so the gate cannot silently audit an older palette.
 const tokenCss = readFileSync(new URL('../css/partials/01-tokens.css', import.meta.url), 'utf8');
 const themeCss = readFileSync(new URL('../css/partials/09-extensions.css', import.meta.url), 'utf8');
 const prismCss = readFileSync(new URL('../css/prism.css', import.meta.url), 'utf8');
-const dockCss = readFileSync(new URL('../css/navigation-finish.css', import.meta.url), 'utf8');
+const catalogCss = readFileSync(new URL('../css/catalog-finish.css', import.meta.url), 'utf8');
+const legalCss = readFileSync(new URL('../css/legal.css', import.meta.url), 'utf8');
 function cssColor(css, name, fallback) {
   const match = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6}|#[0-9a-f]{3})(?=[;\\s])`, 'i'));
   if (match) return match[1];
@@ -119,14 +121,28 @@ const LIGHT = {
 // type: 'text' (normal ≥4.5), 'largeText' (≥3), 'ui' (≥3), 'enhanced' (≥7)
 
 const checks = [
-  // Test the fully tinted end of each selected key; its other end uses --text.
-  ...[...dockCss.matchAll(/--dock-facet:(#[0-9a-f]{6})/gi)].flatMap(([, facet]) =>
-    [DARK, LIGHT].map(theme => ({ label: `Current navigation key: ${facet}`, fg: theme.bg,
-      bg: compositeRgba(facet, 0.35, theme.text), min: 4.5, type: 'text' }))),
+  // The text column ends before the gradient opens to the unshaded photograph.
+  ...[...catalogCss.matchAll(/--catalog-shade:(#[0-9a-f]{6})/gi)].map(([,shade]) => ({
+    label:`Catalog caption over white artwork with ${shade} overlay`, fg:cssColor(catalogCss,'catalog-caption'),
+    bg:compositeRgba(shade,.80,'#ffffff'), min:4.5, type:'text'
+  })),
+  {label:'Legal reader: link on document',fg:cssColor(legalCss,'link'),bg:cssColor(legalCss,'surface'),min:4.5,type:'text'},
+  ...[DARK, LIGHT].flatMap(theme => [
+    ...[theme.bg, compositeRgba(theme.primaryGlow,.10,theme.bg)].flatMap(bg => [
+      {label:'Game choice: title on the hub background',fg:theme.text,bg,min:4.5,type:'text'},
+      {label:'Game choice: task or garden progress on the hub background',fg:theme.textDim,bg,min:4.5,type:'text'},
+    ]),
+    {label:'Dock: active destination',fg:theme.text,bg:theme.bg,min:4.5,type:'text'},
+    {label:'Dock: other destinations',fg:theme.textDim,bg:theme.bg,min:4.5,type:'text'},
+  ]),
   ...['#1c3040','#111f30'].map(bg => ({ label: `Prism console: supporting text on ${bg}`, fg: cssColor(prismCss, 'pw-muted'), bg, min: 4.5, type: 'text' })),
-  ...[['Twilight caption','#d3c8cc','#514051'],['Twilight launch','#332634','#ffdcaa'],['Quick colours caption','#e0d0d4','#302e41']]
+  ...[['Garden atlas pin','#fff3d9','#305248'],['Quick colours caption','#e0d0d4','#21313b']]
     .map(([label,fg,bg]) => ({ label, fg, bg, min: 4.5, type: 'text' })),
-  ...['#263949','#383345'].map(bg => ({ label:'Play hub: resume caption',fg:'#ffe0b6',bg,min:4.5,type:'text' })),
+  ...[['Valley','#304746','#b4e6cc'],['Mirror hall','#3b495e','#d6e2fa'],['Sun engine','#51473f','#ffe1b1']]
+    .flatMap(([region,bg,accent]) => [
+      {label:`${region}: caption at the brightest backdrop stop`,fg:'#c6d6d4',bg,min:4.5,type:'text'},
+      {label:`${region}: launch label`,fg:'#152e30',bg:accent,min:4.5,type:'text'},
+    ]),
   ...['#173b40','#24374b'].map(bg => ({ label: `Prism home: entry copy on ${bg}`, fg: '#c0d3d8', bg, min: 4.5, type: 'text' })),
   ...['pw-text', 'pw-muted', 'pw-mint'].map(token => ({ label: `Prism: ${token} on background`, fg: cssColor(prismCss, token), bg: cssColor(prismCss, 'pw-bg'), min: 4.5, type: 'text' })),
   ...(() => {
@@ -277,8 +293,16 @@ const configSource = readFileSync(new URL('../js/config.js', import.meta.url), '
 const sortCss = readFileSync(new URL('../css/detail-sort.css', import.meta.url), 'utf8');
 const outline = sortCss.match(/\[data-material-face\] > \* \{\s*stroke:\s*(#[\da-f]{6})/i)?.[1];
 if (!outline) throw new Error('Missing visible outer edge on shape silhouettes');
-// The measured charcoal backing of the formerly indistinct blue answer.
-checks.push({ label: 'Formen: silhouette edge on the blue key backing', fg: outline, bg: '#525152', min: 3, type: 'ui' });
+// No key backing: the silhouette must read on the field itself, including
+// the brightest endpoint of any equipped theme's matte gradient.
+const fieldStops = [DARK, ...THEMES].flatMap(theme => [theme.surface, compositeRgba(DARK.text, .06, theme.card)]);
+const brightestField = fieldStops.sort((a, b) => luminance(parseHex(b)) - luminance(parseHex(a)))[0];
+checks.push({ label: 'Formen: silhouette edge on the brightest matte field', fg: outline, bg: brightestField, min: 3, type: 'ui' });
+for (const colors of Object.values(targetPalette('beginner'))) {
+  for (const fg of colors) {
+    checks.push({ label: `Formen: tinted face ${fg} on the brightest matte field`, fg, bg: brightestField, min: 3, type: 'ui' });
+  }
+}
 const inkBlock = configSource.match(/STROOP_COLORS_4:\s*\[([\s\S]*?)\]/)?.[1];
 const inks = [...(inkBlock || '').matchAll(/hex:'(#[0-9a-f]{6})'/gi)].map(match => match[1]);
 if (inks.length !== 4) throw new Error('Missing canonical Stroop ink palette');

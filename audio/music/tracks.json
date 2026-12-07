@@ -1,9 +1,10 @@
 {
   "tracks": [
     "menu",
+    "blitz",
     "classic",
     "endless",
-    "blitz",
-    "competition"
+    "competition",
+    "garden"
   ]
 }

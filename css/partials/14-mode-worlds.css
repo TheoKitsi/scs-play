@@ -1,27 +1,27 @@
 /* Polished floor and two bounded studio lights. Nothing follows the stimulus;
    both sides share a neutral light rhythm, independent of the answer. */
-.resonance-stage{contain:strict;--arena-light:202,212,227;--light-min:.3;--light-max:.55;--light-seconds:14s;--energy-fill:8%;--world-ink:.25}
+.resonance-stage{contain:strict;--arena-light:202,212,227;--light-min:.3;--light-max:.55;--light-seconds:14s;--energy-fill:8%}
 /* Decoration has no transitionend consumers. Do not inherit the global
    accessibility shim's tiny all-property transitions when motion is toggled. */
 .resonance-stage,.resonance-stage *{transition-property:none}
-.arena-scenery{position:absolute;inset:0;pointer-events:none;contain:layout style}
-.arena-scenery::before{content:"";position:absolute;left:50%;top:var(--arena-cy,55%);transform:translate(-50%,-50%);pointer-events:none;border-radius:24px;width:min(94vw,780px);height:68%;border:1px solid rgba(var(--arena-light),.18);background:linear-gradient(180deg,rgba(255,255,255,.045),transparent 30%,rgba(0,0,0,.16));box-shadow:inset 0 2px rgba(255,255,255,.04),inset 0 -8px 14px rgba(0,0,0,.2)}
-.arena-blueprint{position:absolute;left:50%;top:var(--arena-cy,55%);width:min(90vw,740px);height:64%;transform:translate(-50%,-50%);pointer-events:none;mask-image:linear-gradient(#000 20%,transparent 43%,transparent 57%,#000 80%)}
-.world-engraving{fill:none;stroke:#CAD4E3;stroke-width:1;vector-effect:non-scaling-stroke;opacity:var(--world-ink)}
-.world-deck{fill:rgba(var(--arena-light),.06);stroke:rgba(var(--arena-light),.2);stroke-width:1;vector-effect:non-scaling-stroke}
+.arena-scenery{position:absolute;inset:-5px;pointer-events:none;contain:layout style}
+.arena-scenery,.arcade-engine-layer{
+  background:radial-gradient(ellipse at calc(20% + var(--field-x,0px)) calc(30% + var(--field-y,0px)),
+    color-mix(in srgb,var(--card) 94%,var(--text)),var(--surface) 90%);
+}
 .arena-light{position:absolute;top:calc(var(--arena-cy) - 24%);width:min(22vw,150px);height:min(48vh,420px);border-radius:50%;background:radial-gradient(ellipse,rgba(var(--arena-light),.16),transparent 68%);opacity:.65;pointer-events:none}
 .arena-light--left{left:max(0px,calc(50% - 400px))}
 .arena-light--right{right:max(0px,calc(50% - 400px))}
 .arena-light::after{content:"";position:absolute;left:50%;top:15%;width:2px;height:70%;border-radius:2px;background:linear-gradient(0deg,rgba(var(--arena-light),.7) var(--energy-fill),transparent 0)}
 body[data-perf-mode="high"] .resonance-stage[data-live] .arena-light{animation:arena-light-drift var(--light-seconds) ease-in-out infinite alternate}
 @keyframes arena-light-drift{from{transform:translate3d(0,10px,0) scaleY(.96);opacity:var(--light-min)}to{transform:translate3d(0,-14px,0) scaleY(1.04);opacity:var(--light-max)}}
-.resonance-stage[data-energy="flow"]{--resonance-strength:.15;--energy-fill:30%;--world-ink:.32;--light-min:.4;--light-max:.7}
-.resonance-stage[data-energy="charged"]{--resonance-strength:.19;--arena-light:220,215,192;--energy-fill:55%;--world-ink:.36;--light-max:.8;--light-seconds:12s}
-.resonance-stage[data-energy="surge"]{--resonance-strength:.23;--arena-light:236,211,152;--energy-fill:78%;--world-ink:.4;--light-min:.5;--light-max:.9;--light-seconds:10s}
-.resonance-stage[data-energy="fever"]{--resonance-strength:.27;--arena-light:246,215,143;--energy-fill:100%;--world-ink:.44;--light-min:.65;--light-max:1;--light-seconds:8s}
-.resonance-stage[data-phase="rush"]{--energy-fill:100%;--world-ink:.46;--light-seconds:4s;--light-min:.6;--light-max:.9}
-.resonance-stage[data-phase="cooldown"]{--energy-fill:8%;--world-ink:.25;--light-min:.25;--light-max:.4}
-.resonance-stage[data-phase="watch"]{--world-ink:.4;--energy-fill:50%}
+.resonance-stage[data-energy="flow"]{--resonance-strength:.15;--energy-fill:30%;--light-min:.4;--light-max:.7}
+.resonance-stage[data-energy="charged"]{--resonance-strength:.19;--arena-light:220,215,192;--energy-fill:55%;--light-max:.8;--light-seconds:12s}
+.resonance-stage[data-energy="surge"]{--resonance-strength:.23;--arena-light:236,211,152;--energy-fill:78%;--light-min:.5;--light-max:.9;--light-seconds:10s}
+.resonance-stage[data-energy="fever"]{--resonance-strength:.27;--arena-light:246,215,143;--energy-fill:100%;--light-min:.65;--light-max:1;--light-seconds:8s}
+.resonance-stage[data-phase="rush"]{--energy-fill:100%;--light-seconds:4s;--light-min:.6;--light-max:.9}
+.resonance-stage[data-phase="cooldown"]{--energy-fill:8%;--light-min:.25;--light-max:.4}
+.resonance-stage[data-phase="watch"]{--energy-fill:50%}
 .arena-signal{position:absolute;left:calc(50% - 16px);top:calc(var(--arena-cy) - 2px);width:32px;height:4px;border-radius:50%;background:linear-gradient(90deg,transparent,#E4EAF4,transparent);opacity:0}
 
 /* Only the committed target's contents spring. Button geometry never moves. */
@@ -33,19 +33,7 @@ body[data-perf-mode="high"] .resonance-stage[data-live] .arena-light{animation:a
 @keyframes arena-target-press{0%{transform:translateY(1px) scale(.95)}55%{transform:translateY(-1px) scale(var(--hit-scale,1.025))}100%{transform:none}}
 
 /* Different rhythms, identical information hierarchy. Reading stays protected. */
-#game[data-mode-world="think"] .arena-scenery::before{border-radius:12px;height:68%;background:linear-gradient(rgba(202,212,227,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(202,212,227,.035) 1px,transparent 1px);background-size:36px 36px}
 #game[data-mode-world="think"] .arena-light{opacity:.35;animation:none}
-#game[data-mode-world="memory"] .arena-scenery::before{background:linear-gradient(180deg,rgba(202,212,227,.055),transparent 30%,transparent 70%,rgba(202,212,227,.03))}
-#game[data-mode-world="reflex"] .arena-scenery::before{background:none;box-shadow:none}
-.resonance-stage[data-world="klassik"] .arena-scenery::before{border-radius:18px;border-block-width:3px}
-.resonance-stage[data-world="beginner"] .arena-scenery::before{border-radius:40px 12px;border-block-width:2px}
-.resonance-stage[data-world="expert"] .arena-scenery::before{border-radius:36px;height:58%}
-.resonance-stage[data-world="wissen"] .arena-scenery::before{border-radius:5% 15%;background:linear-gradient(90deg,transparent 49.8%,rgba(202,212,227,.06) 50%,transparent 50.2%)}
-.resonance-stage[data-world="memo"] .arena-scenery::before{height:68%;border-radius:12px;border-block:4px double rgba(var(--arena-light),.2)}
-.resonance-stage[data-world="sequenz"] .arena-scenery::before{border-radius:32px 12px;height:68%}
-.resonance-stage[data-world="stroop"] .arena-scenery::before{border-radius:12%;border-inline-width:3px}
-.resonance-stage[data-world="fokus"] .arena-scenery::before{border-radius:32px;width:min(80vw,640px);height:56%}
-.resonance-stage[data-world="chaos"] .arena-scenery::before{border-radius:24px 6px;border-block-style:dashed}
 
 /* Stations have an inset instrument face and a separate chassis. Nothing
    changes the broad answer-colored face or transforms a hit rectangle. */
@@ -112,7 +100,6 @@ body[data-perf-mode="low"] #home *::after{
   animation-play-state: paused !important;
 }
 body[data-perf-mode="low"] #game .corner-shape svg{filter:none}
-body[data-perf-mode="low"] .arena-scenery::before{box-shadow:none}
 body[data-perf-mode="low"] .arena-light{display:none}
 @media(forced-colors:active){.resonance-stage{display:none}}
 

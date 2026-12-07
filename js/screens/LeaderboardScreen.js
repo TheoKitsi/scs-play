@@ -38,6 +38,7 @@ function renderLeaderboard() {
   const topic = `${t(`mode_${lbMode}`)} · ${t(`play_${lbFilter}`)}`;
   const rule = !save.isModeUnlocked(lbMode) ? t('mode_locked', { n:getUnlockLevel(lbMode) })
     : lbMode === 'sequenz' && lbFilter !== 'endless' ? t('sequenz_endless_only')
+    : lbMode === 'mix' && lbFilter !== 'blitz' ? t('mix_blitz_only')
     : lbFilter === 'competition' && !save.isCompetitionUnlocked() ? t('play_competition_locked') : '';
 
   if (scores.length === 0) {

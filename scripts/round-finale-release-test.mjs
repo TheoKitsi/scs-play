@@ -74,6 +74,80 @@ async function answers(page, count) {
 
 async function noErrors(page) { assert.deepEqual(await page.evaluate(() => __finaleErrors), []); }
 
+async function checkSortReplay(browser) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true,
+    locale: 'de-DE', serviceWorkers: 'block', reducedMotion: 'reduce' });
+  try {
+    await context.addInitScript(() => {
+      localStorage.setItem('scsQa', '1');
+      // A pre-scoped save: only its Blitz entry belongs to the Shapes record.
+      localStorage.setItem('scs_save:guest', JSON.stringify({
+        pb_beginner: 8000, scores_beginner: [
+          { mode: 'beginner', playType: 'classic', score: 8000 },
+          { mode: 'beginner', playType: 'blitz', score: 4000 },
+        ],
+      }));
+    });
+    const page = await context.newPage();
+    await page.clock.install();
+    await page.goto(`${base}?view=play`);
+    for (const mode of ['klassik', 'beginner', 'mix']) {
+      await page.locator(`#hub.active [data-action="${mode}"]`).tap();
+      await answers(page, 2);
+      let missed;
+      if (mode !== 'beginner') {
+        await page.waitForFunction(() => __SCS_QA__.gameState().stimulusId === 3 && __SCS_QA__.gameState().stimulusAge > 150);
+        const dir = await page.evaluate(() => __SCS_QA__.gameState().direction);
+        const correct = page.locator(`#game .corner-shape[data-dir="${dir}"]`);
+        const wrong = page.locator(`#game .corner-shape:visible:not([data-dir="${dir}"])`).first();
+        missed = {prompt: await page.locator('#centerPlatform').getAttribute('aria-label'),
+          right: await correct.getAttribute('aria-label'), wrong: await wrong.getAttribute('aria-label')};
+        await wrong.tap();
+      }
+      const secondsLeft = await page.evaluate(() => __SCS_QA__.gameState().timer);
+      await page.clock.fastForward((secondsLeft + 1) * 1000);
+      const result = page.locator('#results.active[data-sort-result]');
+      await result.waitFor();
+      const facts = result.locator('.sort-result-facts');
+      assert.deepEqual(await facts.locator('dt').allTextContents(), ['Richtig', 'Beste Serie', 'Bestwert']);
+      const score = Number(await result.locator('#resScore').getAttribute('data-final-score'));
+      const record = mode === 'beginner' ? Math.max(4000, score) : score;
+      assert.deepEqual(await facts.locator('dd').allTextContents(), ['2', '2', record.toLocaleString('de')]);
+      const replay = result.getByRole('button', { name: 'Nochmal', exact: true });
+      const metricsBox = await facts.boundingBox(), actionBox = await replay.boundingBox();
+      assert.ok(metricsBox.y >= 0 && metricsBox.y + metricsBox.height <= actionBox.y);
+      assert.ok(actionBox.height >= 44 && actionBox.y + actionBox.height <= page.viewportSize().height);
+      const before = await page.evaluate(() => __SCS_QA__.progressionState());
+      const card = result.locator('#sortRetry');
+      assert.equal(await card.isVisible(), !!missed);
+      if (missed) {
+        await card.locator('summary').tap();
+        assert.equal(await card.locator('#sortRetryPrompt').innerText(), missed.prompt);
+        await card.getByRole('button', {name:missed.wrong, exact:true}).tap();
+        assert.match(await card.getByRole('status').innerText(), /anderes Ziel/);
+        const solution = card.getByRole('button', {name:missed.right, exact:true});
+        await solution.focus();
+        await solution.press('Enter');
+        assert.match(await card.getByRole('status').innerText(), /Richtig!/);
+        assert.equal(await card.locator('button[aria-disabled=true]').count(), 4);
+        assert.equal(Number(await result.locator('#resScore').getAttribute('data-final-score')), score);
+        assert.deepEqual(await page.evaluate(() => __SCS_QA__.progressionState()), before);
+      }
+      await replay.tap();
+      await page.waitForFunction(mode => {
+        const game = __SCS_QA__.gameState();
+        return game.running && game.mode === mode && game.playType === 'blitz' && game.stimulusId != null;
+      }, mode);
+      const after = await page.evaluate(() => __SCS_QA__.progressionState());
+      assert.equal(after.lives, before.lives);
+      assert.equal(after.fire, before.fire);
+      await page.locator('#btnPause').tap();
+      await page.locator('#btnPauseQuit').tap();
+    }
+    console.log('PASS: all three sorting Blitz results show hits, best streak and scoped record; one tap replays the mode without spending a life or fire');
+  } finally { await context.close(); }
+}
+
 async function checkHubStorage(browser, engine) {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true,
     locale: 'de-DE', serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -192,6 +266,7 @@ try {
       assert.equal(preview.trace.cues[0].label, 'Zeit abgelaufen');
       assert.deepEqual(preview.trace.cues[0].rects, rects, 'Ending never transforms the target buttons');
       assert.equal(Number(preview.display), preview.state.score, 'Continue shows the raw score, not already-awarded bonuses');
+      assert.equal(await page.locator('.sort-result-facts').count(), 0, 'No final record on a provisional card');
       assert.equal(preview.inert, false);
       assert.equal(await page.locator('#btnResContinueUse').isVisible(), true, 'No animation gate on decisions');
       if (out) await page.screenshot({ path: resolve(out, `${engine}-continue.png`) });
@@ -200,6 +275,7 @@ try {
       assert.equal(await page.evaluate(() => __finaleTrace.resultVisits), 1, 'Decline updates the same result card');
       assert.equal(await page.evaluate(() => __finaleTrace.cues.length), 1, 'Decline does not play a second ending');
       assert.equal(await page.locator('#btnOneMore').isVisible(), true);
+      assert.ok(await page.locator('#results .sort-result-facts').isVisible(), 'Declining settles the same Blitz result as direct timeout');
       assert.equal(await page.locator('.game-over-flash,.game-over-text').count(), 0);
       await page.waitForTimeout(450);
       const reference = await page.evaluate(() => JSON.parse(localStorage.getItem('scs_save:guest')).modeMastery.klassik.bestRuns);
@@ -320,11 +396,15 @@ try {
         assert.equal(await reduced.locator('#btnOneMore').isVisible(), true);
         assert.equal(await reduced.evaluate(() => __SCS_QA__.progressionState().xp), 0, 'An empty result still earns nothing');
         assert.equal(await reduced.locator('#resScore').textContent(), '—');
+        const emptyFacts = reduced.locator('#results .sort-result-facts');
+        assert.deepEqual(await emptyFacts.locator('dt').allTextContents(), ['Correct', 'Best streak', 'Best score']);
+        assert.deepEqual(await emptyFacts.locator('dd').allTextContents(), ['0', '0', '—']);
         await reduced.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
         assert.equal(await reduced.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         await noErrors(reduced);
         console.log(`PASS ${engine}: empty/no-life result, reduced motion, immediate actions and enlarged English layout`);
       } finally { await reducedContext.close(); }
+      await checkSortReplay(browser);
       await checkHubStorage(browser, engine);
     } finally { await context.close(); await browser.close(); }
   }

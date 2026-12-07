@@ -12,7 +12,6 @@
 #auth{overflow-x:hidden;overflow-y:auto;justify-content:center}
 #auth .auth-content{max-width:400px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:min-content;padding-block:24px}
 .auth-brand{margin-bottom:14px}
-.studio-etch{width:100%;height:clamp(42px,8vh,75px);display:block;color:var(--primary-glow);pointer-events:none}
 #auth{background:var(--studio-field)}
 #auth .auth-content{border:1px solid var(--studio-line);border-radius:24px 8px;background:var(--panel-fill);padding:clamp(18px,5vw,32px);box-shadow:var(--material-edge)}
 #auth .auth-brand{width:100%}

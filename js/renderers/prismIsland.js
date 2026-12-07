@@ -1,53 +1,61 @@
 import { PRISM_LEVELS } from '../game/prism/levels.js';
 import { MATERIAL_ASSETS } from '../engine/materialAssets.js';
 
-/* Sanitized campaign records only, never live puzzle/answer data. A record in
-   the Sun Engine must not restore the first garden by aggregate arithmetic. */
 export function prismRegions(progress) {
   return [0, 1, 2].map(zone => PRISM_LEVELS.filter(level => level.zone === zone && progress?.levels?.[level.id]).length);
 }
 
-// The original six wins restore the painted island. The next 54 grow six
-// flowering vines down its front ledge, one new shoot per distinct win.
-const ledge = [[192, 266], [359, 294], [254, 289], [450, 257], [305, 307], [410, 279]];
-const petals = ['#ffc5a3', '#dbc8ff', '#ffda80'];
-function cliffGarden(zone, count) {
-  let stems = '', leaves = '', flowers = '';
-  for (let i = 0; i < count - 6; i++) {
-    const vine = i % ledge.length, row = Math.floor(i / ledge.length);
-    const [rootX, rootY] = ledge[vine];
-    const side = (row + vine) % 2 ? 1 : -1;
-    const x = rootX + (row % 2 ? side * 4 : 0), y = rootY + row * 10;
-    stems += `M${x} ${y}l${-side * 4} 10`;
-    leaves += `M${x} ${y + 3}q${side * 12} -10 ${side * 16} -5q${-side * 5} 12 ${-side * 16} 5Z`;
-    if (row % 3 === 2) flowers += `M${x} ${y}l6 7 -6 8 -6 -8Z`;
-  }
-  // The last victory opens a crown of flowers across the whole cliff.
-  if (count === 60) for (const [x, y] of ledge) {
-    flowers += `M${x} ${y + 74}q10 -14 11 1q17 -1 4 9q2 15 -11 5q-14 8 -11 -6q-15 -8 0 -12Z`;
-  }
-  return stems ? `<g><path d="${stems}" fill="none" stroke="#84ae89" stroke-width="3"/><path d="${leaves}" fill="#9ad6ad"/><path d="${flowers}" fill="${petals[zone]}"/></g>` : '';
+const foliage = ['#96c09e', '#abc6ca', '#c8b687'];
+const flower = ['#f2ba9e', '#d2c4ea', '#ffe2a0'];
+const ledge = [[162, 312], [470, 315], [227, 329], [409, 331], [287, 342], [352, 342]];
+
+function hangingGarden(zone, count) {
+  // Nine growth stages per hanging plant give all 54 later wins their own
+  // silhouette. At full restoration the six pendants are all in flower.
+  return ledge.map(([x, y], i) => {
+    const stage = Math.min(9, Math.max(0, Math.ceil((count - 6 - i) / 6)));
+    if (!stage) return '';
+    const length = 11 + stage * 6;
+    return `<g transform="translate(${x} ${y}) scale(${i % 2 ? -1 : 1} 1)">
+      <path d="M-2 0 Q11 20 1 ${length} Q4 28 -4 0Z" fill="#517a69"/>
+      <path d="M4 13 Q-13 12 -16 0 Q-1 -1 4 13Z M4 ${length - 4} q1 -17 15 -21 q-1 16 -15 21Z" fill="${foliage[zone]}"/>
+      ${stage === 9 ? `<path d="M2 ${length - 8} q-15 -6 -11 6 q3 10 12 13 q14 -6 15 -16 q-4 -8 -16 -3Z" fill="${flower[zone]}"/>` : ''}
+    </g>`;
+  }).join('');
 }
 
-/** Original baked island frames, shared by home, map, regions and results.
- * The simple geometry beneath each image is also an unavailable-art fallback.
- * No filters, animation, generated IDs or runtime texture generation. */
+// The small relief fits *inside* the opaque body of every local plate, so
+// no fallback edges bleed through the transparent margin when decoding works.
+function relief(zone, count) {
+  const marks = [
+    '<path d="m316 226 18 32 -17 16 -16 -19Z" fill="#b3d6c6"/><path d="m316 226 1 48 17 -16Z" fill="#709e95"/>',
+    '<path d="m278 237 29 8v32l-29 -8Zm51 8 29 -8v32l-29 8Z" fill="#b9cddd"/>',
+    '<ellipse cx="320" cy="254" rx="28" ry="23" fill="#776653"/><ellipse cx="317" cy="250" rx="23" ry="20" fill="#dfc491"/>',
+  ];
+  return `<g>
+    <path d="M99 254 C109 332 196 378 320 379 C456 379 534 327 541 254Z" fill="#45606a"/>
+    <path d="M115 271 Q165 354 312 376 Q174 365 124 302Z" fill="#66817d"/>
+    <ellipse cx="320" cy="254" rx="219" ry="71" fill="${foliage[zone]}"/>
+    ${marks[zone]}${Array.from({ length: Math.min(count, 6) }, (_, i) =>
+      `<ellipse cx="${215 + i * 41}" cy="${292 + Math.sin(i * Math.PI / 5) * 9}" rx="7" ry="5" fill="${flower[zone]}"/>`).join('')}
+  </g>`;
+}
+
+/** One local seven-frame contact sheet per region, used at every map size. */
 export function prismIsland(progress, zone = null, atlas = false) {
   const regions = prismRegions(progress);
-  const island = (index, x = 0, y = 0, width = 640, height = 480) => `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="0 0 640 480" overflow="hidden" data-pw-region="${index}" data-restored="${regions[index]}">
-    <g fill="#223b4b"><path d="m205 260 112-30 116 30-40 65-82 23-87-32Z"/><path d="m205 260 112-30 116 30-116 34Z" fill="#57776f"/>
-      ${index === 2 ? '<circle cx="320" cy="262" r="18" fill="none" stroke="#b59f72" stroke-width="3"/>' : index === 1 ? '<path d="M291 267v-23l20 5v23Zm40 0v-23l20 5v23Z" fill="#99b6bc"/>' : '<path d="m320 242 12 22-12 13-12-13Z" fill="#9aafa1"/>'}
-    </g><image href="${MATERIAL_ASSETS.islands[index]}" x="${-Math.min(6, regions[index]) * 640}" width="4480" height="480"/>${cliffGarden(index, regions[index])}</svg>`;
+  const island = (index, x = 0, y = 0, width = 640, height = 480) => {
+    const count = regions[index];
+    return `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="0 0 640 480" overflow="hidden" data-pw-region="${index}" data-restored="${count}">
+      ${relief(index, count)}
+      <image href="${MATERIAL_ASSETS.islands[index]}" x="${-Math.min(6, count) * 640}" width="4480" height="480"/>
+      ${hangingGarden(index, count)}</svg>`;
+  };
   if (Number.isInteger(zone) && zone >= 0 && zone <= 2) return `<svg class="pw-islands pw-islands--region" viewBox="0 0 640 480" aria-hidden="true" focusable="false">${island(zone)}</svg>`;
+  // On the atlas leave space below each bowl for the three real pin buttons.
   return `<svg class="pw-islands" viewBox="0 0 600 400" aria-hidden="true" focusable="false">
-    ${atlas ? `<g fill="none" stroke="#bccdc6" opacity=".18">
-      <path d="M-10 80Q55 74 78 32T191-9M-10 98Q70 92 90 42T203-9M-10 116Q85 107 106 54T219-9M443 409Q488 358 539 354T612 320M459 409Q498 377 550 370T613 341"/>
-      <path d="M19 30v-11h14m534 0h14v11M19 370v11h14m534 0h14v-11"/>
-      <circle cx="537" cy="53" r="14"/><path d="M537 32v42m-21-21h42"/></g>
-      <path d="M140 257Q127 143 295 119Q449 116 462 264" fill="none" stroke="#e3d1a5" stroke-width="3" stroke-dasharray="3 8"/>` : ''}
-    <g fill="#c3d9da" opacity=".045"><ellipse cx="78" cy="173" rx="123" ry="13"/><ellipse cx="464" cy="87" rx="150" ry="10"/><ellipse cx="367" cy="357" rx="180" ry="11"/></g>
-    ${atlas ? '' : '<path d="m153 264 147-113 153 122" fill="none" stroke="#4c6c7a" stroke-width="2" stroke-dasharray="2 8"/>'}
-    ${island(1, 153, 0, 310, 233)}${island(0, -29, 143, 340, 255)}${island(2, 291, 148, 340, 255)}
-    <g fill="#c6e5e3" opacity=".5"><circle cx="72" cy="97" r="1.2"/><circle cx="511" cy="163" r="1.2"/><circle cx="349" cy="364" r="1"/></g>
+    ${island(1, 143, atlas ? -25 : -5, 325, 244)}
+    ${island(0, -34, atlas ? 116 : 134, 350, 263)}
+    ${island(2, 283, atlas ? 116 : 134, 350, 263)}
   </svg>`;
 }

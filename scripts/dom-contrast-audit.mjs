@@ -140,6 +140,30 @@ async function checkForcedColors(browser, baseUrl) {
       }));
     });
     const page = await context.newPage();
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    const region = page.getByRole('region', {name:/^(Spielauswahl|Choose a game)$/});
+    const choices = region.getByRole('button');
+    await region.waitFor();
+    assert.deepEqual(await choices.evaluateAll(nodes => nodes.map(el => el.dataset.action)), ['klassik','beginner','mix','garden']);
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme, forcedColors: 'active' });
+      await page.locator('#hub [data-action=settings]').focus();
+      for (const button of await choices.all()) {
+        await page.keyboard.press('Tab');
+        assert.ok(await button.evaluate(el => el.matches(':focus-visible')), `${colorScheme}: Tab focuses each game in order`);
+        // The global button transition animates the outline width after focus.
+        await page.waitForFunction(() => parseFloat(getComputedStyle(document.activeElement).outlineWidth) >= 1);
+        assert.ok(await button.evaluate(el => {
+          const style = getComputedStyle(el);
+          const background = getComputedStyle(el.closest('#hub')).backgroundColor;
+          const labels = [...el.querySelectorAll('strong,small')];
+          return style.outlineStyle !== 'none' && style.outlineColor !== background &&
+            labels.length === 2 && labels.every(label => label.checkVisibility() &&
+              label.innerText.trim() && getComputedStyle(label).color !== background);
+        }), `${colorScheme}: game choice exposes its name, detail and keyboard focus in forced colors`);
+      }
+    }
+    console.log('PASS forced colors / all four game choices and keyboard focus');
     await page.goto(`${baseUrl}?view=arcade`, { waitUntil: 'networkidle' });
     await page.locator('#btnGuest,#home.active').filter({ visible: true }).first().waitFor();
     if (await page.locator('#btnGuest').isVisible()) await page.locator('#btnGuest').click();
@@ -157,11 +181,12 @@ async function checkForcedColors(browser, baseUrl) {
       await page.emulateMedia({ forcedColors });
       assert.ok(await cover.evaluate(el => {
         const bounds = el.getBoundingClientRect();
-        const prints = [...el.querySelectorAll('.preview-print')].map(mark => mark.getBoundingClientRect());
-        return prints.length === 5 && prints.every((r, i) => r.width > 0 && r.height > 0 &&
+        const marks = [...el.querySelectorAll('.preview-print')];
+        const prints = marks.map(mark => mark.getBoundingClientRect());
+        return marks.map(mark => mark.textContent).join('') === '12344' && prints.every((r, i) => r.width > 0 && r.height > 0 &&
           r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom &&
           prints.slice(i + 1).every(b => r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom));
-      }), `At 200% the five patterns fit separately inside the card (forced colors: ${forcedColors})`);
+      }), `At 200% the four digits and matching stimulus fit separately inside the card (forced colors: ${forcedColors})`);
     }
     await page.locator('#btnCloseModes').click();
     await page.evaluate(() => __SCS_QA__.setGameSelection('stroop', 'endless'));
@@ -196,7 +221,7 @@ async function checkForcedColors(browser, baseUrl) {
         }),
       };
     })).jsonValue();
-    assert.equal(new Set(pad.marks).size, 4);
+    assert.deepEqual(pad.marks.sort(), ['1', '2', '3', '4']);
     const names = {
       'rgb(239, 68, 68)': ['ROT', 'RED'], 'rgb(59, 130, 246)': ['BLAU', 'BLUE'],
       'rgb(16, 185, 129)': ['GRÜN', 'GREEN'], 'rgb(251, 191, 36)': ['GELB', 'YELLOW'],
@@ -207,18 +232,18 @@ async function checkForcedColors(browser, baseUrl) {
     const inkName = names[pad.ink][de ? 0 : 1];
     assert.ok(pad.answerLabel.endsWith(`: ${inkName}`));
     assert.equal(pad.label, de ? `Wort ${pad.word}, Schriftfarbe ${inkName}` : `Word ${pad.word}, ink color ${inkName}`);
-    assert.ok(pad.separated, 'The pattern must not cover the word at 200%');
-    assert.ok(pad.legible, 'Each pattern has readable type on an opaque contrasting badge');
+    assert.ok(pad.separated, 'The digit must not cover the word at 200%');
+    assert.ok(pad.legible, 'Each digit has readable type on an opaque contrasting badge');
     await page.locator(`.corner-shape[data-dir="${pad.dir}"]`).tap();
     await page.waitForFunction(() => __SCS_QA__.gameState().correct === 1);
-    console.log('PASS forced colors / catalog and playable Stroop ink and patterns');
+    console.log('PASS forced colors / catalog and playable Stroop ink and digits');
   } finally {
     await context.close();
   }
 }
 
 async function run() {
-  const staticServer = EXTERNAL_BASE ? null : await startStaticServer({ root: 'docs' });
+  const staticServer = EXTERNAL_BASE ? null : await startStaticServer({ root: process.env.SCS_TEST_ROOT || 'docs', port: 0 });
   const baseUrl = EXTERNAL_BASE || staticServer.baseUrl;
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext(DEVICE);
@@ -318,12 +343,15 @@ async function run() {
     for (const reducedMotion of ['no-preference', 'reduce']) {
       await page.emulateMedia({ reducedMotion });
       const penalty = await (await page.waitForFunction(() => {
-        const label = [...document.querySelectorAll('.score-pop-go')].find(el => /^-\d+s$/.test(el.textContent));
+        const blitz = document.querySelector('#game').hasAttribute('data-blitz-clock');
+        const label = [...document.querySelectorAll(blitz ? '#hudTimeChange' : '.score-pop-go')]
+          .find(el => /^[−-]\d+s$/.test(el.textContent));
         if (!label) return null;
         const fades = label.getAnimations().some(a => a.effect.getKeyframes().some(k => Number(k.opacity) < 1));
-        return { opacity: getComputedStyle(label).opacity, fades };
+        const clearOfScores = !blitz || label.getBoundingClientRect().bottom <= document.querySelector('.hud-scores').getBoundingClientRect().top;
+        return { opacity: getComputedStyle(label).opacity, fades, clearOfScores };
       })).jsonValue();
-      assert.deepEqual(penalty, { opacity: '1', fades: false }, `Time penalty remains opaque (${reducedMotion})`);
+      assert.deepEqual(penalty, { opacity: '1', fades: false, clearOfScores: true }, `Time penalty remains opaque and clear of scores (${reducedMotion})`);
     }
     await page.emulateMedia({ reducedMotion: null });
     await clickIfPresent(page, '#btnPause', 300);
@@ -340,6 +368,9 @@ async function run() {
     }
   }
 
+  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  await page.locator('#hub.active .hub-game-list').waitFor();
+  failures.push(...await scan(page, 'game selection'));
   for (const file of ['privacy-policy.html', 'terms-of-service.html']) {
     for (const lang of ['de', 'en']) {
       await page.goto(new URL(`${file}?lang=${lang}`, baseUrl).href, { waitUntil: 'networkidle' });

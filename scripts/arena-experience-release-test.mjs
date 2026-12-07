@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
+import { publicModes } from './lib/arcade-modes.mjs';
 
 const baseline = process.argv.includes('--baseline');
 const server = process.env.SCS_BASE ? null : await startStaticServer({ root: process.env.SCS_ARENA_ROOT || 'docs', port: 0 });
@@ -13,8 +14,52 @@ const base = process.env.SCS_BASE || server.baseUrl;
 const out = process.env.SCS_REVIEW_OUT && resolve(process.env.SCS_REVIEW_OUT, 'arena');
 if (out) mkdirSync(out, { recursive: true });
 const reports = [];
-const modes = (process.env.SCS_ARENA_MODES || 'klassik,beginner,expert,mathe,wissen,memo,sequenz,stroop,fokus,chaos').split(',');
+const modes = process.env.SCS_ARENA_MODES?.split(',') || publicModes;
 const smallPhone = { width: 320, height: 568 };
+
+async function checkMixSwitch(page, touch) {
+  const pads = page.locator('#game .corner-shape:visible');
+  const readPads = () => pads.evaluateAll(nodes => nodes.map(node => {
+    const r = node.getBoundingClientRect();
+    return { label: node.getAttribute('aria-label'), x: r.x, y: r.y, width: r.width, height: r.height };
+  }));
+  const initial = await readPads();
+  assert.equal(initial.length, 4);
+  const counts = () => page.evaluate(() => {
+    const { total, correct } = __SCS_QA__.gameState();
+    return [total, correct];
+  });
+  assert.deepEqual(await counts(), [0, 0]);
+  // The actual rule changes after four tasks. The unused attribute points at
+  // a different pad, so always matching by color would fail on the fifth tap.
+  for (let i = 0; i < 6; i++) {
+    const cue = i < 4 ? 'Farbe zuordnen' : 'Form zuordnen';
+    await page.clock.runFor(i ? 500 : 160);
+    const rule = page.locator('#modeRuleLabel:visible');
+    assert.equal(await rule.innerText(), cue);
+    assert.equal(await rule.getAttribute('data-beat'), i === 3 ? '4/4 → FORM' : `${i % 4 + 1}/4`);
+    if (i === 3) assert.match(await page.locator('#a11yLive').textContent(), /Danach: Form zuordnen/);
+    if (out && (i === 3 || i === 4)) {
+      await page.screenshot({path:resolve(out, `mix-${page.viewportSize().width}-${i === 3 ? 'before' : 'after'}-switch.png`)});
+    }
+    const stimulus = await page.locator('#centerPlatform').getAttribute('aria-label');
+    const [, prompt, color, shape] = /^([^:]+): ([^,]+), (.+)$/.exec(stimulus) || [];
+    assert.equal(prompt, cue, `Accessible Mix prompt agrees with visible rule: ${stimulus}`);
+    const targets = await readPads();
+    assert.deepEqual(targets, initial, 'All four labelled targets stay in the same rectangles through the switch');
+    const matchesColor = targets.filter(pad => pad.label.split(': ')[1]?.split(', ')[0] === color);
+    const matchesShape = targets.filter(pad => pad.label.split(': ')[1]?.split(', ')[1] === shape);
+    assert.equal(matchesColor.length, 1, `Unique target for ${color}`);
+    assert.equal(matchesShape.length, 1, `Unique target for ${shape}`);
+    assert.notEqual(matchesColor[0], matchesShape[0], 'Only the current rule resolves the competing matches');
+    const selected = cue === 'Farbe zuordnen' ? matchesColor[0] : matchesShape[0];
+    const x = selected.x + selected.width / 2, y = selected.y + selected.height / 2;
+    if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+    assert.deepEqual(await counts(), [i + 1, i + 1], `One Mix input produces exactly one correct answer (${cue})`);
+    assert.deepEqual(await readPads(), initial, 'Hit feedback keeps the four targets fixed');
+  }
+  console.log(`PASS Mix: ${touch ? 'touch' : 'mouse'} matched color → shape, six inputs / six hits, four fixed targets`);
+}
 
 async function checkFocusKeys(page) {
   const arrowKeys = { 0: 'ArrowRight', 90: 'ArrowDown', 180: 'ArrowLeft', 270: 'ArrowUp' };
@@ -117,6 +162,18 @@ async function checkTask(page, mode, phase) {
     const name = el => el.dataset.dir || el.id || el.tagName;
     const outside = (a, b) => a.left < b.left - 1 || a.right > b.right + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1;
     const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    if (mode === 'beginner') {
+      for (const pad of pads) {
+        const face = pad.querySelector('[data-material-face]');
+        const stone = face.getBoundingClientRect();
+        const key = pad.getBoundingClientRect();
+        if (outside(stone, key) || Math.min(stone.width, stone.height) < .72 * Math.min(key.width, key.height)) {
+          issues.push(`${name(pad)}: the shape must fill its key without clipping`);
+        }
+        const rgb = getComputedStyle(face).fill.match(/\d+/g).map(Number);
+        if (Math.max(...rgb) - Math.min(...rgb) > 40) issues.push(`${name(pad)}: saturated pigment competes with the shape`);
+      }
+    }
     const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
       Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
     for (const el of controls) {
@@ -241,7 +298,7 @@ try {
             await page.clock.setFixedTime(time);
             // Constant fixture RNG isolates task choice from decorative RNG
             // consumption between versions; never used in the real-play gate.
-             await page.evaluate(mode => { Math.random = () => .37; __SCS_QA__.setGameSelection(mode, 'endless'); document.querySelector('#btnPlay').click(); }, mode);
+             await page.evaluate(mode => { Math.random = () => .37; __SCS_QA__.setGameSelection(mode, mode === 'mix' ? 'blitz' : 'endless'); document.querySelector('#btnPlay').click(); }, mode);
              // Engine/module download is real asynchronous work, not part of
              // the fixture's virtual countdown budget. Do not race cold WebKit.
              await page.waitForSelector('#game.active,#tutorial.active');
@@ -393,7 +450,9 @@ try {
               }
               if (mode !== 'sequenz') assert.equal(Number(view.read), 1);
               const state = await page.evaluate(() => __SCS_QA__.gameState());
-               if (state.stimulusId != null) {
+               if (mode === 'mix') {
+                 await checkMixSwitch(page, phone);
+               } else if (state.stimulusId != null) {
                  if (mode === 'wissen') {
                    await answer(state.direction);
                    assert.match(await page.locator('#gameNotice').innerText(), /Lesezeit|Reading time/);

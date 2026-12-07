@@ -43,6 +43,18 @@ try {
     await page.locator(`#game .corner-shape[data-dir="${dir}"]`).tap();
     await page.waitForFunction(()=>__SCS_QA__.gameState().correct > 0);
   }
+  async function swipeToTarget(direction) {
+    const points = await page.evaluate(dir => {
+      const center = selector => {
+        const r = document.querySelector(selector).getBoundingClientRect();
+        return {x:r.x + r.width / 2, y:r.y + r.height / 2};
+      };
+      return {from:center('#centerPlatform'), to:center(`#game .corner-shape[data-dir="${dir}"]`)};
+    }, direction);
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[points.from]});
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[points.to]});
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+  }
   const cold = await browser.newPage({serviceWorkers:'block', viewport:{width:320,height:568},
     isMobile:true,hasTouch:true,locale:'de-DE'});
   const coldErrors = [];
@@ -72,6 +84,65 @@ try {
   await cold.close();
 
   const activeTab = tab => page.locator(`.screen.active .play-dock [data-action="${tab}"][aria-current]`).waitFor();
+  await page.goto(server.baseUrl);
+  await activeTab('play');
+  const choices = page.locator('#hub.active .hub-game-list .hub-game-choice');
+  async function checkSelection(lang, gardenAction = 'garden') {
+    const region = page.getByRole('region', {name:lang === 'de' ? 'Spielauswahl' : 'Choose a game', exact:true});
+    await region.waitFor();
+    const actions = ['klassik','beginner','mix',gardenAction];
+    assert.deepEqual(await choices.evaluateAll(nodes => nodes.map(el => el.dataset.action)), actions);
+    assert.equal(await region.getByRole('button').count(), 4);
+    const names = lang === 'de' ? [/^Farben-Blitz/, /^Formen/, /^Farbe × Form/, /^Lichtgarten/] :
+      [/^Color Blitz/, /^Shapes/, /^Color × Shape/, /^Light garden/i];
+    for (const [i, name] of names.entries()) {
+      assert.equal(await region.getByRole('button', {name}).getAttribute('data-action'), actions[i]);
+    }
+    assert.equal(await page.locator('#hub :is(canvas, [data-dir], [draggable=true], .hub-color-board)').count(), 0);
+    assert.ok(await choices.evaluateAll(nodes => nodes.every(el => {
+      const style = getComputedStyle(el), r = el.getBoundingClientRect();
+      return el.tagName === 'BUTTON' && !el.disabled && el.tabIndex === 0 &&
+        ['Top','Right','Bottom','Left'].every(side => parseFloat(style[`border${side}Width`]) === 0) &&
+        style.backgroundImage === 'none' && style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+        Math.abs(r.width - nodes[0].getBoundingClientRect().width) <= 1 &&
+        r.width >= 44 && r.height >= 44;
+    })), `${lang}: four borderless, keyboard-accessible touch targets`);
+  }
+  for (const viewport of [{width:360,height:640}, {width:320,height:568}]) {
+    await page.setViewportSize(viewport);
+    await checkSelection('de');
+    await page.locator('#hub .hub-scroll > .page-controls').waitFor();
+    assert.ok(await choices.evaluateAll(nodes => nodes.every(el => {
+      const r = el.getBoundingClientRect(), pager = document.querySelector('#hub .page-controls').getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= pager.top + 1 &&
+        el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })), `All choices are reachable on the first page at ${viewport.width}px`);
+  }
+  assert.match(await choices.last().innerText(), /Level 1 · Erstes Licht/);
+  assert.ok(!await page.evaluate(() => __SCS_QA__.gameState()?.running));
+  await capture('play');
+  await page.setViewportSize({width:360,height:640});
+  for (const mode of ['klassik','beginner','mix']) {
+    if (mode === 'beginner') {
+      await page.keyboard.press('Tab'); // Quit restored focus to Colors.
+      await focused('.hub-game-choice[data-action=beginner]');
+      await page.keyboard.press('Space');
+    } else await page.locator(`.hub-game-choice[data-action="${mode}"]`).tap();
+    const first = await (await page.waitForFunction(mode => {
+      const state = __SCS_QA__.gameState();
+      return document.querySelector('#game.active') && state?.mode === mode && state.running &&
+        state.direction && state.stimulusAge >= 120 && state;
+    }, mode)).jsonValue();
+    assert.equal(first.playType, 'blitz');
+    assert.deepEqual([first.stimulusId, first.total, first.correct, first.score], [1,0,0,0], `${mode}: launching does not score a move`);
+    const target = page.locator(`#game .corner-shape[data-dir="${first.direction}"]`);
+    if (mode === 'klassik') await swipeToTarget(first.direction);
+    else if (mode === 'beginner') await target.press('Enter');
+    else await target.tap();
+    await page.waitForFunction(() => __SCS_QA__.gameState().correct === 1 && __SCS_QA__.gameState().score > 0);
+    await page.locator('#btnPause').tap(); await page.locator('#btnPauseQuit').tap();
+    await focused(`#hub [data-action="${mode}"]`);
+  }
   await page.goto(`${server.baseUrl}/?view=play`);
   await activeTab('play');
   const rootDepth = await page.evaluate(() => history.length);
@@ -88,8 +159,7 @@ try {
   await page.goForward(); await activeTab('collection');
   assert.equal(await page.evaluate(() => history.length), rootDepth + 2);
 
-  await page.goto(server.baseUrl); await page.locator('#pwMenu').tap();
-  await capture('play');
+  await page.goto(server.baseUrl); await activeTab('play');
   await pick('settings');
   assert.match(await page.locator('#settings.active .btn-back-bottom').innerText(),/Spielen/);
   await page.locator('#btnEngagementReport').tap();
@@ -106,7 +176,7 @@ try {
   for (const dismiss of ['browser', 'escape', 'close']) {
     await pick('catalog');
     await focused('#modePicker [aria-pressed=true]');
-    assert.equal(await page.locator('#modePicker.active [data-mode-choice]').count(),10);
+    assert.equal(await page.locator('#modePicker.active [data-mode-choice]').count(), 11);
     if (dismiss === 'browser') { await capture('catalog'); await page.goBack(); }
     if (dismiss === 'escape') await page.keyboard.press('Escape');
     if (dismiss === 'close') await page.locator('#btnCloseModes').tap();
@@ -167,7 +237,19 @@ try {
     }));
     assert.deepEqual(dockLabels, [true, true, true], `${lang}: 320px / 200% navigation keeps each name whole`);
     await clearDock('awards');
-    await pick('play'); await pick('today'); await focused('#catalogDailyHeading');
+    await pick('play'); await activeTab('play');
+    await checkSelection(lang);
+    const clippedText = await choices.evaluateAll(buttons => buttons.flatMap(button => {
+      const card = button.getBoundingClientRect();
+      const range = document.createRange();
+      return [...button.children].filter(child => !child.matches('[aria-hidden]')).filter(child => {
+        range.selectNodeContents(child);
+        return [...range.getClientRects()].some(rect => rect.left < card.left - 1 || rect.right > card.right + 1 ||
+          rect.top < card.top - 1 || rect.bottom > card.bottom + 1);
+      }).map(child => child.textContent);
+    }));
+    assert.deepEqual(clippedText, [], `${lang}: game choices fit at 320px and 200%`);
+    await pick('today'); await focused('#catalogDailyHeading');
     await page.locator('#btnPrism').scrollIntoViewIfNeeded();
     const layout = await page.locator('.prism-entry-row').evaluate(row => {
       const arrow = row.querySelector('.prism-entry-arrow').getBoundingClientRect();
@@ -288,20 +370,13 @@ try {
   assert.equal(await page.locator('#a11yLive').textContent(), '');
   await page.locator('#btnHome').tap();
   await page.reload(); await page.locator('#hub.active').waitFor();
-  assert.match(await page.locator('[data-action=resume]').innerText(), /Math/);
-  await pick('resume'); await game('mathe');
-  const swipe = await (await page.waitForFunction(() => {
+  assert.match(await page.locator('[data-action=replay]').innerText(), /Math/);
+  await pick('replay'); await game('mathe');
+  const replayDirection = await (await page.waitForFunction(() => {
     const { direction, stimulusAge } = __SCS_QA__.gameState();
-    if (!direction || stimulusAge < 100) return false;
-    const point = selector => {
-      const r = document.querySelector(selector).getBoundingClientRect();
-      return {x:r.x + r.width / 2, y:r.y + r.height / 2};
-    };
-    return {from:point('#centerPlatform'), to:point(`.corner-shape[data-dir="${direction}"]`)};
+    return stimulusAge >= 100 && direction;
   })).jsonValue();
-  await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[swipe.from]});
-  await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[swipe.to]});
-  await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+  await swipeToTarget(replayDirection);
   await page.waitForFunction(() => __SCS_QA__.gameState().correct === 1);
   await page.waitForFunction(() => document.querySelector('#a11yLive').textContent);
   await page.locator('#btnPause').tap(); await page.locator('#btnPauseQuit').tap();
@@ -321,7 +396,8 @@ try {
   }, Object.fromEntries(PRISM_LEVELS.map(l => [l.id, { stars:3,bestShots:l.par }])));
   await page.setViewportSize({width:1280,height:800});
   await page.goto(server.baseUrl);
-  assert.match(await page.locator('.hub-resume').innerText(),/Open the world map/);
+  await checkSelection('en', 'map');
+  assert.match(await choices.last().innerText(), /Campaign complete/i);
   await capture('completed-desktop'); await pick('map');
   await page.locator('#prism[data-pw-view=map]').waitFor(); await page.locator('#pwMenu').tap();
   await focused('#hub [data-action=map]'); await pick('collection');
@@ -338,12 +414,18 @@ try {
   await page.locator('#pwRight').tap();
   const savedAngle = await page.locator('#pwAimReadout').innerText();
   await page.locator('#pwMenu').tap(); await pick('play');
-  assert.match(await page.locator('.hub-resume').innerText(), /Around the ruins/i);
-  await pick('resume');
+  await checkSelection('en', 'resume');
+  assert.match(await choices.last().innerText(), /Level 4 · Around the ruins/i);
+  await pick('klassik'); await game('klassik');
+  await page.locator('#btnPause').tap(); await page.locator('#btnPauseQuit').tap();
+  assert.match(await page.locator('[data-action=replay]').innerText(), /Colors/);
+  await choices.last().press('Enter');
   await page.locator('#pwArena canvas').waitFor();
   await page.locator('#pwArena .pw-loading').waitFor({state:'detached'});
   assert.match(await page.locator('#prism h1').innerText(), /Around the ruins/i);
   assert.equal(await page.locator('#pwAimReadout').innerText(), savedAngle);
+  await page.locator('#pwMenu').tap();
+  await focused('.hub-game-choice[data-action=resume]');
   assert.deepEqual(errors,[]);
-  console.log('PASS: garden → hub import failure and retry, dock Back/Forward, DE/EN 320px enlarged garden card, catalog navigation, Memo → Math accessibility tree, localized input, round exit, replay, persisted arcade return, completed garden map and collection.');
+  console.log('PASS: four game choices, touch and keyboard Blitz launches with the first answer in-game, garden → hub import retry, dock history, catalog, Memo → Math accessibility and input, replay, completed campaign and checkpoint resume after arcade.');
 } finally { await browser.close(); await server.close(); }

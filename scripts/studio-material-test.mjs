@@ -147,8 +147,9 @@ async function context(browser, fault = '') {
 async function start(page) {
   await page.goto(`${compiled.baseUrl}?view=arcade`, { waitUntil: 'networkidle' });
   await page.locator('#btnGuest').click();
-  await page.evaluate(() => __SCS_QA__.setGameSelection('klassik', 'endless'));
+  await page.evaluate(() => __SCS_QA__.setGameSelection('mathe', 'endless'));
   await page.locator('#btnPlay').click();
+  await page.waitForSelector('#game.active');
   if (await page.locator('#modeInstructionOverlay.active').count()) await page.locator('#btnStartAfterInstruction').click();
   await page.waitForFunction(() => __SCS_QA__.arcadeRendererState()?.targets === 4 && __SCS_QA__.arcadeRendererState().renderedFrames > 0);
 }
@@ -224,8 +225,8 @@ try {
         await start(page);
         await page.waitForSelector('#game[data-arena-solid="mesh-ggx"]');
         const state = await page.evaluate(() => __SCS_QA__.arcadeRendererState());
-          assert.equal(state.solid.error, null); assert.equal(state.solid.objects, 6);
-          assert.deepEqual(state.solid.kinds, { frame: 1, station: 5 });
+           assert.equal(state.solid.error, null); assert.equal(state.solid.objects, 5);
+           assert.deepEqual(state.solid.kinds, { station: 5 });
          assert.equal(state.solid.finish, 'normal-roughness-atlas');
          assert.equal(state.solid.textureUploads, 1); assert.equal(state.solid.shadowPasses, 3);
         assert.ok(state.solid.triangles > 0 && state.solid.triangles <= 3500);
@@ -282,7 +283,7 @@ try {
           const state = await page.evaluate(() => __SCS_QA__.arcadeRendererState());
           assert.equal(state.solid.enabled, !fallback);
           assert.equal(await page.locator('#game').getAttribute('data-arena-solid'), fallback ? null : 'mesh-ggx');
-          assert.equal(await page.locator('#game').getAttribute('data-arena-material'), 'klassik', 'Existing material/DOM fallback remains available');
+           assert.equal(await page.locator('#game').getAttribute('data-arena-material'), 'mathe', 'Existing material/DOM fallback remains available');
           if (['shader', 'depth', 'vao'].includes(fault)) { assert.ok(state.solid.error); assert.equal(state.solid.resources.textures, 0); }
           else if (fault === 'canvas') assert.equal(state.backend, 'canvas');
           else if (fault === 'webgl1') {

@@ -18,7 +18,6 @@ import { AudioManager }     from './audio.js';
 import { AuthService }      from './auth.js';
 import { SaveService }      from './save.js';
 import { GameEngine }       from './game/GameEngine.js';
-import { prismProgress }    from './services/PrismProgress.js';
 import { shareScore }       from './services/ShareService.js';
 import { bindMicroFeedback } from './helpers/microFeedback.js';
 import { ModeMastery }      from './game/ModeMastery.js';
@@ -117,7 +116,7 @@ const goHub = async (section = 'play', focusAction = null, dockSelection = false
     screen = await import('./screens/PlayHub.js');
   } catch {
     if (ticket !== hubTicket || from !== app.currentScreen) return;
-    if (from === 'boot') {
+    if (from === 'boot' || from === 'auth') {
       catalog = true; hubSection = section;
       showHome();
     }
@@ -148,8 +147,7 @@ const goHub = async (section = 'play', focusAction = null, dockSelection = false
       else requestAnimationFrame(() => { if (app.currentScreen === 'home') focusDailyActions(); });
     }
     else if (action === 'worlds') navPrism(null, false, true);
-    else if (action === 'garden') navPrism(null, true);
-    else if (action === 'resume' && !last) navPrism(null, true);
+    else if (action === 'garden' || action === 'resume') navPrism(null, true);
     else if (action === 'map') navPrism();
     else if (action === 'play' || action === 'collection') {
       if (action !== section) goHub(action, action, true);
@@ -160,7 +158,7 @@ const goHub = async (section = 'play', focusAction = null, dockSelection = false
       m => m.showEngagementReport(() => goHub('play')), 'engagement_report_title');
     else if (action === 'looks') navShowStore();
     else if (action === 'settings') navSettings();
-    else navStartGame(false, false, null, action === 'resume' ? last : {mode:action,type:'blitz'});
+    else navStartGame(false, false, null, action === 'replay' ? last : {mode:action,type:'blitz'});
   }, focusAction);
 };
 const navShowHome  = () => {
@@ -210,8 +208,20 @@ const navShowStore = () => openShelf(()=>import('./screens/StoreScreen.js'),scre
 const navActivateHome = async () => {
   await app.save.load();
   applyLoadedSave();
-  showHome();
+  await openEntry();
 };
+
+function openEntry() {
+  const params = new URL(location.href).searchParams;
+  const view = params.get('view');
+  if (view === 'arcade') {
+    catalog = true;
+    return showHome();
+  }
+  if (params.get('prism')) return navPrism(params.get('prism'), true);
+  if (view === 'garden') return navPrism(null, true);
+  return goHub(view === 'collection' ? 'collection' : 'play');
+}
 
 const navShowResults        = (stats, cc) => showResults(stats, cc);
 const navShowContinuePrompt = (stats) => showContinuePrompt(stats);
@@ -235,7 +245,7 @@ function loadingNotice(label) {
 let prismLoading = false;
 const navPrism = async (challengeId = null, play = false, dockSelection = false) => {
   const from = app.currentScreen;
-  if (prismLoading || !['home', 'hub', 'boot'].includes(from)) return;
+  if (prismLoading || !['home', 'hub', 'boot', 'auth'].includes(from)) return;
   prismLoading = true;
   const ticket = ++hubTicket;
   const entry = from === 'hub' ? $(`#hub [data-action="${hubOpener}"]`) : from === 'home' ? $(play ? '#btnPrismPlay' : '#btnPrism') : null;
@@ -250,7 +260,7 @@ const navPrism = async (challengeId = null, play = false, dockSelection = false)
     }
   } catch {
     if (app.currentScreen === from && ticket === hubTicket) {
-      if (from === 'boot') navShowHome();
+      if (from === 'boot' || from === 'auth') navShowHome();
       await appDialog({ title: 'Prism Worlds', message: t('prism_load_error') });
     }
   } finally {
@@ -264,7 +274,7 @@ const navStartGame = async (practice = false, daily = false, trialMode = null, c
   if (gameLoading || !['home', 'hub', 'results', 'prism', 'leaderboard'].includes(from)) return;
   if ((from === 'hub' || from === 'leaderboard') && (!choice || !app.save.isModeUnlocked(choice.mode) ||
       !['blitz','classic','endless','competition'].includes(choice.type) || (choice.type === 'competition' && !app.save.isCompetitionUnlocked()) ||
-      (choice.mode === 'sequenz' && choice.type !== 'endless'))) return;
+      (choice.mode === 'sequenz' && choice.type !== 'endless') || (choice.mode === 'mix' && choice.type !== 'blitz'))) return;
   gameLoading = true;
   const ticket = ++hubTicket;
   let cancelled = false;
@@ -379,6 +389,10 @@ function bindEvents() {
   $$('.play-type-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const play = btn.dataset.play;
+      if (app.selectedMode === 'mix' && play !== 'blitz') {
+        showStatusToast(t('mix_blitz_only'));
+        return;
+      }
       if (play === 'competition' && !save.isCompetitionUnlocked()) {
         showStatusToast(t('play_competition_locked'));
         return;
@@ -441,7 +455,7 @@ function bindEvents() {
       avatarScreen.bindAvatarSave(navShowHome);
       avatarSaveBound = true;
     }
-    avatarScreen.showAvatarSelect(navShowStore);
+    avatarScreen.showAvatarSelect();
   }, 'avatar_title');
   $('#btnAvatar')?.addEventListener('click', openAvatar);
   $('#homeAvatar')?.addEventListener('click', openAvatar);
@@ -521,15 +535,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tapTarget && !tapTarget.matches('.corner-shape,#centerPlatform')) haptic('tap', app.save);
   });
   bindEvents();
-  boot(navShowHome, navShowAuth, () => {
-    const params = new URL(location.href).searchParams, challenge = params.get('prism');
-    if (challenge) return navPrism(challenge, true);
-    const entry = params.get('view');
-    if (entry === 'collection' || entry === 'play') return goHub(entry);
-    if (entry === 'garden') return navPrism(null, true);
-    const returning = app.save.getSetting('lastPlay') || app.save.getGamesPlayed() || prismProgress(app.save.data).completed;
-    return returning ? goHub() : navPrism(null, true);
-  });
+  import('./helpers/pageNavigation.js').then(m => m.installPageNavigation()).catch(() => {});
+  boot(openEntry, navShowAuth);
   initOfflineIndicator();
   initVisibilityPause(pauseLoadedGame);
   initBackButton({ pauseGame: pauseLoadedGame, quitGame: quitLoadedGame, showHome: navShowHome,

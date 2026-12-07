@@ -18,6 +18,7 @@
 @import url('partials/12-polish-v18-v19.css');
 @import url('partials/13-mobile-2026.css');
 @import url('partials/14-mode-worlds.css');
+@import url('pages.css');
 
 @font-face{font-family:'Outfit';font-style:normal;font-weight:300;font-display:swap;src:url('../fonts/outfit-300.woff2') format('woff2')}
 @font-face{font-family:'Outfit';font-style:normal;font-weight:400;font-display:swap;src:url('../fonts/outfit-400.woff2') format('woff2')}

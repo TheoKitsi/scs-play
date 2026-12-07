@@ -1,0 +1,31 @@
+[data-page-box]{overflow-y:hidden!important;scroll-behavior:auto!important;scroll-padding-block-end:50px}
+[data-page-box] .screen-header{position:static}
+[data-page-box]>.bottom-back-bar{position:static}
+[data-page-box]>.page-controls{
+  position:sticky;bottom:0;z-index:24;grid-column:1/-1;align-self:stretch;flex:none;
+  display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin:0;
+  background:var(--surface,#18202d);color:var(--text,#f4f7fc);
+  border:0;border-radius:0;box-shadow:none;
+  font:600 .85rem/1.2 var(--font-display,system-ui,sans-serif);
+}
+[data-page-box]>.page-controls>button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0 10px;
+  background:transparent;border:0;border-radius:12px;color:inherit;font:600 1.6rem/1 var(--font-display,system-ui,sans-serif);cursor:pointer}
+[data-page-box]>.page-controls>button:enabled:hover{background:var(--card,#293649)}
+.page-controls>button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.page-controls>button:disabled{opacity:.45;cursor:default}
+.page-controls>span{min-width:5ch;text-align:center;font-variant-numeric:tabular-nums}
+html:has(body[data-legal-pages]){overflow:hidden}
+body[data-legal-pages]{height:100dvh;overflow-y:auto}
+
+/* At large type a fixed heading, filters and Back can leave less than a
+   single row for the list. Page the entire panel in that case. */
+:is(#store,#achievements,#leaderboard,#engagementReport){container:list-screen / size}
+@container list-screen (max-height:24rem){
+  :is(#store,#achievements,#leaderboard,#engagementReport)>.screen-content{
+    display:block;height:100%;min-height:0;overflow-y:auto;
+  }
+  :is(#store,#achievements,#leaderboard,#engagementReport) .screen-header{position:static}
+  :is(#store,#achievements,#leaderboard,#engagementReport) :is(#shopTabContent,#achList,#scoreList,.er-content){
+    height:auto;max-height:none;overflow:visible;
+  }
+}

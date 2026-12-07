@@ -163,7 +163,7 @@ for (const request of [
   const entries = new Map([[index, new Response('shell')]]);
   const sw = worker({ entries });
   assert.equal(await (await sw.dispatch('fetch', {request: new Request(scope)})).text(), 'shell');
-  for (const path of ['', '?prism=dew-ladder', 'index.html?view=arcade']) {
+  for (const path of ['', '?view=play', '?view=garden', '?prism=dew-ladder', 'index.html?view=arcade']) {
     const request = { url: new URL(path, scope).href, method: 'GET', headers: new Headers(), mode: 'navigate' };
     const response = await sw.dispatch('fetch', { request });
     assert.ok(response.ok);

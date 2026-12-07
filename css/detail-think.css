@@ -26,14 +26,9 @@
     text-shadow: none;
   }
 
-  /* Calculator register: ticks along the lower edge only, never behind digits. */
   #game[data-arena-mode="mathe"] .center-shape {
     border: 1px solid var(--think-rule);
-    border-radius: 6px;
-    background-image: repeating-linear-gradient(90deg, var(--think-rule) 0 1px, transparent 1px 12px);
-    background-size: calc(100% - 24px) 4px;
-    background-position: center bottom;
-    background-repeat: no-repeat;
+    border-radius: 8px;
   }
   #game[data-arena-mode="mathe"] .math-eq,
   #game[data-arena-mode="mathe"] .corner-shape .corner-text {
@@ -56,16 +51,11 @@
     border-bottom: 2px solid var(--think-rule);
   }
 
-  /* Archive leaf: a binding and ragged-right serif question, with sans-serif
-     answer slips. Prefer word boundaries; allow a long compound as a fallback. */
-  #game[data-arena-mode="wissen"] .center-shape {
-    border-inline-start: 4px double var(--think-rule);
-    border-radius: 2px 12px 12px 2px;
-  }
+  /* Prefer word boundaries; allow a long compound as a fallback. */
   #game[data-arena-mode="wissen"] .center-text.wissen-display {
     width: 100%;
     padding: 4px clamp(10px, 3.5vw, 22px);
-    font: 600 clamp(1.125rem, 5.2vw, 1.5rem)/1.23 Georgia, "Times New Roman", serif;
+    font: 600 clamp(1.125rem, 5.2vw, 1.5rem)/1.23 var(--font-display);
     color: var(--text);
     text-align: start;
     text-wrap: pretty;
@@ -76,8 +66,7 @@
   #game[data-arena-mode="wissen"] .corner-shape .corner-wissen {
     justify-content: flex-start;
     padding: 3px clamp(6px, 2vw, 12px);
-    border-inline-start: 2px solid var(--think-rule);
-    border-radius: 2px 8px 8px 2px;
+    border-radius: 8px;
     font-family: system-ui, sans-serif;
     font-size: clamp(1rem, 4.25vw, 1.2rem) !important;
     font-weight: 550;
@@ -170,33 +159,30 @@
   #game[data-arena-mode="wissen"] .corner-shape[data-dir^="d"] { --slot-y: 76% }
 }
 
-/* Bound page and milled register. The neutral theme foreground/background
-   exchange roles on the page, preserving their audited contrast. */
+/* Use an opaque recessed reading surface on every renderer tier. */
 #game[data-arena-mode=wissen] :is(#centerPlatform,.corner-shape) { container-type: inline-size }
 #game[data-arena-mode=wissen] #centerShape {
   width: calc(100% - 12px);
   height: calc(100% - 12px);
   border: 0;
-  border-inline-start: 5px double var(--surface);
-  border-radius: 2px 12px 12px 2px;
-  background: var(--text);
-  box-shadow: inset 0 -3px var(--outline), inset 0 -4px var(--surface);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 2px 4px #0003;
 }
 #game[data-arena-mode=wissen] #centerShape .wissen-display {
   width: 100%;
-  color: var(--surface);
-  font-family: Georgia,serif;
+  color: var(--text);
+  font-family: var(--font-display);
   text-align: start;
   text-shadow: none;
 }
 #game[data-arena-mode=wissen] .corner-shape .corner-wissen {
-  border-inline-start: 3px double var(--instrument-metal);
   font-family: 'Outfit',sans-serif;
 }
 #game[data-arena-mode=mathe] #centerShape {
   background-color: var(--bg);
-  border-top: 3px double var(--instrument-metal);
-  border-bottom: 1px solid var(--instrument-metal);
+  border: 1px solid var(--outline);
+  box-shadow: inset 0 2px 4px #0003;
   animation: none;
 }
 #game[data-arena-mode=mathe] :is(#centerPlatform, #centerShape, .math-eq, .corner-shape, .corner-text) {

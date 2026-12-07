@@ -275,6 +275,69 @@ beginnerShuffle.start('beginner', 'blitz');
 assert.equal(beginnerShuffle._nextShuffleAt, CONFIG.CORNER_SHUFFLE_FIRST, 'Beginner must use the announced corner shuffle schedule');
 beginnerShuffle.stop();
 
+for (const mode of ['klassik', 'beginner', 'mix']) {
+  const game = new GameEngine();
+  let delay;
+  game._scheduleSpawn = ms => { delay = ms; };
+  game.start(mode, 'blitz');
+  game.pause();
+  game.resume();
+  assert.equal(delay, 0, `${mode}: the first playable task is scheduled immediately`);
+  assert.equal(game._elapsedInterval, null);
+  game.onSpawn = first => {
+    assert.equal(first.stimulusId, 1);
+    assert.equal(game._timerWallStart, null, 'The clock waits for first-task rendering');
+    assert.equal(game.timer, CONFIG.DURATION_BLITZ);
+  };
+  game.presentFirstTask();
+  const firstItem = game.currentShape;
+  game.presentFirstTask();
+  assert.equal(game.currentShape, firstItem, 'Repeated presentation keeps the same answerable task');
+  assert.ok(game._timerWallStart > 0);
+  assert.ok(game._elapsedInterval);
+  game.stop();
+}
+
+const directPractice = new GameEngine();
+directPractice.start('beginner', 'blitz', { practice: true });
+directPractice.presentFirstTask();
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(directPractice.currentShape.stimulusId, 1, 'The scheduled first spawn cannot replace the directly presented practice task');
+assert.equal(directPractice._timerWallStart, null);
+directPractice.stop();
+
+const mix = new GameEngine();
+mix._scheduleSpawn = () => {};
+mix.start('mix', 'competition');
+assert.equal(mix.playType, 'blitz');
+assert.equal(mix.ranked, false);
+assert.equal(mix._nextShuffleAt, Infinity);
+const mixTargets = structuredClone(mix.cornerMap);
+assert.equal(Object.keys(mixTargets).length, 4);
+for (const attribute of ['shape', 'color', 'colorblind']) {
+  assert.equal(new Set(Object.values(mixTargets).map(target => target[attribute])).size, 4);
+}
+for (let i = 0; i < CONFIG.MIX_RULE_BLOCK * 4; i++) {
+  mix._spawn();
+  const item = mix.currentShape;
+  const rule = Math.floor(i / CONFIG.MIX_RULE_BLOCK) % 2 ? 'shape' : 'color';
+  assert.equal(item.mixRule, rule);
+  assert.equal(mix.mixRule, rule);
+  const match = by => Object.keys(mix.cornerMap).find(dir => mix.cornerMap[dir][by] === item[by]);
+  assert.equal(match(rule), item.direction);
+  assert.equal(match('colorblind'), match('color'));
+  assert.notEqual(match('color'), match('shape'));
+  const correct = i % 4 !== 1;
+  const choice = correct ? item.direction : match(rule === 'shape' ? 'color' : 'shape');
+  const timestamp = mix.lastSpawnTime + 250;
+  assert.equal(mix.handleSwipe(choice, timestamp, item.stimulusId).correct, correct);
+  assert.equal(mix.handleSwipe(choice, timestamp, item.stimulusId), null);
+  assert.equal(mix.total, i + 1);
+}
+assert.deepEqual(mix.cornerMap, mixTargets);
+const mixStats = mix._buildStats();
+mix.stop();
+
 const competitionStage = new GameEngine();
 competitionStage.running = true;
 competitionStage.mode = 'klassik';
@@ -838,6 +901,14 @@ await migrated.addScore({ mode: 'klassik', playType: 'classic', score: 900, stre
 assert.equal(migrated.getPB('klassik', 'blitz'), 500);
 assert.equal(migrated.getPB('klassik', 'classic'), 900);
 assert.equal(migrated.getPB('klassik'), 900, 'All-time PB should remain available for overview UI');
+const gamesBeforeMix = migrated.getGamesPlayed();
+await migrated.addScore(mixStats);
+assert.equal((await migrated.addScore(mixStats)).duplicate, true);
+assert.equal(migrated.getGamesPlayed(), gamesBeforeMix + 1);
+assert.equal(migrated.getPB('mix', 'blitz'), mixStats.score);
+assert.equal(migrated.getScores('mix').length, 1);
+assert.equal(migrated.getPB('klassik', 'blitz'), 500);
+assert.equal(migrated.getPB('beginner', 'blitz'), 0);
 
 const overnight = { isDaily: true, dailyKey: '2021-01-02', playType: 'blitz', mode: 'mathe',
   score: 230, elapsed: 40, correct: 7, total: 8, streak: 3, roundId: 'overnight-daily' };

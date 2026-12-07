@@ -3,17 +3,29 @@
    Modes: Beginner / Expert / Ultra
    Play Types: Blitz / Classic / Endless / Competition
    ═══════════════════════════════════════════════════════ */
-export const DEBUG = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+export const DEBUG = ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname);
 
 export const COLORBLIND_MARKS = {
-  'diagonal-stripes': '///', dots: '•••', crosshatch: '+++', 'horizontal-stripes': '===',
+  first: '1', second: '2', third: '3', fourth: '4',
 };
 export const COLORBLIND_PATTERNS = Object.keys(COLORBLIND_MARKS);
+
+// Shapes uses lightly tinted stones. Mix shares its deck, but the pigments
+// there are playable information even while the shape rule is active.
+const SHAPE_TARGET_COLORS = {
+  normal: ['#D7C2C1', '#BFCADB', '#BFD1C6', '#D9CBB8'],
+  colorblind: ['#D9C6BD', '#CCC3DB', '#CCD1D5', '#BBD3D8'],
+};
+
+export function targetPalette(mode) {
+  return mode === 'beginner' ? SHAPE_TARGET_COLORS : CONFIG.COLORS;
+}
 
 export const CONFIG = {
   /* ─── Timer (per play type) ─── */
   GAME_DURATION: 30,                  // default (Blitz)
   DURATION_BLITZ: 30,
+  MIX_RULE_BLOCK: 4,                  // alternate color and shape every four stimuli
   DURATION_BLITZ_BRAIN: 40,           // short, readable brain/reflex round
   DURATION_CLASSIC: 60,
   DURATION_CLASSIC_BRAIN: 75,
@@ -230,7 +242,7 @@ export const CONFIG = {
 
   /* ─── Canonical mode order for carousel ─── */
   MODE_ORDER: [
-    'klassik', 'beginner', 'expert',
+    'klassik', 'beginner', 'mix', 'expert',
     'mathe', 'wissen',
     'memo', 'sequenz',
     'stroop', 'fokus', 'chaos'

@@ -3,10 +3,10 @@
    Rendering, HUD, countdown, pause,
    spawn handling, swipe wiring.
    ═══════════════════════════════════════ */
-import { CONFIG, COLORBLIND_MARKS, COLORBLIND_PATTERNS } from '../config.js';
-import { competitionTarget, roundDuration, recordRuleset } from '../game/roundRules.js';
+import { CONFIG, COLORBLIND_MARKS } from '../config.js';
+import { competitionTarget, isQuickBlitz, roundDuration, recordRuleset } from '../game/roundRules.js';
 import { rememberPlay } from '../helpers/lastPlay.js';
-import { updateFocus } from './gameHud/detailFocus.js';
+import { ruleCue, updateFocus } from './gameHud/detailFocus.js';
 import { sequenceDirectionOption, sequencePauseRule, updateMemory } from './gameHud/detailMemory.js';
 import { renderArenaLives } from './gameHud/arenaPolish.js';
 import { beginMissReceipt, noteMiss, roundGuide, clockFact } from './gameHud/roundGuide.js';
@@ -17,6 +17,7 @@ import { playGameImpact, impactQuality } from '../helpers/gameFeedback.js';
 import { arenaPhase, arenaEnergy } from '../helpers/arenaPhase.js';
 import { closeModal, openModal } from '../helpers/modal.js';
 import { shapeSVG }         from '../renderers/shapes.js';
+import { sortPattern } from '../renderers/sortPieces.js';
 import { SwipeHandler }     from '../input.js';
 import { EffectsManager }   from '../effects.js';
 import { setGameplayPerformanceActive } from '../helpers/perfMode.js';
@@ -120,17 +121,11 @@ function getCachedSVGNode(shape, color, size, bonus) {
   }
   const clone = node.cloneNode(true);
   /* Cached clones still need document-unique paint IDs. */
-  const paints = new Map();
-  for (const paint of clone.querySelectorAll('linearGradient')) {
-    const oldRef = `url(#${paint.id})`;
-    paint.id = `game-shape-light-${++_svgInstance}`;
-    paints.set(oldRef, `url(#${paint.id})`);
-  }
+  const paint = clone.querySelector('radialGradient');
+  paint.id = `game-shape-light-${++_svgInstance}`;
   const light = clone.querySelector('[data-shape-light]');
-  for (const attribute of ['fill', 'stroke']) {
-    const ref = paints.get(light?.getAttribute(attribute));
-    if (ref) light.setAttribute(attribute, ref);
-  }
+  light.setAttribute('fill', `url(#${paint.id})`);
+  light.setAttribute('stroke', `url(#${paint.id})`);
   return clone;
 }
 
@@ -197,8 +192,13 @@ export function getGameplayCornerLabel(dir, info, mode = app.game?.mode) {
     });
   }
   if (mode === 'klassik') return `${direction}: ${getColorName(app.colorblind ? info.colorblind : info.color)}`;
+  if (mode === 'mix') return `${direction}: ${mixAttributes(info, app.colorblind)}`;
   const label = info.shape ? t(`memo_symbol_${info.shape}`) : info.display ?? info.value;
   return label == null ? direction : `${direction}: ${label}`;
+}
+
+function mixAttributes(item, colorblind) {
+  return `${getColorName(colorblind ? item.colorblind : item.color)}, ${t(`memo_symbol_${item.shape}`)}`;
 }
 
 /** Describe only what is visible, never the correct target's direction. */
@@ -212,15 +212,18 @@ export function getGameplayStimulusLabel(data, mode, colorblind = false) {
     return `${getLanguage() === 'de' ? 'Mitte' : 'Center'}: ${arrowName(data.display)}`;
   }
   if (mode === 'klassik') return t('game_color_stimulus', { color: getColorName(colorblind ? data.colorblind : data.color) });
+  if (mode === 'mix') return `${ruleCue(data.mixRule, getLanguage())}: ${mixAttributes(data, colorblind)}`;
   return String(data.display ?? (data.shape ? t(`memo_symbol_${data.shape}`) : data.value) ?? t('game_shape'));
 }
 
-function appendColorblindMark(element, pattern, enabled = app.colorblind) {
-  if (!enabled || !pattern) return;
+function appendColorblindMark(element, pattern) {
+  const digit = COLORBLIND_MARKS[pattern];
+  if (!digit) return;
   const mark = document.createElement('span');
   mark.className = 'colorblind-pattern-mark';
+  if (!app.colorblind) mark.dataset.forcedOnly = '';
   mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = COLORBLIND_MARKS[pattern] || '///';
+  mark.textContent = digit;
   element.appendChild(mark);
 }
 
@@ -243,6 +246,12 @@ function rememberMiss(game, result) {
   if (!prompt) return;
   const label = (dir, info) => seq || game.isMemoMode ? t(`direction_${dir}`) : getGameplayCornerLabel(dir, info, game.mode);
   app.answerReview = {roundId:game.roundId, prompt, choice:label(result.direction,picked), solution:label(result.expected,expected)};
+  if (isQuickBlitz(game.mode, game.playType) && !game.isDaily && result.item) {
+    app.answerReview.piece = result.item;
+    app.answerReview.targets = Object.entries(game.cornerMap).map(([dir, info]) => ({
+      ...info, dir, label: label(dir, info),
+    }));
+  }
 }
 
 function renderCorners(cornerMap, forceAll = false) {
@@ -320,7 +329,7 @@ function renderCorners(cornerMap, forceAll = false) {
     } else {
       el.textContent = '';
       el.appendChild(getCachedSVGNode(info.shape, color, 48));
-      if (game.mode === 'klassik') appendColorblindMark(el, COLORBLIND_PATTERNS[info.colorIndex], true);
+      appendColorblindMark(el, sortPattern(game.mode, info.colorIndex));
       el.dataset.shape = info.shape;
     }
 
@@ -336,7 +345,12 @@ function renderCenter(shapeData) {
   const platform = $('#centerPlatform');
   if (!center || !shapeData) return;
   const color = app.colorblind ? shapeData.colorblind : shapeData.color;
-  announceStimulus(getGameplayStimulusLabel(shapeData, app.game.mode, app.colorblind));
+  const prompt = getGameplayStimulusLabel(shapeData, app.game.mode, app.colorblind);
+  announceStimulus(prompt);
+  if (shapeData.mixRule && shapeData.stimulusId % CONFIG.MIX_RULE_BLOCK === 0) {
+    const next = shapeData.mixRule === 'color' ? 'shape' : 'color';
+    setText('#a11yLive', `${prompt}. ${t('sort_next_rule', {rule: ruleCue(next, getLanguage())})}`);
+  }
   /* The plinth always uses neutral CSS materials, never an answer-derived tint. */
   platform?.classList.add('platform-active');
 
@@ -464,9 +478,7 @@ function renderCenter(shapeData) {
   _centerSVGCache.set(key, node);
   if (_centerSVGCache.size > 32) _centerSVGCache.delete(_centerSVGCache.keys().next().value);
   center.appendChild(node);
-  if (app.game.mode === 'klassik') {
-    appendColorblindMark(center, COLORBLIND_PATTERNS[CONFIG.COLORS.normal.indexOf(shapeData.color)], true);
-  }
+  appendColorblindMark(center, sortPattern(app.game.mode, CONFIG.COLORS.normal.indexOf(shapeData.color)));
   center.className = 'center-shape pop-in spawn-pop';
   if (shapeData.bonus) center.classList.add(`bonus-${shapeData.bonus}`);
 }
@@ -521,6 +533,7 @@ function _getHudEls() {
       mult: $('#hudMultiplier'),
       streak: $('#hudStreak'),
       timer: $('#hudTimer'),
+      timeChange: $('#hudTimeChange'),
       timerFill: $('#timerBarFill'),
       game: $('#game'),
       phase: $('#arenaPhase'),
@@ -533,6 +546,11 @@ function _getHudEls() {
 function invalidateHudCache() {
   if (_hudRafId) cancelAnimationFrame(_hudRafId);
   _hudRafId = 0;
+  if (_hudCache) {
+    clearTimeout(_hudCache.timer._feedbackTimeout);
+    _hudCache.timer.classList.remove('timer-bonus', 'timer-penalty');
+    _hudCache.timeChange.textContent = '';
+  }
   _hudCache = null;
   _timerBarState = '';
 }
@@ -796,6 +814,7 @@ let _cancelInstruction = null;
 let cancelCountdown = null;
 
 function _cancelPreGame() {
+  app.gameStarting = false;
   cancelCountdown?.();
   clearTimeout(_instructionTimer);
   _instructionTimer = null;
@@ -839,9 +858,43 @@ function _showModeInstruction(mode, onDone, onCancel) {
   });
 }
 
+// Commit the first playable frame only while this round is on screen. Native
+// visibility events can arrive independently of the browser's animation frames.
+function startVisibleBlitz(start) {
+  const listeners = new AbortController();
+  let frame = null;
+  const cancel = () => {
+    listeners.abort();
+    if (frame !== null) cancelAnimationFrame(frame);
+    cancelCountdown = null;
+  };
+  const whenVisible = () => {
+    if (isAppInactive() || frame !== null) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      if (isAppInactive()) return;
+      cancel();
+      if (app.currentScreen === 'game' && !app.game.running) start();
+    });
+  };
+  cancelCountdown = cancel;
+  window.addEventListener('scs:visibilitychange', whenVisible, { signal: listeners.signal });
+  window.addEventListener('scs:screenchange', ({ detail }) => {
+    if (detail.id === 'game') return;
+    _cancelPreGame();
+    cleanupActiveGame();
+    restoreDailySelection();
+  }, { signal: listeners.signal });
+  whenVisible();
+}
+
 /* ═══════ Countdown overlay ═══════ */
 export function doCountdown(cb, onCancel) {
   cancelCountdown?.();
+  if (isQuickBlitz(app.selectedMode, app.selectedPlayType)) {
+    startVisibleBlitz(cb);
+    return;
+  }
   const { audio } = app;
   const overlay = $('#countdownOverlay');
   if (!overlay) { cb(); return; }
@@ -2013,7 +2066,6 @@ function cleanupActiveGame({ stopEngine = true } = {}) {
   audio.stopTension?.();
   swipe?.unbind();
   effects?.stopAmbient();
-  effects?.stopFever?.();
   effects?.dangerZone?.(false);
   effects?.cleanup();
   cleanupGameClasses();
@@ -2038,11 +2090,12 @@ function renderModeHeading(mode) {
 
 /* ═══════ Start game ═══════ */
 export function startGame(practice = false, daily = false, showTutorial, showResults, showHome, showContinuePrompt) {
+  if (app.gameStarting) return;
   _cancelPreGame();
   const { save, audio, game } = app;
-  if (app.gameStarting) return;
+  const gameScreen = $('#game');
+  if (!gameScreen) return;
   app.gameStarting = true;
-  setTimeout(() => { app.gameStarting = false; }, 1500);
   beginGameRun();
 
   if (daily && !app.dailyPreviousSelection) {
@@ -2051,9 +2104,8 @@ export function startGame(practice = false, daily = false, showTutorial, showRes
     app.selectedMode = app.dailyConfig.mode;
     app.selectedPlayType = app.dailyConfig.playType;
   }
+  if (app.selectedMode === 'mix') app.selectedPlayType = 'blitz';
   app.pendingDaily = daily;
-  const gameScreen = $('#game');
-  if (!gameScreen) return;
   gameScreen.setAttribute('data-awaiting-task', '');
   const world = arenaWorld(app.selectedMode);
   gameScreen.dataset.modeWorld = world.family;
@@ -2070,7 +2122,6 @@ export function startGame(practice = false, daily = false, showTutorial, showRes
   if (typeof app.effects.setTrailStyle === 'function') app.effects.setTrailStyle(save.getActiveTrail());
 
   app.swipe = new SwipeHandler(gameScreen, app.selectedMode);
-  app.swipe.bind();
 
   renderModeHeading(app.selectedMode);
 
@@ -2089,6 +2140,7 @@ export function startGame(practice = false, daily = false, showTutorial, showRes
   const endlessLivesEl = $('#hudEndlessLives');
   const compTargetEl = $('#hudCompTarget');
 
+  gameScreen.toggleAttribute('data-blitz-clock', !practice && app.selectedPlayType === 'blitz' && app.selectedMode !== 'sequenz');
   timerEl?.classList.remove('timer-urgent', 'timer-critical');
   if (practice) {
     if (timerEl) timerEl.style.visibility = 'hidden';
@@ -2139,6 +2191,7 @@ export function startGame(practice = false, daily = false, showTutorial, showRes
   lockGameScroll();
 
   if (!practice && !gameScreen.hasAttribute('data-hub-round') && !save.getSetting('tutorialDone')) {
+    app.gameStarting = false;
     showTutorial();
     return;
   }
@@ -2161,6 +2214,7 @@ export function startGame(practice = false, daily = false, showTutorial, showRes
 
 /* ═══════ Begin game (after countdown) ═══════ */
 export function beginGame(practice, daily, showResults, showHome, showContinuePrompt) {
+  app.gameStarting = false;
   const { audio, game, save, effects, swipe } = app;
   const runId = _gameRunId;
   if (!app.arcadeArena) mountArcadeRenderer();
@@ -2304,6 +2358,7 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
     haptic('rush', save);
   };
 
+  let lastMixRule;
   game.onSpawn = (shape) => {
     app.arcadeArena?.clearFeedback();
     syncArenaPhase();
@@ -2314,6 +2369,12 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
       corner.removeAttribute('data-impact');
     });
     renderCenter(shape);
+    if (shape.mixRule && lastMixRule && shape.mixRule !== lastMixRule) audio.ruleTurn();
+    lastMixRule = shape.mixRule;
+    if (shape.stimulusId === 1 && isQuickBlitz(game.mode, game.playType)) {
+      $('#game').classList.remove('screen-enter');
+      $('#centerShape').classList.remove('pop-in', 'spawn-pop');
+    }
     $('#game').removeAttribute('data-awaiting-task');
   };
   // start() returns the calculator's populated keys and first live equation
@@ -2393,47 +2454,36 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
     showGameNotice(t('endless_miss', { n: livesLeft }), { kind: 'life', importance: 2, duration: 900 });
   };
 
-  /* ── Streak Time Bonus visual feedback ── */
+  function showTimerChange(seconds) {
+    const { timer, timeChange, game: screen } = _getHudEls();
+    const bonus = seconds > 0;
+    const change = `${bonus ? '+' : '−'}${Math.abs(seconds)}s`;
+    if (screen.hasAttribute('data-blitz-clock')) {
+      timeChange.textContent = change;
+    } else {
+      const rect = timer.getBoundingClientRect();
+      effects.scorePop(rect.left + rect.width / 2, rect.bottom + 5, change, bonus ? '#2ED573' : '#FF4757', bonus);
+    }
+    clearTimeout(timer._feedbackTimeout);
+    timer.classList.toggle('timer-bonus', bonus);
+    timer.classList.toggle('timer-penalty', !bonus);
+    timer._feedbackTimeout = setTimeout(() => {
+      timeChange.textContent = '';
+      timer.classList.remove('timer-bonus', 'timer-penalty');
+    }, bonus ? 800 : 500);
+    updateHUD();
+  }
   game.onTimerBonus = (seconds) => {
-    const timerEl = _getHudEls().timer;
-    if (!timerEl) return;
     app.gameDuration = Math.max(app.gameDuration, game.timer);
-    const rect = timerEl.getBoundingClientRect();
-    effects.scorePop(
-      rect.left + rect.width / 2,
-      rect.top + rect.height + 5,
-      `+${seconds}s`,
-      '#2ED573',
-      true
-    );
     const gameEl = document.getElementById('game');
     if (gameEl) {
       gameEl.classList.remove('edge-glow-bonus');
       gameEl.classList.add('edge-glow-bonus');
       setTimeout(() => gameEl.classList.remove('edge-glow-bonus'), 600);
     }
-    timerEl.classList.remove('timer-bonus');
-    timerEl.classList.add('timer-bonus');
-    setTimeout(() => timerEl.classList.remove('timer-bonus'), 800);
-    updateHUD();
+    showTimerChange(seconds);
   };
-
-  game.onTimerPenalty = (seconds) => {
-    const timerEl = _getHudEls().timer;
-    if (!timerEl) return;
-    const rect = timerEl.getBoundingClientRect();
-    effects.scorePop(
-      rect.left + rect.width / 2,
-      rect.top + rect.height + 5,
-      `-${seconds}s`,
-      '#FF4757',
-      false
-    );
-    timerEl.classList.remove('timer-penalty');
-    timerEl.classList.add('timer-penalty');
-    setTimeout(() => timerEl.classList.remove('timer-penalty'), 500);
-    updateHUD();
-  };
+  game.onTimerPenalty = (seconds) => showTimerChange(-seconds);
 
   game.onEndlessLifeEarned = (livesLeft) => {
     showGameNotice(t('life_earned'), { kind: 'life', importance: 2, duration: 900 });
@@ -2633,7 +2683,12 @@ export function beginGame(practice, daily, showResults, showHome, showContinuePr
 
   updateHUD();
   if (game.playType === 'endless') updateEndlessLives();
-  if (isAppInactive() || checkOrientation()) pauseGame();
+  if (isAppInactive() || checkOrientation()) {
+    pauseGame();
+  } else {
+    swipe.bind();
+    game.presentFirstTask();
+  }
 }
 
 export function resumeContinuedGame(cancel) {

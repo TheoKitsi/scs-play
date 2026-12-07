@@ -8,18 +8,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#162535">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="180 Lichtgarten-Rätsel und zehn schnelle Arcade-Spiele. Auch offline spielbar.">
+  <meta name="description" content="Wische Farben und Formen ins passende Ziel. Starte deinen Blitz, knacke deine Serie und spiele auch offline.">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
 
   <!-- Open Graph -->
-  <meta property="og:title" content="SCS Play &ndash; Prism Worlds">
-  <meta property="og:description" content="180 Lichtgarten-Rätsel und zehn Arcade-Spiele für dein Smartphone.">
+  <meta property="og:title" content="SCS Play – Swipe · Sort · Score">
+  <meta property="og:description" content="Vier Ziele. Ein Wisch. Wie viele Farben und Formen sortierst du im Blitz?">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://theokitsi.github.io/scs-play/img/install/cover.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SCS Play – Der Lichtgarten vor der Küste und seine schwebenden Kristallinseln.">
+  <meta property="og:image:alt" content="SCS Play – Swipe · Sort · Score mit einer laufenden Sortierrunde.">
   <meta name="twitter:card" content="summary_large_image">
 
   <!-- DNS Prefetch for Firebase -->
@@ -49,36 +49,15 @@
 
 <!-- SVG Icon Sprite (hidden) -->
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
-  <!-- Three etched wayfinding marks: a play prism, a floating island and a field journal. -->
   <symbol id="dock-play" viewBox="0 0 32 24">
-    <path d="M8 2.5 27 12H14z" fill="var(--dock-facet, currentColor)"/>
-    <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M8 2.5 27 12 8 21.5zM8 2.5 14 12 8 21.5M14 12h13M3.5 7v10"/>
-    </g>
+    <path d="M9 4.8Q9 2.8 11 4l13 7q1.8 1 0 2l-13 7q-2 1.2-2-.8Z" fill="currentColor"/>
   </symbol>
   <symbol id="dock-worlds" viewBox="0 0 32 24">
-    <path d="m2 14 8 3 10 1 10-4-9 8-12-2z" fill="var(--dock-facet, currentColor)"/>
-    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-      <path d="m2 14 8 3 10 1 10-4-9 8-12-2zM2 14l8-4m13 1 7 3M12 8l5-7 4 7-5 5zM17 1l-1 12"/>
-    </g>
+    <circle cx="16" cy="12" r="7" fill="currentColor"/>
+    <ellipse cx="16" cy="12" rx="13" ry="3.8" transform="rotate(-24 16 12)" fill="none" stroke="currentColor" stroke-width="1.6"/>
   </symbol>
   <symbol id="dock-collection" viewBox="0 0 32 24">
-    <path d="m7 4 4-.5 2 17-4 .5z" fill="var(--dock-facet, currentColor)"/>
-    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
-      <path d="m7 4 15-2 2 17-15 2zM11 3.5l2 17M26 6l2 15-15 2"/>
-      <path d="m17 6 1.4 2.8 2.4 1.3-2.1 1.7-.9 3-1.3-2.7-2.5-1.3 2.1-1.8z" fill="currentColor" stroke="none"/>
-    </g>
-  </symbol>
-  <!-- Etched optical bench. Decorative, never fed game or answer data. -->
-  <symbol id="studio-optics" viewBox="0 0 480 144">
-    <g fill="none" stroke="currentColor">
-      <path opacity=".16" d="M0 109h480M0 119h480M57 15v112m157-115v115m137-120v120"/>
-      <g opacity=".42"><ellipse cx="214" cy="69" rx="14" ry="43"/><ellipse cx="217" cy="69" rx="14" ry="43"/>
-        <path d="M214 112v7m-12 1h24M332 99l32-64 32 64zm0 0 37-19 27 19m-32-64 5 45"/></g>
-      <path d="M0 73h201l32-9 108 18" opacity=".7"/>
-      <path d="m342 83 26-4 112-38" stroke="#92e7d1"/><path d="m342 83 27 1 111-10" stroke="#b9b8ff"/><path d="m342 83 28 6 110 18" stroke="#e8bd95"/>
-      <path opacity=".5" stroke-dasharray="1 8" stroke-width="5" d="M35 124h419"/>
-    </g>
+    <g fill="currentColor"><rect x="7" y="3" width="8" height="8" rx="2"/><rect x="17" y="3" width="8" height="8" rx="2"/><rect x="7" y="13" width="8" height="8" rx="2"/><rect x="17" y="13" width="8" height="8" rx="2"/></g>
   </symbol>
   <symbol id="icon-sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 7h7m5 0h6M3 17h2m5 0h11"/><circle cx="12.5" cy="7" r="2.5"/><circle cx="7.5" cy="17" r="2.5"/></g></symbol>
   <symbol id="icon-profile" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></g></symbol>
@@ -142,9 +121,9 @@
 <div id="boot" class="screen active">
   <div class="boot-content">
     <div class="scs-logo" aria-label="SCS Play">
-      <div class="brand-scene" data-brand-scene></div>
+      <img class="brand-scene" src="img/icon-512.svg" width="512" height="512" alt="">
       <h1 class="brand-name">SCS Play</h1>
-      <div class="logo-subtitle" data-i18n="app_sub">Sortieren · Denken · Reagieren</div>
+      <div class="logo-subtitle" data-i18n="app_sub">Swipe · Sort · Score</div>
     </div>
     <div class="boot-progress">
       <div id="bootProgressFill" class="boot-progress-fill"></div>
@@ -158,10 +137,9 @@
 <div id="auth" class="screen">
   <div class="screen-content auth-content">
     <div class="auth-brand" aria-label="SCS Play">
-      <div class="brand-scene" data-brand-scene></div>
+      <img class="brand-scene" src="img/icon-512.svg" width="512" height="512" alt="">
       <h1 class="brand-name">SCS Play</h1>
-      <p class="brand-tagline" data-i18n="app_sub">Sortieren · Denken · Reagieren</p>
-      <svg class="studio-etch" aria-hidden="true"><use href="#studio-optics"/></svg>
+      <p class="brand-tagline" data-i18n="app_sub">Swipe · Sort · Score</p>
     </div>
 
     <button id="btnGuest" class="btn btn-primary btn-guest-hero">
@@ -197,7 +175,6 @@
 
     <!-- ═══ HERO ZONE — swipeable mode carousel ═══ -->
     <div class="hero-zone" id="heroZone">
-      <div class="hero-backdrop" id="heroBackdrop"></div>
       <div class="hero-particles" aria-hidden="true"></div>
 
       <!-- Identity bar -->
@@ -565,12 +542,6 @@
 
   <canvas id="trailCanvas" class="trail-canvas"></canvas>
 
-  <!-- Near-miss indicator (v14) -->
-  <div id="nearMissArrow" class="near-miss-arrow"></div>
-
-  <!-- Speed lines overlay -->
-  <div id="speedLines" class="speed-lines"></div>
-
   <!-- Neutral scene geometry. Directional confirmation is only shown after input. -->
   <div id="resonanceStage" class="resonance-stage" aria-hidden="true">
     <div class="arena-scenery"></div>
@@ -592,7 +563,13 @@
       <div class="hud-instruction"><div id="modeIndicator" class="mode-indicator" data-screen-focus>Prism Arcade</div>
         <div id="modeRuleLabel" class="mode-rule-label"></div>
         <div id="modeDetail"></div></div>
-      <div id="hudTimer" class="hud-timer">30</div>
+      <div class="hud-clock">
+        <div class="hud-time-caption hud-label">
+          <span id="hudTimeLabel" data-i18n="timer">Zeit</span>
+          <span id="hudTimeChange" aria-hidden="true"></span>
+        </div>
+        <div id="hudTimer" class="hud-timer" role="timer" aria-labelledby="hudTimeLabel">30</div>
+      </div>
     </div>
     <div class="hud-scores">
       <div class="hud-score-group">
@@ -712,8 +689,7 @@
       <p id="resHighlight" class="results-summary" hidden></p>
     <div id="resMilestone" class="results-milestone" role="status" hidden></div>
 
-    <!-- Phase 2: Stats grid (fades in after count-up) -->
-    <div class="results-phase results-phase-hidden" id="resPhase2">
+    <div class="results-phase" id="resPhase2">
       <div class="results-grid">
         <div class="res-item"><span class="res-label" data-i18n="accuracy_label">Genauigkeit</span><span id="resAccuracy" class="res-val">0%</span></div>
         <div class="res-item"><span class="res-label" data-i18n="avg_reaction">&#216; Reaktion</span><span id="resAvgReaction" class="res-val">0ms</span></div>
@@ -726,6 +702,13 @@
       </div>
     </div>
 
+    <details id="sortRetry" class="results-details" hidden>
+      <summary data-i18n="sort_retry_piece">Verfehlten Stein üben</summary>
+      <p data-i18n="sort_retry_hint">Ohne Zeitdruck und ohne Wertung.</p>
+      <div class="sort-retry-prompt"><span id="sortRetryStone" aria-hidden="true"></span><strong id="sortRetryPrompt"></strong></div>
+      <div id="sortRetryTargets" role="group" aria-labelledby="sortRetryPrompt"></div>
+      <p id="sortRetryFeedback" role="status"></p>
+    </details>
     <details id="resDetails" class="results-details">
       <summary data-i18n="result_details">Rundendetails</summary>
       <div id="resDetailsBody" class="results-details-body">
@@ -767,8 +750,7 @@
     </details>
     </div> <!-- .results-scroll -->
 
-    <!-- Phase 3: Buttons (slide up after stats) — pinned outside scrollable area -->
-    <div class="results-phase results-phase-hidden" id="resPhase3">
+    <div class="results-phase" id="resPhase3">
       <!-- Continue banner (only when continue is available) -->
       <div id="resContinue" class="results-continue" style="display:none">
         <p class="results-continue-label" data-i18n="continue_title"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" style="vertical-align:middle"><use href="#icon-clock"></use></svg> Weiter spielen?</p>
@@ -842,7 +824,7 @@
     <div class="settings-list">
       <fieldset class="setting-group" id="settingsDisplay">
         <legend data-i18n="settings_accessibility">Anzeige & Bedienung</legend>
-        <label class="setting-row"><span class="setting-copy"><span data-i18n="colorblind_mode">Farbenblind-Modus</span><small data-i18n="settings_colorblind_help">Zusätzliche Muster und unterscheidbare Farben.</small></span><input id="toggleColorblind" type="checkbox"></label>
+        <label class="setting-row"><span class="setting-copy"><span data-i18n="colorblind_mode">Farbenblind-Modus</span><small data-i18n="settings_colorblind_help">Alternative Farbpalette mit Ziffern auf den Spielsteinen.</small></span><input id="toggleColorblind" type="checkbox"></label>
         <label class="setting-row"><span class="setting-copy"><span data-i18n="reduced_motion">Reduzierte Animationen</span><small data-i18n="settings_motion_help">Ruhigere Effekte, gleiches Spieltempo.</small></span><input id="toggleMotion" type="checkbox"></label>
         <label class="setting-row"><span class="setting-copy"><span data-i18n="settings_depth">Beweglicher Hintergrund</span><small data-i18n="settings_depth_help">Die Bühne folgt leicht deiner Bewegung. Alle Spielziele bleiben fest.</small><small id="depthStatus" role="status"></small></span><input id="toggleDepth" type="checkbox" aria-describedby="depthStatus"></label>
         <label class="setting-row"><span class="setting-copy"><span data-i18n="settings_best_run">Bestlaufvergleich</span><small data-i18n="settings_best_run_help">Optionaler Punktevergleich in Blitz und Marathon. Nur unverlängerte Runden desselben Modus und derselben Dauer.</small></span><input id="toggleBestRun" type="checkbox"></label>
@@ -887,7 +869,7 @@
     </div>
     <!-- Custom photo upload -->
     <div id="avatarUploadSection" class="avatar-upload-section">
-      <div id="avatarUploadUnlocked" class="avatar-upload-unlocked">
+      <div class="avatar-upload-controls">
         <input type="file" id="avatarFileInput" class="avatar-file-input" accept="image/*" aria-labelledby="avatarUploadLabel">
         <label id="avatarUploadLabel" class="avatar-upload-btn" for="avatarFileInput">
           <span data-i18n="avatar_upload_choose">Bild w&#228;hlen</span>

@@ -21,7 +21,11 @@ for (const source of [foreground, monochrome]) {
   assert.ok(source.includes('android:scaleX="0.125"') && source.includes('android:translateX="22"'), 'The mark fits inside the adaptive-icon safe zone');
 }
 
-const images = [{ file: 'img/store-icon-512.png', width: 512, height: 512, scale: 1, x: 0, y: 0 }, { file: 'img/feature-graphic-1024x500.png', width: 1024, height: 500 }];
+const images = [
+  { file: 'img/store-icon-512.png', width: 512, height: 512, scale: 1, x: 0, y: 0 },
+  { file: 'img/install/icon-180.png', width: 180, height: 180, scale: 180 / 512, x: 0, y: 0 },
+  { file: 'img/feature-graphic-1024x500.png', width: 1024, height: 500, scale: 1.06, x: 477, y: -24 },
+];
 for (const [density, size] of [['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144], ['xxxhdpi', 192]]) {
   for (const name of ['ic_launcher', 'ic_launcher_round']) images.push({ file: `${res}/mipmap-${density}/${name}.png`, width: size, height: size, scale: size / 512, x: 0, y: 0 });
   const adaptive = Math.round(size * 108 / 48);
@@ -74,6 +78,7 @@ try {
     return true;
   })), 'The prism and all four stations fit the PWA maskable safe circle');
   const outlines = await page.evaluate(() => [...document.querySelectorAll('#brand-mark path[data-ink]')].map(p => p.getAttribute('d')));
+  assert.equal(outlines.length, 6, 'Themed icon has two separate prism halves and four shapes');
   assert.deepEqual([...monochrome.matchAll(/android:pathData="([^"]+)"/g)].map(m => m[1]), outlines,
     'The themed launcher retains both halves of the split prism and all four original silhouettes');
   const native = await page.evaluate(({ foreground, monochrome }) => {
@@ -98,6 +103,25 @@ try {
     return { valid: true, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><defs>${defs}</defs><rect width="108" height="108" fill="#080C14"/><g transform="translate(22 22) scale(.125)">${paths}</g></svg>` };
   }, { foreground, monochrome });
   assert.equal(native.valid, true, 'Native source XML parses');
+  // Compare the entire gradient-painted vector to the web mark at the same
+  // transform. Center-color probes alone would also pass for flat silhouettes.
+  const identical = await page.evaluate(async nativeSvg => {
+    const root = document.querySelector('svg');
+    const reference = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">${root.querySelector('defs').outerHTML}<rect width="108" height="108" fill="#080C14"/><g transform="translate(22 22) scale(.125)">${root.querySelector('#brand-mark').outerHTML}</g></svg>`;
+    async function raster(svg) {
+      const img = new Image();
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 432;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 432, 432);
+      return ctx.getImageData(0, 0, 432, 432).data;
+    }
+    const [web, android] = await Promise.all([raster(reference), raster(nativeSvg)]);
+    return web.every((value, i) => value === android[i]);
+  }, native.svg);
+  assert.ok(identical, 'The Android vector and web master render pixel-identical facets and highlights');
   await page.setContent(`<style>html,body{margin:0;background:#080C14}svg{display:block;width:108px;height:108px}</style>${native.svg}`);
   const bounds = await page.locator('g').evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; });
   assert.ok(bounds.x >= 21 && bounds.y >= 21 && bounds.right <= 87 && bounds.bottom <= 87, `Native artwork stays in the safe zone: ${JSON.stringify(bounds)}`);

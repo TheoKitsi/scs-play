@@ -1,59 +1,53 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <title>SCS Play</title>
   <defs>
-    <linearGradient id="night" x2=".65" y2="1">
-      <stop stop-color="#34315A"/><stop offset=".51" stop-color="#1C263E"/><stop offset="1" stop-color="#0B1625"/>
+    <linearGradient id="glass-field" x1="0" y1="0" x2=".73" y2="1">
+      <stop stop-color="#33445C"/><stop offset=".52" stop-color="#1B283D"/><stop offset="1" stop-color="#0D1726"/>
     </linearGradient>
-    <radialGradient id="light"><stop stop-color="#8277C4" stop-opacity=".48"/><stop offset="1" stop-color="#8277C4" stop-opacity="0"/></radialGradient>
-    <linearGradient id="ice" gradientUnits="userSpaceOnUse" x1="268" y1="95" x2="298" y2="219">
-      <stop stop-color="#F9F0FE"/><stop offset=".45" stop-color="#DBCAF5"/><stop offset="1" stop-color="#9E91CE"/>
+    <radialGradient id="glass-light" cx=".44" cy=".35" r=".61">
+      <stop stop-color="#A2BCE4" stop-opacity=".16"/><stop offset="1" stop-color="#A2BCE4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="crown" gradientUnits="userSpaceOnUse" x1="222" y1="142" x2="299" y2="226">
+      <stop stop-color="#E9EBFF"/><stop offset=".4" stop-color="#AFBAF5"/><stop offset="1" stop-color="#7392D0"/>
     </linearGradient>
-    <linearGradient id="violet" gradientUnits="userSpaceOnUse" x1="275" y1="111" x2="325" y2="233">
-      <stop stop-color="#8C68AC"/><stop offset=".52" stop-color="#7E7CB7"/><stop offset="1" stop-color="#514880"/>
+    <linearGradient id="crown-side" gradientUnits="userSpaceOnUse" x1="272" y1="79" x2="326" y2="240">
+      <stop stop-color="#D2D1F8"/><stop offset=".55" stop-color="#999BD3"/><stop offset="1" stop-color="#595B91"/>
     </linearGradient>
-    <linearGradient id="mint" gradientUnits="userSpaceOnUse" x1="202" y1="294" x2="242" y2="391">
-      <stop stop-color="#FBF5DC"/><stop offset=".39" stop-color="#A6ECE0"/><stop offset="1" stop-color="#73ACD0"/>
+    <linearGradient id="cleavage" gradientUnits="userSpaceOnUse" x1="213" y1="270" x2="319" y2="217">
+      <stop stop-color="#ABECE9"/><stop offset=".55" stop-color="#F2FFFF"/><stop offset="1" stop-color="#BFC9F2"/>
     </linearGradient>
-    <linearGradient id="twilight" gradientUnits="userSpaceOnUse" x1="247" y1="280" x2="259" y2="399">
-      <stop stop-color="#4A537E"/><stop offset=".48" stop-color="#7996B7"/><stop offset="1" stop-color="#C1BAE2"/>
+    <linearGradient id="pavilion" gradientUnits="userSpaceOnUse" x1="203" y1="288" x2="257" y2="409">
+      <stop stop-color="#E4FFF5"/><stop offset=".37" stop-color="#A2E3E3"/><stop offset="1" stop-color="#6599C3"/>
+    </linearGradient>
+    <linearGradient id="pavilion-side" gradientUnits="userSpaceOnUse" x1="316" y1="250" x2="234" y2="421">
+      <stop stop-color="#B2B4EB"/><stop offset=".46" stop-color="#7A91BE"/><stop offset="1" stop-color="#C3DCEB"/>
+    </linearGradient>
+    <linearGradient id="red-glass" gradientUnits="userSpaceOnUse" x1="132" y1="120" x2="167" y2="183">
+      <stop stop-color="#FFB1AC"/><stop offset=".48" stop-color="#FF4757"/><stop offset="1" stop-color="#CD314C"/>
+    </linearGradient>
+    <linearGradient id="blue-glass" gradientUnits="userSpaceOnUse" x1="344" y1="117" x2="380" y2="183">
+      <stop stop-color="#9CAFFF"/><stop offset=".48" stop-color="#3742FA"/><stop offset="1" stop-color="#3536BD"/>
+    </linearGradient>
+    <linearGradient id="green-glass" gradientUnits="userSpaceOnUse" x1="136" y1="343" x2="166" y2="412">
+      <stop stop-color="#A0F3BD"/><stop offset=".56" stop-color="#2ED573"/><stop offset="1" stop-color="#229D70"/>
+    </linearGradient>
+    <linearGradient id="amber-glass" gradientUnits="userSpaceOnUse" x1="347" y1="340" x2="379" y2="412">
+      <stop stop-color="#FFDA86"/><stop offset=".51" stop-color="#FFA502"/><stop offset="1" stop-color="#D47C11"/>
     </linearGradient>
   </defs>
-  <!-- Full bleed for maskable launchers. The outer instrument ring can be cropped. -->
-  <rect width="512" height="512" fill="url(#night)"/>
-  <circle cx="256" cy="248" r="224" fill="url(#light)"/>
-  <g fill="none" stroke="#DFE0FF">
-    <circle cx="256" cy="256" r="199" opacity=".17" stroke-width="2"/>
-    <circle cx="256" cy="256" r="209" opacity=".22" stroke-width="4" stroke-dasharray="1 13"/>
-    <path d="M256 39v18m0 398v18M39 256h18m398 0h18" opacity=".5" stroke-width="3"/>
-  </g>
+  <rect width="512" height="512" fill="url(#glass-field)"/>
+  <rect width="512" height="512" fill="url(#glass-light)"/>
   <g id="brand-mark">
-    <!-- The compass stations retain the four original silhouettes and their fixed colours. -->
-    <path fill="#A64860" d="m156 151 92 74-4 8z"/>
-    <path fill="#6E70C9" d="m361 149-84 97-6-6z"/>
-    <path fill="#59A59A" d="m145 383 58-66 2 7z"/>
-    <path fill="#B49978" d="m363 386-98-106 5-7z"/>
-    <!-- A split, tilted crystal: its dark diagonal cleavage remains legible at launcher size. -->
-    <path data-ink="true" fill="#F3ECFF" d="m280 77 51 157-131 48 9-66z"/>
-    <path fill="#AFBAF5" d="m280 77-31 148-40-9z"/>
-    <path fill="url(#violet)" d="m280 77 51 157-46-15z"/>
-    <path fill="url(#ice)" d="m280 77 5 142-36 6z"/>
-    <path fill="#79ADC6" d="m209 216 40 9-49 57z"/>
-    <path fill="#C2F7ED" d="m249 225 36-6-85 63z"/>
-    <path fill="#E5FFFB" d="m200 282 85-63 46 15z"/>
-    <path data-ink="true" fill="#B0B9EB" d="m332 247-38 83-67 105-26-138z"/>
-    <path fill="url(#mint)" d="m201 297 50-18-24 156z"/>
-    <path fill="url(#twilight)" d="m251 279 43 51-67 105z"/>
-    <path fill="#A7A5EB" d="m251 279 81-32-38 83z"/>
-    <path fill="#EDFFFD" d="m201 297 131-50-81 39z"/>
-    <path fill="#F7FBFF" d="m280 77-29 129-6 13z"/>
-    <path fill="#D8FFFB" d="m234 359 9-49-14 89z"/>
-    <path data-ink="true" fill="#FF4757" d="M150 116a35 35 0 1 1 0 70 35 35 0 0 1 0-70z"/>
-    <path fill="#FF949B" d="M120 139q11-28 39-16-25-4-39 16z"/>
-    <path data-ink="true" fill="#3742FA" d="M343 119h39q12 0 12 12v40q0 12-12 12h-39q-12 0-12-12v-40q0-12 12-12z"/>
-    <path fill="#A8B0FF" d="M341 124h40q7 0 8 8-4-4-10-4h-40z"/>
-    <path data-ink="true" fill="#2ED573" d="m149 337 38 65h-73z"/>
-    <path fill="#9BF4C6" d="m149 337-23 57-12 8z"/>
-    <path data-ink="true" fill="#FFA502" d="M363 333l12 27 30 4-22 21 4 26-24-13-27 16 6-30-22-20 30-4z"/>
-    <path fill="#FFDD92" d="m363 333-4 33-39-2 30-4z"/>
+    <!-- Each shard has one continuous silhouette. The gap is transparent at every size. -->
+    <path data-ink="true" fill="url(#crown)" d="m280 77 51 157-131 48 9-66z"/>
+    <path fill="url(#crown-side)" d="m280 77 51 157-63-18z"/>
+    <path fill="url(#cleavage)" d="m200 282 68-66 63 18z"/>
+    <path data-ink="true" fill="url(#pavilion)" d="m332 247-38 83-67 105-26-138z"/>
+    <path fill="url(#pavilion-side)" d="m332 247-38 83-67 105 27-148z"/>
+    <path fill="url(#cleavage)" d="m201 297 131-50-78 40z"/>
+    <path data-ink="true" fill="url(#red-glass)" d="M150 116a35 35 0 1 1 0 70 35 35 0 0 1 0-70z"/>
+    <path data-ink="true" fill="url(#blue-glass)" d="M343 119h39q12 0 12 12v40q0 12-12 12h-39q-12 0-12-12v-40q0-12 12-12z"/>
+    <path data-ink="true" fill="url(#green-glass)" d="m147 340q2-4 4 0l34 59q2 3-2 3h-66q-4 0-2-3z"/>
+    <path data-ink="true" fill="url(#amber-glass)" d="m363 333 13 27 29 4-21 21 4 28-25-13-26 13 5-28-21-21 29-4z"/>
   </g>
 </svg>

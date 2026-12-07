@@ -1,4 +1,4 @@
-import { arenaWorld, arenaBlueprint } from '../renderers/arenaWorld.js';
+import { arenaWorld } from '../renderers/arenaWorld.js';
 import { arenaEnergy } from './arenaPhase.js';
 
 /* Decoration only. No persistent frame loop or game-engine timers. Optional
@@ -7,6 +7,8 @@ let stage = null;
 let signal = null;
 let scenery = null;
 let impulse = null;
+let contact = null;
+let contactFlight = null;
 let confirmationTimer = null;
 let listeners = null;
 let active = false;
@@ -62,9 +64,47 @@ function clearConfirmation() {
   confirmationTimer = null;
   impulse?.cancel();
   impulse = null;
+  contactFlight?.cancel();
+  contactFlight = null;
+  contact?.remove();
+  contact = null;
   stage?.removeAttribute('data-confirmed-direction');
   stage?.removeAttribute('data-impact');
   stage?.classList.remove('resonance-hit');
+}
+
+// Capture the visible, already accepted piece before GameScreen recycles the
+// centre SVG. The copy is a child of the chosen station (also in DOM fallback).
+// Its geometry and solid fills are self-contained: no cloned gradient IDs.
+function seatPiece(direction, displacement) {
+  const field = stage.parentElement;
+  const source = field?.querySelector('#centerShape .material-shape');
+  const face = source?.querySelector('[data-material-face]');
+  const target = field?.querySelector(`.corner-shape[data-dir="${direction}"]`);
+  if (!face || !target) return;
+
+  const copy = source.cloneNode(false);
+  copy.removeAttribute('class');
+  const surface = face.cloneNode(true);
+  surface.removeAttribute('data-material-face');
+  copy.append(surface);
+  const facets = source.querySelector('[data-cut]');
+  if (facets) copy.append(facets.cloneNode(true));
+
+  contact = document.createElement('span');
+  contact.className = 'sort-contact';
+  contact.setAttribute('aria-hidden', 'true');
+  contact.append(copy);
+  target.append(contact);
+  if (displacement && contact.animate) {
+    // Arrive within even the fastest 80 ms successor window. Only the copy
+    // moves. With no WAAPI, geometry or motion permission it is already seated.
+    contactFlight = contact.animate([
+      { transform: `translate(${-displacement.x}px, ${-displacement.y}px) scale(1.34)` },
+      { transform: 'scale(.94)', offset: .78 },
+      { transform: 'scale(1)' },
+    ], { duration: 76, easing: 'cubic-bezier(.15,.55,.3,1)' });
+  }
 }
 
 function syncActivity() {
@@ -81,6 +121,7 @@ function policyChanged() {
 
 export const livingArena = {
   configure(mode, depth = false) {
+    clearConfirmation();
     resetDepth();
     world = arenaWorld(mode);
     depthEnabled = Boolean(depth);
@@ -93,7 +134,6 @@ export const livingArena = {
       root.dataset.energy = 'calm';
       root.dataset.phase = 'calm';
       root.parentElement.dataset.arenaMode = world.id;
-      if (scenery) scenery.innerHTML = arenaBlueprint(world.id);
     }
     syncDepth();
   },
@@ -138,18 +178,21 @@ export const livingArena = {
     stage.dataset.confirmedDirection = direction;
     stage.classList.add('resonance-hit');
     stage.dataset.impact = quality;
-    if (motionAllowed() && document.body.dataset.perfMode === 'high' && signal?.animate && stage.parentElement?.dataset.arcadeEngine !== 'ready') {
-      const point = getDisplacement?.();
-      if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) {
-        const angle = Math.atan2(point.y, point.x);
-        const animation = signal.animate([
-          { transform: `translate3d(0,0,0) rotate(${angle}rad) scaleX(.4)`, opacity: 0 },
-          { opacity: .85, offset: .2 },
-          { transform: `translate3d(${point.x}px,${point.y}px,0) rotate(${angle}rad) scaleX(1)`, opacity: 0 },
-        ], { duration: 70, easing: 'ease-out' });
-        impulse = animation;
-        animation.onfinish = () => { if (impulse === animation) impulse = null; };
-      }
+    const sort = world.family === 'sort';
+    const fallbackSignal = signal?.animate && stage.parentElement?.dataset.arcadeEngine !== 'ready';
+    const moving = motionAllowed() && document.body.dataset.perfMode === 'high';
+    const point = moving && (sort || fallbackSignal) ? getDisplacement?.() : null;
+    const displacement = point && Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
+    if (sort) seatPiece(direction, displacement);
+    if (displacement && fallbackSignal) {
+      const angle = Math.atan2(point.y, point.x);
+      const animation = signal.animate([
+        { transform: `translate3d(0,0,0) rotate(${angle}rad) scaleX(.4)`, opacity: 0 },
+        { opacity: .85, offset: .2 },
+        { transform: `translate3d(${point.x}px,${point.y}px,0) rotate(${angle}rad) scaleX(1)`, opacity: 0 },
+      ], { duration: 70, easing: 'ease-out' });
+      impulse = animation;
+      animation.onfinish = () => { if (impulse === animation) impulse = null; };
     }
     confirmationTimer = setTimeout(clearConfirmation, 260);
   },

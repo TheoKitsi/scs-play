@@ -5,6 +5,7 @@
    ═══════════════════════════════════════ */
 
 import { t, getLanguage } from '../i18n.js';
+import { CONFIG } from '../config.js';
 
 const MAX_SESSIONS = 50;
 const MAX_FEEDBACK = 100;
@@ -318,7 +319,7 @@ export class EngagementTracker {
     const medianSessionMin = this._median(recentSessions.map(s => s.durationSec / 60));
 
     // Score trends across all modes
-    const modes = ['klassik', 'beginner', 'expert', 'ultra', 'mathe', 'worte', 'memo', 'sequenz', 'stroop', 'fokus', 'chaos', 'hauptstaedte', 'algebra'];
+    const modes = [...CONFIG.MODE_ORDER, 'ultra', 'worte', 'hauptstaedte', 'algebra'];
     const trends = {};
     let trendSum = 0, trendCount = 0;
     for (const m of modes) {

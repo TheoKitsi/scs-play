@@ -1,10 +1,10 @@
 # SCS Play
 
-SCS Play is a mobile-first offline game for Web/PWA and Capacitor Android. **Prism Worlds** has 180 light puzzles: aim pulses, trigger crystal chains and use mirrors, colour rings and switches to restore three floating gardens. **Prism Arcade** offers ten quick games of reflex, maths, memory and attention.
+**Swipe · Sort · Score.** SCS Play is a mobile-first offline game for Web/PWA and Capacitor Android. Start a 30-second Colors or Shapes Blitz, or try **Color × Shape**: the four targets stay put while the matching rule changes. Each has its own personal best. **Prism Worlds**, a separate garden with 180 untimed light puzzles, is available from Play and via shared puzzle links.
 
 ## In-game details
 
-All ten public arcade modes have individual playfield treatments: sample strips in Colours, die-cut silhouettes in Shapes, an eight-bearing compass in Expert, a calculator in Math, a reading card in Knowledge, concealed cards in Memo, an input counter in Sequence, matte ink in Stroop, a center sight in Focus and a persistent rule in Chaos. In a scored round, **Round details** can show the last manually missed task, the selected answer and the correct answer. The example is held only in memory. Tap hit testing prioritizes the visible key over adjacent padding.
+Colors uses sample strips, Shapes uses die-cut silhouettes, and Color × Shape shows the active matching rule. The other arcade modes include an eight-bearing compass in Expert, a calculator in Math, a reading card in Knowledge, concealed cards in Memo, an input counter in Sequence, matte ink in Stroop, a center sight in Focus and a persistent rule in Chaos. In a scored round, **Round details** can show the last manually missed task, the selected answer and the correct answer. The example is held only in memory. Tap hit testing prioritizes the visible key over adjacent padding.
 
 The Prism puzzles each have a bilingual objective and mechanism-specific fittings. The pulse path records actual contacts, including mirror turns, tuning rings, crystal chains and barriers. `npm run arena-experience-release-test` checks real target clearance on small phones; `npm run prism-release-test` plays the campaign.
 
@@ -12,11 +12,11 @@ The Prism puzzles each have a bilingual objective and mechanism-specific fitting
 
 Arcade plays above an original coastal skyline. The three Prism chapters use a mountain lake, a cool glazed gallery and a brass solar pavilion. Seven offline WebP plates and cover renders live in `img/scenery/`. To reproduce them, run `python scripts/bake-scenery.py` with NumPy and Pillow installed (artist tooling only). Android and web builds use the checked-in images; they do not need Python. Gloss and grazing highlights on the live target meshes use the existing material pass.
 
-First launch opens the twilight garden. After that, **Play** offers the next unlocked puzzle or a new round of the last arcade mode. **Worlds** opens the campaign map; **Collection** holds records, achievements, appearance and settings. The three one-tap scored modes are Colours (30 seconds), Memo and Math (40 seconds each). Memo is available from the first profile. **All modes** opens the complete catalog, also available at `?view=arcade`. The installed app has separate shortcuts for the garden, Play, and Collection.
+First launch opens **Play**, with four rows to choose from: Color Blitz, Shapes, Color × Shape and Light Garden. The first sorting move takes place in the arena. **Worlds** opens the campaign map; **Collection** holds records, achievements, appearance and settings. **All modes** opens the complete catalog, also available at `?view=arcade`. The installed app has separate shortcuts for Play, the garden and Collection.
 
 A short upward drag from the launcher aims and fires on release. Tap-to-aim, a launch button, named targets and keyboard controls are also available. The first chain opens a persistent moonflower; the second puzzle bends light around a stone. **Colour blitz** starts a round directly; **Menu** returns to Play. Undo and retry are free.
 
-The main Prism card starts or resumes the campaign directly; **World map** opens the chapter selector. Only the introductory puzzle clears with one straight default shot. Later clues are opt-in. In **Light weaver**, the accessible direct route and the one-pulse optical route both win, but earn different efficiency ratings. Mirror flashes, ring tones and switch contacts follow the actual simulation. Earned garden shutters open visibly on the map.
+The Light Garden row starts or resumes the campaign, or opens the map after completion. Only the introductory puzzle clears with one straight default shot. Later clues are opt-in. In **Light weaver**, the accessible direct route and the one-pulse optical route both win, but earn different efficiency ratings. Mirror flashes, ring tones and switch contacts follow the actual simulation. Earned garden shutters open visibly on the map.
 
 Arcade's Colors, Shapes and Expert Blitz actions show their starting duration. Locked catalog modes can be tried from their carousel card in self-paced, unscored practice. Stopping returns to the previous unlocked selection; restarting a practice round keeps it unscored.
 
@@ -64,7 +64,7 @@ npm run visual-review
 | `npm run build` | Build the web assets for Capacitor development sync. |
 | `npm run prism-logic-test` | All authored puzzle solutions, collision/chain rules, undo, migration and save rollback. |
 | `npm run prism-release-test` | Naturally played compiled campaign, persistence failures/retry, offline/reload, responsive controls and shared challenges. Supports `SCS_BROWSERS`. |
-| `npm run arcade-engine-release-test` | Real input in all ten Phaser-backed modes, fixed geometry, Memo concealment, reduced-motion Sequence cues, pause/disposal, depth and graphics-fallback fixtures. Supports `SCS_BROWSERS`. |
+| `npm run arcade-engine-release-test` | Real input in all public Phaser-backed modes, fixed geometry, Memo concealment, reduced-motion Sequence cues, pause/disposal, depth and graphics-fallback fixtures. Supports `SCS_BROWSERS`. |
 | `npm run materials:generate` | Reproduce 17 original WebP artworks plus one lossless, four-profile normal/roughness PNG atlas. |
 | `npm run material-reference-test` | Compiled Farben/Prism high-DPI references, real input, initial/resumed pixel parity, idle sleep, earned restoration/skip/navigation, tier changes and undecodable-art fallback. Supports `SCS_BROWSERS` and `SCS_REVIEW_OUT`. |
 | `npm run studio-material-test` | Closed 3D meshes, four measured finish profiles, actual GPU data channels, bounded tone response, stable light-only uploads, GL restoration/disposal and shader/Canvas/depth/VAO/atlas fallbacks. Includes real touch/earned Prism win; supports `SCS_BROWSERS` and `SCS_REVIEW_OUT`. |
@@ -82,8 +82,8 @@ npm run visual-review
 | `npm run round-finale-logic-test` | Scoped/bounded personal-best references, raw/bonus separation, DE/EN highlights and self-paced practice-only scheduler/Sequence guards. |
 | `npm run round-finale-release-test` | Compiled natural timeout, single finale, same-card settlement, immediate actions, optional comparison, practice, single-charge continuation, restored Memo/input and cancel/refund paths. Supports `SCS_BASE` and `SCS_BROWSERS`. |
 | `npm run arena-phase-logic-test` | Read-only phase priority, actual Rush item count, paused Fever remainder, cooldown and protected memory phases; no engine mutation. |
-| `npm run arena-experience-release-test` | Compiled ten-world fixtures, real accepted controls, fixed target rectangles, Memo/Sequence phase transitions, compact rule icons and enlarged narrow HUD. Supports `SCS_BASE`, `SCS_BROWSERS`, `SCS_REVIEW_OUT`; `SCS_ARENA_ROOT`/`--baseline` archive comparable frozen presentation fixtures, not earned rounds/FPS. |
-| `npm run presentation-release-test` | Check the ten mode layouts, mode catalog, themes, settings, motion preferences and feedback on phone/desktop viewports. |
+| `npm run arena-experience-release-test` | Compiled arena fixtures, fixed target rectangles, actual Color × Shape rule changes, Memo/Sequence phase transitions, compact rule icons and enlarged narrow HUD. Supports `SCS_BASE`, `SCS_BROWSERS`, `SCS_REVIEW_OUT`; `SCS_ARENA_ROOT`/`--baseline` archive comparable frozen presentation fixtures, not earned rounds/FPS. |
+| `npm run presentation-release-test` | Check all public layouts, the mode catalog, themes, settings, motion preferences and feedback on phone/desktop viewports. |
 | `npm run perf-benchmark` | Play a round with a scripted fast player under CPU throttling and report frame times, long tasks and style/layout cost per pace bucket (see flags in the script header). |
 | `npm run performance-release-test` | Deterministic resource/work limits for particles, trails, input geometry, motion and the frame-rate governor. |
 | `npm run living-arena-test` | Bounded studio lights/answer impulses, stable hit areas, pause/tier/motion cleanup, all 12 silhouettes and exact normal/colorblind face colors. |
@@ -118,7 +118,7 @@ SCS Play/
 
 ## Presentation
 
-The interface uses an optical-instrument motif. The countdown dial advances on the existing countdown ticks; the arcade HUD pairs each mode with its rule and separates score, phase and combo. Prism's pulse cells follow the real reserve, including undo. Screen headers, tutorials, mode previews, pause/results, the design shop and profile screens share typography and etched edges. Wheel labels are drawn upright on opening and the wheel still spins as a single bitmap.
+Colors uses a softly lit center piece and four corner targets for swipes, taps or clicks; the alternative palette adds numbers. The HUD pairs each mode with its rule and separates score, phase and combo. Prism's pulse cells follow the real reserve, including undo.
 
 The **Luminous material pass** now covers all ten arcade stages: ceramic, machined dials, ruler work, page-like slate, fluted memory glass, linked rails, layered ink panels, an aperture and segmented alloy. Each mode retains its original input rectangles and information coding. One station body replaces stacked outlines; accepted hits reuse local feedback rather than repainting the full material. The home carousel and catalog show the actual stage materials; only the selected carousel image is requested.
 

@@ -3,6 +3,10 @@ import { CONFIG } from '../config.js';
 export const BRAIN_MODES = ['mathe', 'worte', 'hauptstaedte', 'algebra', 'wissen'];
 export const REFLEX_MODES = ['stroop', 'fokus', 'chaos'];
 
+export function isQuickBlitz(mode, playType) {
+  return playType === 'blitz' && ['klassik', 'beginner', 'mix'].includes(mode);
+}
+
 export function challengeDay() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -16,6 +20,7 @@ function usesLongerClock(mode) {
 }
 
 export function roundDuration(mode, playType, level = 0) {
+  if (mode === 'mix') return CONFIG.DURATION_BLITZ;
   const longer = usesLongerClock(mode);
   if (playType === 'endless') return CONFIG.DURATION_ENDLESS;
   if (playType === 'competition') {

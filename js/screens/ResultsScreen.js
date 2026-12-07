@@ -15,6 +15,9 @@ import { getOrSeedQuests } from '../services/DailyQuestService.js';
 import { isQualifiedRound, getRoundRequirements } from '../services/ProgressionService.js';
 import { arenaWorld } from '../renderers/arenaWorld.js';
 import { roundHighlight, practiceSuggestion } from '../helpers/roundSummary.js';
+import { isQuickBlitz } from '../game/roundRules.js';
+import { shapeSVG } from '../renderers/shapes.js';
+import { previewPrint } from '../renderers/sortPieces.js';
 import { saveRound } from './gameHud/saveRound.js';
 
 let _resultGeneration = 0;
@@ -55,6 +58,64 @@ function setResultValue(selector, value, hasData = true) {
     el.removeAttribute('aria-label');
   } else {
     el.setAttribute('aria-label', t('er_no_data'));
+  }
+}
+
+function renderSortFacts(stats) {
+  const facts = document.createElement('dl');
+  facts.className = 'sort-result-facts';
+  const record = app.save.getPB(stats.mode, 'blitz');
+  for (const [label, value] of [
+    ['correct', stats.correct],
+    ['sort_result_streak', stats.streak],
+    ['sort_result_points_record', record > 0 ? record.toLocaleString(getLanguage()) : null],
+  ]) {
+    const item = document.createElement('div');
+    const term = document.createElement('dt');
+    const number = document.createElement('dd');
+    term.textContent = t(label);
+    number.textContent = value ?? '—';
+    if (value == null) number.setAttribute('aria-label', t('er_no_data'));
+    item.append(term, number);
+    facts.append(item);
+  }
+  $('#resPhase1').after(facts);
+}
+
+function renderMissedPiece(mode, review) {
+  const card = $('#sortRetry');
+  const targets = $('#sortRetryTargets');
+  targets.replaceChildren();
+  card.open = false;
+  card.hidden = !review?.piece;
+  setText('#sortRetryFeedback', '');
+  if (card.hidden) return;
+
+  const face = item => {
+    const color = app.colorblind ? item.colorblind : item.color;
+    return shapeSVG(item.shape, color, 48, item.bonus) +
+      previewPrint(mode, CONFIG.COLORS.normal.indexOf(item.color), app.colorblind);
+  };
+  $('#sortRetryStone').innerHTML = face(review.piece);
+  setText('#sortRetryPrompt', review.prompt);
+  for (const target of review.targets) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = face(target);
+    button.append(icon, document.createTextNode(target.label));
+    button.onclick = () => {
+      if (button.hasAttribute('aria-disabled')) return;
+      const solved = target.dir === review.piece.direction;
+      button.dataset.answer = solved ? 'correct' : 'wrong';
+      button.setAttribute('aria-disabled', 'true');
+      setText('#sortRetryFeedback', solved ? t('sort_retry_solved', {target:target.label}) : t('sort_retry_again'));
+      if (solved) {
+        for (const choice of targets.children) choice.setAttribute('aria-disabled', 'true');
+      }
+    };
+    targets.append(button);
   }
 }
 
@@ -116,10 +177,15 @@ export async function showResults(stats, canContinue = false) {
   // still has no player accuracy to display, unlike a submitted wrong pick.
   const receipt = missReceipt(stats.roundId);
   const empty = !(Number(stats.total) > (receipt?.late || 0));
+  const sortResult = !canContinue && !stats.isDaily && isQuickBlitz(stats.mode, stats.playType);
+  $('#results').toggleAttribute('data-sort-result', sortResult);
+  $('#results .sort-result-facts')?.remove();
+  if (sortResult) renderSortFacts(stats);
   $('#results').dataset.resultState = unsaved ? 'unsaved' : canContinue ? 'continue' : empty ? 'empty'
     : stats.playType === 'competition' ? 'competition' : stats.isDaily ? 'daily' : isNewPB ? 'record' : 'complete';
   setText('#resSummary', canContinue ? t(save.getLives() > 0 ? 'result_continue_help' : 'result_no_lives')
     : empty ? t('result_empty_help') : roundReceipt(stats));
+  $('#resSummary').hidden = sortResult && !empty;
   const de = getLanguage() === 'de';
   const status = $('#resSaveStatus');
   status.hidden = !unsaved && !retryingSave;
@@ -136,7 +202,7 @@ export async function showResults(stats, canContinue = false) {
     return showResults(stats);
   } : null;
   const recordDelta = isNewPB && previousPB > 0 && stats.score > previousPB;
-  const highlight = !canContinue && !empty && (stats.streak >= 5 || recordDelta)
+  const highlight = !canContinue && !empty && ((!sortResult && stats.streak >= 5) || recordDelta)
     ? roundHighlight(stats, isNewPB ? previousPB : 0) : '';
   setText('#resHighlight', highlight);
   $('#resHighlight').hidden = !highlight;
@@ -178,14 +244,6 @@ export async function showResults(stats, canContinue = false) {
     dailyBanner.style.display = '';
   } else if (dailyBanner) {
     dailyBanner.style.display = 'none';
-  }
-
-  const phase2 = $('#resPhase2');
-  const phase3 = $('#resPhase3');
-  // Stats and actions do not wait behind the optional score animation.
-  for (const phase of [phase2, phase3]) {
-    phase?.classList.remove('results-phase-hidden');
-    phase?.classList.add('results-phase-visible');
   }
 
   /* Reset transient state from previous results pass */
@@ -373,6 +431,7 @@ export async function showResults(stats, canContinue = false) {
   }
   if (split) { split.hidden = !misses; if (!misses) split.textContent = ''; }
   const review = !canContinue && app.answerReview?.roundId === stats.roundId ? app.answerReview : null;
+  renderMissedPiece(stats.mode, sortResult ? review : null);
   $('#resReview').hidden = !review;
   for (const [id,value] of [['reviewPrompt',review?.prompt],['reviewChoice',review?.choice],['reviewSolution',review?.solution]]) setText('#'+id,value || '');
   if (details) {

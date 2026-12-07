@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 const MODE_UNLOCK_LEVELS = {
   klassik: 0,
   beginner: 0,
+  mix: 0,
   expert: CONFIG.UNLOCK_EXPERT,
   ultra: CONFIG.UNLOCK_ULTRA,
   mathe: CONFIG.UNLOCK_MATHE,
