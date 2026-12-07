@@ -8,6 +8,7 @@ import { chromium } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
 
 import { hasFullTouchTarget } from './lib/touch-target.mjs';
+import { publicModes } from './lib/arcade-modes.mjs';
 
 export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '', only = process.env.SCS_REVIEW_VIEW || '' } = {}) {
   const server = await startStaticServer({ root: '.', port: 0 });
@@ -67,7 +68,9 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => document.activeElement.id === 'homeLivesBadge');
         await page.locator('#btnAllModes').click();
-        assert.equal(await page.locator('.mode-choice-task').count(), 10);
+        for (const mode of publicModes) {
+          assert.ok((await page.locator(`[data-mode-choice="${mode}"] .mode-choice-task`).innerText()).trim(), `${mode}: catalog explains the task`);
+        }
         assert.equal(await page.locator('[data-mode-choice=expert] .preview-object').count(), 8);
         assert.ok(await page.locator('.mode-choice--locked .line-icon').count());
         await shot('05-catalog');

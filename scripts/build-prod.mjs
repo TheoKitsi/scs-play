@@ -5,7 +5,7 @@
    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 import { mkdirSync, rmSync, existsSync, readdirSync, statSync,
          copyFileSync, readFileSync, writeFileSync } from 'fs';
-import { resolve, dirname, extname } from 'path';
+import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import esbuild from 'esbuild';
 import { MATERIAL_FILES } from '../js/engine/materialAssets.js';
@@ -46,7 +46,7 @@ const cssResult = await esbuild.build({
   assetNames: '../fonts/[name]',
   metafile: true,
 });
-await esbuild.build({ entryPoints: [resolve(root, 'css/legal.css')], minify: true, outfile: resolve(out, 'css/legal.css') });
+await esbuild.build({ entryPoints: [resolve(root, 'css/legal.css')], bundle:true, minify: true, outfile: resolve(out, 'css/legal.css') });
 await esbuild.build({ entryPoints: [resolve(root, 'css/prism.css')], minify: true, outfile: resolve(out, 'css/prism.css') });
 await esbuild.build({ entryPoints: [resolve(root, 'css/arcade-engine.css')], minify: true, outfile: resolve(out, 'css/arcade-engine.css') });
 await esbuild.build({ entryPoints: [resolve(root, 'css/play-hub.css')], minify: true, outfile: resolve(out, 'css/play-hub.css') });
@@ -62,27 +62,41 @@ writeFileSync(resolve(out, 'licenses/third-party-MIT.txt'), [
 ].map(([name, file]) => `${name}\n\n${readFileSync(resolve(root, 'node_modules', file), 'utf8')}\n`).join('\n'));
 
 // â”€â”€ 3. Copy static assets â”€â”€
-const skip = new Set([
-  'node_modules', 'android', 'www', 'docs', '.git', '.github', '.gitignore', 'scripts',
-  'package.json', 'package-lock.json', 'capacitor.config.json',
-  'js', 'css'  // handled by esbuild
-]);
-
-function copyDir(src, dest) {
-  mkdirSync(dest, { recursive: true });
-  for (const entry of readdirSync(src)) {
-    if (src === root && skip.has(entry)) continue;
-    const srcPath  = resolve(src, entry);
-    const destPath = resolve(dest, entry);
-    if (statSync(srcPath).isDirectory()) {
-      copyDir(srcPath, destPath);
-    } else {
-      copyFileSync(srcPath, destPath);
-    }
-  }
+const offlineStaticFiles = [
+  './index.html',
+  './privacy-policy.html',
+  './terms-of-service.html',
+  './manifest.json',
+  './img/icon-192.svg',
+  './img/icon-512.svg',
+  './img/install/icon-180.png',
+  './img/install/garden.webp',
+  './img/install/arcade.webp',
+  './img/install/shapes.webp',
+  ...MATERIAL_FILES.map(file => `./${file}`),
+  ...readdirSync(resolve(root, 'img/scenery')).filter(file => /\.(webp|svg)$/.test(file))
+    .map(file => `./img/scenery/${file}`),
+  './audio/music/tracks.json',
+  './audio/music/menu.mp3',
+  './audio/music/garden.mp3',
+  './audio/music/classic.mp3',
+  './audio/music/endless.mp3',
+  './audio/music/blitz.mp3',
+  './audio/music/competition.mp3',
+];
+for (const file of [
+  ...offlineStaticFiles,
+  './sw.js',
+  './fonts/OFL.txt', // Font binaries are emitted by the CSS bundle.
+  './img/install/cover.jpg',
+  './img/store-icon-512.png',
+  './img/feature-graphic.svg',
+  './img/feature-graphic-1024x500.png',
+]) {
+  const dest = resolve(out, file);
+  mkdirSync(dirname(dest), { recursive: true });
+  copyFileSync(resolve(root, file), dest);
 }
-
-copyDir(root, out);
 
 // â”€â”€ 4. Rewrite index.html to use bundled files â”€â”€
 let html = readFileSync(resolve(out, 'index.html'), 'utf8');
@@ -119,9 +133,7 @@ function outputFiles(result, extension) {
     .map(path => `./${path.replace(/^docs[\\/]/, '').replaceAll('\\', '/')}`);
 }
 const bundledAssets = [
-  './index.html',
-  './privacy-policy.html',
-  './terms-of-service.html',
+  ...offlineStaticFiles,
   './css/style.bundle.css',
   './css/legal.css',
   './css/prism.css',
@@ -133,21 +145,6 @@ const bundledAssets = [
   './licenses/third-party-MIT.txt',
   ...outputFiles(cssResult, '.woff2'),
   ...outputFiles(jsResult, '.js'),
-  './manifest.json',
-  './img/icon-192.svg',
-  './img/icon-512.svg',
-  './img/install/icon-180.png',
-  './img/install/garden.webp',
-  './img/install/arcade.webp',
-  ...MATERIAL_FILES.map(file => `./${file}`),
-  ...readdirSync(resolve(root, 'img/scenery')).filter(file => /\.(webp|svg)$/.test(file))
-    .map(file => `./img/scenery/${file}`),
-  './audio/music/tracks.json',
-  './audio/music/menu.mp3',
-  './audio/music/classic.mp3',
-  './audio/music/endless.mp3',
-  './audio/music/blitz.mp3',
-  './audio/music/competition.mp3'
 ];
 sw = sw.replace(/const ASSETS\s*=\s*\[[\s\S]*?\];/, `const ASSETS = ${JSON.stringify(bundledAssets, null, 2)};`);
 writeFileSync(resolve(out, 'sw.js'), sw);

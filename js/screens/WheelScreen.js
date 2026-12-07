@@ -4,7 +4,9 @@
    bonus spin, and richer presentation.
    ═══════════════════════════════════════ */
 import { t, getLanguage } from '../i18n.js';
-import { $ } from '../helpers/dom.js';
+import { $, setText } from '../helpers/dom.js';
+import { updateLivesDisplay } from '../helpers/livesDisplayHelper.js';
+import { updateXPBar } from '../helpers/xpBarHelper.js';
 import app from '../appState.js';
 import { CONFIG } from '../config.js';
 import { closeModal, openModal } from '../helpers/modal.js';
@@ -144,6 +146,10 @@ function drawWheel(canvas, angle) {
   ctx.save();
   ctx.translate(cx, cy);
 
+  const enamel = ctx.createRadialGradient(-34, -42, 4, 0, 0, r);
+  enamel.addColorStop(0, card);
+  enamel.addColorStop(.88, surface);
+  enamel.addColorStop(1, card);
   for (let i = 0; i < SEG_COUNT; i++) {
     const start = i * SEG_ANGLE;
     const end = start + SEG_ANGLE;
@@ -152,17 +158,13 @@ function drawWheel(canvas, angle) {
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, r, start, end);
     ctx.closePath();
-    const enamel = ctx.createRadialGradient(0, 0, 24, 0, 0, r);
-    enamel.addColorStop(0, surface);
-    enamel.addColorStop(.80, card);
-    enamel.addColorStop(1, surface);
     ctx.fillStyle = enamel;
     ctx.fill();
     ctx.fillStyle = prize.color;
-    ctx.globalAlpha = i % 2 ? .14 : .09;
+    ctx.globalAlpha = .14;
     ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.beginPath();
@@ -188,46 +190,25 @@ function drawWheel(canvas, angle) {
     ctx.restore();
   }
 
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < SEG_COUNT; i++) {
-    ctx.rotate(SEG_ANGLE);
-    ctx.beginPath();
-    ctx.moveTo(0, -r - 2);
-    ctx.lineTo(0, -r + 12);
-    ctx.stroke();
-  }
-  ctx.restore();
-  ctx.save();
-  for (let i = 0; i < SEG_COUNT * 4; i++) {
-    ctx.rotate(SEG_ANGLE / 4);
-    ctx.fillStyle = i % 4 === 3 ? ink : '#8791a0';
-    ctx.fillRect(-.65, -r + 2, 1.3, i % 4 === 3 ? 4 : 2);
-  }
-  ctx.restore();
-
+  const rim = ctx.createLinearGradient(-r, -r, r, r);
+  rim.addColorStop(0, '#9caabc');
+  rim.addColorStop(.46, card);
+  rim.addColorStop(1, '#738095');
   ctx.beginPath();
   ctx.arc(0, 0, r + 2, 0, 2 * Math.PI);
-  ctx.strokeStyle = '#738095';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 4;
   ctx.stroke();
-  ctx.shadowBlur = 0;
 
+  const hub = ctx.createRadialGradient(-9, -10, 1, 0, 0, 24);
+  hub.addColorStop(0, '#d3dfeb');
+  hub.addColorStop(.45, '#93a4bb');
+  hub.addColorStop(.9, '#505f74');
+  hub.addColorStop(1, card);
   ctx.beginPath();
-  ctx.arc(0, 0, 25, 0, 2 * Math.PI);
-  ctx.fillStyle = surface;
+  ctx.arc(0, 0, 24, 0, 2 * Math.PI);
+  ctx.fillStyle = hub;
   ctx.fill();
-  ctx.strokeStyle = '#A9B4C5';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  // An engraved prism on the centre bearing.
-  ctx.beginPath();
-  ctx.moveTo(0, -12); ctx.lineTo(10, 4); ctx.lineTo(0, 12); ctx.lineTo(-10, 4); ctx.closePath();
-  ctx.moveTo(0,-12); ctx.lineTo(0,12); ctx.moveTo(-10,4); ctx.lineTo(10,4);
-  ctx.strokeStyle = ink;
-  ctx.stroke();
 
   ctx.restore();
   canvas.style.transform = `rotate(${angle}rad)`;
@@ -331,28 +312,6 @@ async function applyPrize(prize) {
     await save.addLives(5);
     await save.addFire(50);
   }
-}
-
-function syncMetaUI() {
-  const { save } = app;
-  if (!save) return;
-
-  const livesEl = $('#homeLivesCount');
-  const fireEl = $('#homeFireCount');
-  const levelNum = $('#xpLevelNum');
-  const title = $('#xpTitle');
-  const numbers = $('#xpNumbers');
-  const percent = $('#xpPercent');
-  const bar = $('#xpBarFill');
-  const prog = save.getXPProgress();
-
-  if (livesEl) livesEl.textContent = save.getLives();
-  if (fireEl) fireEl.textContent = save.getFireBalance();
-  if (bar) bar.style.width = (prog.pct * 100) + '%';
-  if (levelNum) levelNum.textContent = `${t('level')} ${save.getLevel() + 1}`;
-  if (title) title.textContent = save.getLevelName();
-  if (numbers) numbers.textContent = `${prog.current.toLocaleString()} / ${prog.needed.toLocaleString()} XP`;
-  if (percent) percent.textContent = `${Math.round(prog.pct * 100)}%`;
 }
 
 async function awardPrize(prizeIdx, streak, allowMilestone = true) {
@@ -615,7 +574,9 @@ export function bindWheel() {
         return;
       }
       pendingCredit = null;
-      syncMetaUI();
+      updateLivesDisplay();
+      setText('#homeFireCount', save.getFireBalance());
+      updateXPBar();
       lastReceipt = { result, bonusSpin, save, date: today };
       revealResult(result, bonusSpin);
 

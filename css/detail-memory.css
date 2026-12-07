@@ -76,17 +76,8 @@
     max-height: 18svh;
   }
   #game[data-arena-mode=memo] .corner-shape.memo-covered {
-    background: repeating-linear-gradient(135deg, transparent 0 7px, var(--outline-subtle) 7px 8px), var(--surface) !important;
+    background: var(--control-fill) !important;
     border-color: var(--outline) !important;
-  }
-  #game[data-arena-mode=memo] .corner-shape.memo-covered::before {
-    content: "";
-    display: block;
-    position: absolute;
-    inset: 4px;
-    border: 3px double var(--outline);
-    border-radius: 6px;
-    pointer-events: none;
   }
   #game[data-arena-mode=memo] .corner-shape.memo-covered > * { visibility: hidden; transition: none }
 

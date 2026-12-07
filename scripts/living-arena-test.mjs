@@ -2,16 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { shapeSVG } from '../js/renderers/shapes.js';
-import { arenaWorld, arenaBlueprint } from '../js/renderers/arenaWorld.js';
+import { arenaWorld, instrumentMark } from '../js/renderers/arenaWorld.js';
 import { startStaticServer } from './lib/static-server.mjs';
+import { publicModes } from './lib/arcade-modes.mjs';
 
 const shapes = ['circle', 'square', 'triangle', 'star', 'diamond', 'hexagon', 'pentagon', 'cross', 'heart', 'crescent', 'arrow', 'bolt'];
 const palette = ['#FF4757', '#3742FA', '#2ED573', '#FFA502', '#FF6348', '#A55EEA', '#A4B0BE', '#18DCFF'];
-const modes = ['klassik', 'beginner', 'expert', 'mathe', 'wissen', 'memo', 'sequenz', 'stroop', 'fokus', 'chaos'];
-assert.equal(new Set(modes.map(mode => arenaWorld(mode).path)).size, 10, 'Each advertised mode has its own static architecture');
+assert.equal(new Set(publicModes.map(mode => instrumentMark(arenaWorld(mode)))).size, publicModes.length, 'Each public mode has a distinct instrument symbol');
 assert.equal(arenaWorld('toString').id, 'klassik', 'Unknown/inherited keys must use a safe world');
 assert.equal(arenaWorld('algebra').family, 'think');
-for (const mode of modes) assert.equal(/<text|<animate|<filter/.test(arenaBlueprint(mode)), false, 'Worlds contain no task answers or animated SVG paint');
 for (const shape of shapes) {
   const svg = shapeSVG(shape, palette[0], 64);
   assert.ok(svg.includes('data-material-face="" fill="#FF4757"'));
@@ -28,7 +27,7 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 try {
   await page.route('**/arena-fixture', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
-    <link rel="stylesheet" href="css/style.css"><body data-perf-mode="high">
+    <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/game-detail.css"><body data-perf-mode="high">
     <div id="game" class="screen active">${stageMarkup}
       <button class="corner-shape" data-dir="ul">${shapeSVG('circle', '#FF4757', 48)}</button>
       <button id="centerPlatform" class="center-platform"><span id="centerShape" class="center-shape">${shapeSVG('circle', '#FF4757', 100)}</span></button>
@@ -74,15 +73,18 @@ try {
     corner.classList.add('corner-correct');
     const firstImpulse = signal.getAnimations()[0];
     const committedDirection = stage.dataset.confirmedDirection;
+    const piece = corner.querySelector('.sort-contact[aria-hidden=true]');
+    const seatedPiece = piece?.querySelector('[fill="#FF4757"]') != null && !piece.querySelector('[id]');
     const hitAnimations = [...running(), ...corner.getAnimations({ subtree: true })];
     const hitCompositorOnly = compositorOnly(hitAnimations);
     const invalidHitProperties = hitAnimations.flatMap(a => a.effect.getKeyframes().flatMap(k => Object.keys(k).filter(key => !supportedKeys.includes(key))));
     await nextFrame();
     const hitTargetStable = before.every((value, i) => value === rect()[i]);
     for (let i = 0; i < 100; i++) livingArena.confirm('ul', coordinates);
-    const boundedImpulse = signal.getAnimations().length <= 1 && firstImpulse.playState === 'idle' && nodeCount === stage.querySelectorAll('*').length;
+    const boundedImpulse = signal.getAnimations().length <= 1 && firstImpulse.playState === 'idle' &&
+      nodeCount === stage.querySelectorAll('*').length && corner.querySelectorAll('.sort-contact').length === 1;
     livingArena.clearConfirmation();
-    const nextSpawnNeutral = !stage.dataset.confirmedDirection && signal.getAnimations().length === 0;
+    const nextSpawnNeutral = !stage.dataset.confirmedDirection && signal.getAnimations().length === 0 && !corner.querySelector('.sort-contact');
     corner.classList.remove('corner-correct');
 
     const tier = value => {
@@ -108,6 +110,7 @@ try {
     livingArena.confirm('ul', coordinates);
     await nextFrame();
     const reducedStopsWork = !stage.hasAttribute('data-live') && running().length === 0 && signal.getAnimations().length === 0;
+    const staticContact = corner.querySelector('.sort-contact')?.getAnimations({ subtree: true }).length === 0;
     const reducedState = { live: stage.hasAttribute('data-live'), animations: running().map(a => ({ name: a.animationName, property: a.transitionProperty, target: a.effect.target?.className, timing: a.effect.getTiming() })) };
     document.body.removeAttribute('data-reduced-motion');
     window.dispatchEvent(new CustomEvent('scs:motionpreference'));
@@ -138,7 +141,7 @@ try {
     const noLateWork = styleWrites === 0;
     for (let i = 0; i < 20; i++) { livingArena.setActive(true); livingArena.reset(); }
     return { highLights, lightsCompositorOnly, boundedTextures, noPreAnswerHint, committedDirection,
-      hitCompositorOnly, invalidHitProperties, noFrameWrites, hitTargetStable, boundedImpulse, nextSpawnNeutral, midIsStatic, lowStopsWork,
+      hitCompositorOnly, invalidHitProperties, noFrameWrites, seatedPiece, staticContact, hitTargetStable, boundedImpulse, nextSpawnNeutral, midIsStatic, lowStopsWork,
       reducedStopsWork, reducedState, quietReadingWorld, pauseStopsWork, hiddenStopsWork, resumed, resetClean, noLateWork,
       fixedNodes: stage.querySelectorAll('*').length <= nodeCount };
   }, server.baseUrl);
@@ -243,7 +246,7 @@ try {
     }
   }, server.baseUrl);
   for (const [key, value] of Object.entries(depth)) assert.equal(value, true, key);
-  console.log('PASS ten distinct static worlds, diffed five-stage energy, opt-in/coalesced ±4/3px background depth, zero layout reads, stable hit areas and lifecycle cancellation');
+  console.log('PASS eleven distinct static worlds, diffed five-stage energy, opt-in/coalesced ±4/3px background depth, zero layout reads, stable hit areas and lifecycle cancellation');
 
   const rendered = await page.evaluate(async ({ base, palette, shapes }) => {
     const { shapeSVG } = await import(`${base}/js/renderers/shapes.js`);

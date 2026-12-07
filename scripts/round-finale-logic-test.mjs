@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { publicModes } from './lib/arcade-modes.mjs';
 globalThis.location = { hostname: 'localhost' };
 globalThis.document = { documentElement: {} };
 const { bestRunKey, createBestRun, saveBestRun } = await import('../js/helpers/bestRun.js');
@@ -75,14 +76,16 @@ for (const language of ['de', 'en']) {
   assert.ok(roundHighlight(stats).includes('12'));
   assert.equal(practiceSuggestion({ ...stats, practice: true }), '');
   const guides = new Set(), receipts = new Set();
-  for (const mode of ['klassik', 'beginner', 'expert', 'mathe', 'wissen', 'memo', 'sequenz', 'stroop', 'fokus', 'chaos']) {
+  for (const mode of publicModes) {
     assert.ok(practiceSuggestion({ ...stats, mode }).includes(language === 'de' ? 'ohne' : 'no '));
     const receipt = roundReceipt({ ...stats, mode });
     assert.match(receipt, /18 \/ 20$/);
     receipts.add(receipt);
-    guides.add(roundGuide(mode));
+    const guide = roundGuide(mode);
+    assert.ok(guide.trim(), `${language}/${mode}: visible round guide`);
+    guides.add(guide);
   }
-  assert.equal(guides.size, 10, 'Each public mode explains its own action');
-  assert.equal(receipts.size, 10, 'The same score describes ten different tasks');
+  assert.equal(guides.size, publicModes.length, 'Each public mode explains its own action');
+  assert.equal(receipts.size, publicModes.length, 'Each receipt describes its mode-specific task');
 }
 console.log('PASS scoped, bounded, bonus-safe best-run references and truthful DE/EN result/practice summaries');

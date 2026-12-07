@@ -1,10 +1,12 @@
+@import url('pages.css');
 :root {
   color-scheme: dark;
   font: 100%/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
-  background: #080c14;
-  color: #f5f2eb;
-  --line: #454b57;
-  --link: #e8cdaa;
+  background: radial-gradient(ellipse at 32% 0%, #202c41, #0c121d 58%) fixed #0c121d;
+  color: #f4f7fc;
+  --surface: #172131;
+  --line: #384354;
+  --link: #c4e7e4;
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -12,35 +14,36 @@
 html:not([data-legal-ready]) #de:not(:target),
 html:not([data-legal-ready]) #de:target ~ #en { display: none }
 body {
-  max-width: 70ch;
+  max-width: 76ch;
   margin: auto;
   padding: max(12px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
   overflow-wrap: anywhere;
 }
-header, footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; padding-block: .6rem; border-bottom: 1px solid var(--line) }
-header nav { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: .6rem }
+body[data-page-box] {padding-block-end:0}
+body[data-page-box] > .page-controls {padding-block-end:env(safe-area-inset-bottom)}
+header, footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; padding-block: .6rem }
+header nav { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background:var(--surface); border: 1px solid var(--line); border-radius: .9rem }
 a { color: var(--link); text-underline-offset: .2em; text-decoration-thickness: .08em }
 header a, footer a, summary { min-height: 44px; padding-block: .5rem }
 header a, footer a { display: inline-flex; align-items: center; font-weight: 600; font-size: .9rem }
-nav a { padding-inline: .7rem; border-radius: .4rem; text-decoration: none }
-nav a[aria-current] { background: #e3ceb0; color: #211d19; text-decoration: underline; text-underline-offset: .22em }
+nav a { padding-inline: .7rem; border-radius: .65rem; text-decoration: none }
+nav a[aria-current] { background: #c4e7e4; color: #162536; text-decoration: underline; text-underline-offset: .22em }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px }
-main { padding-block: clamp(1.5rem,6vw,3rem) 1rem }
+main { margin-block: .4rem; padding:clamp(16px,4vw,36px); border:1px solid var(--line); border-radius:20px; background:linear-gradient(150deg,#1d293b,var(--surface) 17rem); box-shadow:inset 0 1px #ffffff12,0 8px 26px #0002 }
 .imprint { margin:0 0 .8rem; color:var(--link); font-size:.8rem; font-weight:650; letter-spacing:.06em }
-.imprint::before { content:""; display:inline-block; vertical-align:middle; margin-inline-end:.5rem; width:1.35rem; height:.32rem; background:repeating-linear-gradient(115deg,currentColor 0 2px,transparent 2px 5px) }
-h1 { margin: 0; font: normal clamp(2rem,7vw,3.4rem)/1.05 Georgia,serif; letter-spacing: -.035em; hyphens: auto }
+h1 { margin: 0; font: 650 clamp(2rem,7vw,3.4rem)/1.08 system-ui,sans-serif; letter-spacing: -.045em; hyphens: auto }
 .updated { margin: .75rem 0 1.4rem; font-size: .88rem; color: #c3c5cb }
 h2 { border-top: 1px solid var(--line); margin: 1.8rem 0 .5rem; padding-block-start: 1rem; font-size: 1.18rem; letter-spacing: -.018em; line-height: 1.35; scroll-margin-top: 1rem }
 p, ul { margin: .5rem 0 .8rem; color: #d3d6df }
 ul { padding-inline-start: 1.4rem }
 li + li { margin-top: .45em }
-strong { color: #f5f2eb }
-details { border: 1px solid var(--line); background: #191f2a; border-radius: .5rem; padding-inline: .85rem }
+strong { color: #f4f7fc }
+details { border: 1px solid var(--line); background: #1d293b; border-radius: .85rem; padding-inline: .85rem }
 summary { cursor: pointer; color: var(--link); font-weight: 650 }
 details a { display: flex; align-items: center; min-height: 44px; line-height: 1.4; padding: .55rem .15rem; border-top: 1px solid var(--line) }
-footer { border-block: 1px solid var(--line); padding-block: .8rem }
+footer { padding-block: .8rem }
 @media (prefers-contrast: more) {
-  :root { --line: #bbc1ce; --link: #ffdeab }
+  :root { --line: #bbc1ce; --link: #d7fff8 }
   p,ul,.updated { color: #fff }
 }
 @media (forced-colors: active) { nav a[aria-current] { outline: 1px solid Highlight; outline-offset: -2px } }

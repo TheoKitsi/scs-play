@@ -130,11 +130,9 @@ async function resizeImageToBase64(file, maxSize = 128) {
 function setupAvatarUpload() {
   uploadGeneration++;
   const { save, audio } = app;
-  const unlocked = $('#avatarUploadUnlocked');
   const fileInput = $('#avatarFileInput');
   const removeBtn = $('#btnAvatarRemovePhoto');
   photoStatus();
-  if (unlocked) unlocked.style.display = '';
 
   const avatar = save.getAvatar();
   if (removeBtn) removeBtn.hidden = !avatar.photo;
@@ -193,7 +191,7 @@ function setupAvatarUpload() {
   }
 }
 
-export function showAvatarSelect(showStore) {
+export function showAvatarSelect() {
   const { save } = app;
   showScreen('avatarSelect', app);
   const avatar = save.getAvatar();

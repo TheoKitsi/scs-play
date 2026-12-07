@@ -446,15 +446,8 @@
   .results-continue-btns .btn-sm{font-size:.68rem;padding:6px 5px}
 }
 
-/* ─── Results Phase Stagger ─── */
 .results-phase {
   width: 100%;
-}
-.results-phase-hidden {
-  display:none;
-}
-.results-phase-hidden.results-phase-visible {
-  display:block;
 }
 
 /* ─── Heading entrance ─── */

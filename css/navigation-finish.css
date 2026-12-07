@@ -1,15 +1,15 @@
-/* The dock takes its own row below the scroll area. Arcade's utility links
-   use the same keys, in reading order at the end of its scrolling catalog. */
+/* Keep the dock in its own row so controls never cover paginated content. */
 .play-dock, #home .menu-dock {
   --dock-gutter:max(8px, var(--safe-left), var(--safe-right));
   width:min(480px, calc(100% - 2 * var(--dock-gutter)));
   margin:4px auto max(6px, var(--bottom-inset));
-  padding:4px;
+  padding:4px 0;
   gap:3px;
-  border:1px solid color-mix(in srgb, var(--text-dim) 36%, var(--surface));
-  border-radius:15px 6px;
-  background:var(--surface);
-  box-shadow:inset 0 1px var(--outline), 0 2px 6px #0002;
+  border:0;
+  border-top:1px solid var(--outline);
+  border-radius:0;
+  background:var(--bg);
+  box-shadow:none;
 }
 #home .menu-dock {
   container:arcadeDock / inline-size;
@@ -34,8 +34,8 @@
   min-width:0;
   min-height:48px;
   padding:4px;
-  border:1px solid transparent;
-  border-radius:10px 3px;
+  border:0;
+  border-radius:4px;
   background:transparent;
   color:var(--text-dim);
   font:600 .83rem/1.18 var(--font-display);
@@ -46,31 +46,22 @@
 }
 .menu-dock svg {width:32px; height:24px; pointer-events:none}
 #footerNav svg {width:22px; height:22px}
-.play-dock [data-action=play] {--dock-facet:#b69ce2}
-.play-dock [data-action=worlds] {--dock-facet:#70b9ae}
-.play-dock [data-action=collection] {--dock-facet:#d6a86a}
-.menu-dock button + button:not([aria-current]) {border-inline-start-color:var(--outline)}
 .play-dock button[aria-current], #prism .play-dock button[aria-current] {
-  background-color:var(--text);
-  background-image:linear-gradient(110deg, transparent 60%, color-mix(in srgb, var(--dock-facet) 35%, transparent));
-  color:var(--bg);
+  color:var(--text);
   font-weight:700;
 }
-.play-dock [aria-current]::after {
-  content:"";
-  position:absolute;
-  inset:5px 5px auto auto;
-  width:11px;
-  height:5px;
-  background:repeating-linear-gradient(115deg, transparent 0 2px, currentColor 2px 3.5px);
+.play-dock [aria-current] span {
+  text-decoration:underline;
+  text-underline-offset:.2em;
+  text-decoration-thickness:2px;
 }
 @media (hover:hover) {
   .menu-dock button:not([aria-current]):hover, #prism .menu-dock button:not([aria-current]):hover {
-    background:var(--control-fill); color:var(--text);
+    color:var(--text); text-decoration:underline;
   }
 }
 .menu-dock button:focus-visible, #prism .menu-dock button:focus-visible {
-  outline:2px solid currentColor; outline-offset:-4px;
+  outline:2px solid currentColor; outline-offset:-4px; box-shadow:none!important;
 }
 @container arcadeDock (max-width:18rem) {
   #footerNav button {grid-column:span 2}
@@ -94,7 +85,4 @@
 }
 @media (forced-colors:active) {
   .menu-dock, #home .menu-dock {border-color:ButtonText}
-  .menu-dock button[aria-current], #prism .menu-dock button[aria-current] {
-    border:2px solid ButtonText; text-decoration:underline;
-  }
 }

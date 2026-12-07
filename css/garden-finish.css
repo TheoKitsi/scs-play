@@ -1,9 +1,12 @@
-/* Garden atlas. Pins occupy the same 3:2 coordinate system as the island
-   drawing. Native buttons jump to a real region heading, even with zoom. */
+/* Three regional specimens in one softly lit display. Native pin buttons
+   share the 3:2 scene coordinates and jump to a real region heading. */
+#prism[data-pw-view=map] {
+  background:radial-gradient(ellipse at 14% 0%,#263d42,transparent 64%),var(--pw-bg);
+}
 .pw-atlas {
   position:relative; isolation:isolate; width:min(100%,32rem); margin:auto;
-  overflow:hidden; border:1px solid #55676d; border-radius:19px 5px;
-  background:radial-gradient(ellipse at 32% 10%,#46575a 0,transparent 62%),linear-gradient(145deg,#293747,#182335 75%);
+  overflow:hidden; border:0; border-radius:16px;
+  background:radial-gradient(ellipse at 32% 7%,#758485,transparent 67%),linear-gradient(160deg,#52676c,#3c5159 55%,#263942);
 }
 .pw-atlas>.pw-islands {width:100%; display:block}
 .pw-map-pins button {
@@ -13,12 +16,13 @@
 }
 .pw-map-pins button::before {
   content:""; position:absolute; z-index:-1; inset-inline:2px; height:1.55em;
-  border:1px solid #e2d5b5; border-radius:1em; background:#23343a;
+  border:1px solid #758a88; border-radius:1em; background:#23343a;
+  box-shadow:inset 0 1px #ffffff1a,0 2px 6px #101d2a55;
 }
 .pw-map-pins button[aria-current]::before {border:2px solid #d1f5d7; background:#305248}
-.pw-map-pins [data-pw-pin="0"] {left:23%; top:81%}
-.pw-map-pins [data-pw-pin="1"] {left:51%; top:44%}
-.pw-map-pins [data-pw-pin="2"] {left:77%; top:81%}
+.pw-map-pins [data-pw-pin="0"] {left:23.5%; top:89%}
+.pw-map-pins [data-pw-pin="1"] {left:51%; top:48%}
+.pw-map-pins [data-pw-pin="2"] {left:76.5%; top:89%}
 #prism .pw-map-pins button:focus-visible {outline-offset:-3px; border-radius:8px}
 .pw-world-caption {border:0; margin-inline:0; padding:4px 0; flex-wrap:wrap}
 .pw-world-caption strong {margin-inline:2px}
@@ -28,9 +32,7 @@
 #pwContinue small,#pwNext small {display:block; font-size:.78rem; font-weight:500; margin-top:2px; line-height:1.3}
 .pw-journey .pw-intro {margin:10px 0 0}
 .pw-level-zones {gap:19px; margin-top:16px}
-.pw-region-heading {border-inline-start:3px solid #9acbb2; margin:0 0 7px}
-[data-pw-zone="1"] .pw-region-heading {border-color:#bac8e4}
-[data-pw-zone="2"] .pw-region-heading {border-color:#e5c28a}
+.pw-region-heading {margin:0 0 7px}
 .pw-region-heading h3 {font:500 1.1rem/1.25 Georgia,serif}
 .pw-region-heading h3>span {align-self:center; font:650 .73rem var(--font-display)}
 .pw-region-heading p {font-size:.76rem}
@@ -41,15 +43,17 @@
 .pw-level {
   grid-template:"number mark" auto "name name" 1fr / 1fr auto;
   align-items:center; justify-items:start; align-content:start; text-align:start;
-  padding:.55rem .7rem; gap:3px; min-height:3.8rem; border-radius:8px 3px;
+  padding:.55rem .7rem; gap:3px; min-height:3.8rem; border:0; border-radius:8px;
+  box-shadow:none;
 }
+.pw-level:not(.pw-level--next) {background:transparent}
 .pw-level-number {grid-area:number; font-size:.95rem}
 .pw-level-name {grid-area:name; font-size:.84rem; line-height:1.25; text-align:start; hyphens:auto}
 .pw-level-name small {display:block; margin-top:.2em; color:var(--pw-mint)}
 .pw-level-stars {grid-area:mark}
 .pw-level--next .pw-level-stars {font-size:1rem; color:#dcffed}
 .pw-lock {width:1em; height:1em; display:block}
-.pw-level:disabled {border-style:dashed; color:#bbcad4}
+.pw-level:disabled {color:#bbcad4;box-shadow:none}
 .pw-region-heading h3:focus-visible {outline:2px solid currentColor; outline-offset:3px}
 [data-pw-view=map] .pw-shell {container:pwAtlas / inline-size}
 @container pwAtlas (max-width:15rem) {
@@ -63,9 +67,14 @@
 
 /* Compact instrument console. The charge, chosen energy and target states
    use physical marks as well as hue. The arena rectangle stays untouched. */
-#prism[data-pw-region="1"] {--pw-mint:#d6e2fa; background:radial-gradient(ellipse at 50% 20%,#374656,#171d2a 77%)}
-#prism[data-pw-region="2"] {--pw-mint:#ffe1b1; background:radial-gradient(ellipse at 50% 20%,#52404a,#1e202c 77%)}
-.pw-stats {border-block-end:1px solid #665c68; padding-block-end:5px}
+#prism[data-pw-region="1"] {--pw-mint:#d6e2fa; background:radial-gradient(ellipse at 30% 8%,#3b495e,#172331 77%)}
+#prism[data-pw-region="2"] {--pw-mint:#ffe1b1; background:radial-gradient(ellipse at 30% 8%,#51473f,#232730 77%)}
+.pw-stats {border:0; padding-block-end:5px}
+.pw-stats>div+div {border:0}
+#prism .pw-icon-button, .pw-console .pw-secondary {background:transparent; border:0; box-shadow:none}
+#prism .pw-icon-button:hover, .pw-console .pw-secondary:hover {background:#ffffff12}
+.pw-arena, .pw-aim-controls .pw-primary {box-shadow:none}
+.pw-console {border:0; background:none; box-shadow:none}
 .pw-arena:has(.pw-loading) canvas {visibility:hidden}
 .pw-stats strong,.pw-aim-readout {font-variant-numeric:tabular-nums}
 #pwCrystalSeals {display:flex; align-items:center; gap:3px; min-height:8px}
@@ -77,9 +86,9 @@
 #pwCrystalSeals [data-energy=amber][data-awake=true]::before {content:"●"}
 #pwCrystalSeals [data-energy=violet][data-awake=true]::before {content:"▲"}
 .pw-stats .pw-charge {min-height:8px; align-items:center; margin-top:0}
-.pw-colors button {min-height:44px; border-radius:6px}
+.pw-colors button {min-height:44px; border-radius:12px}
 .pw-colors button[aria-pressed="true"] {border-style:double; border-width:3px; padding-block:4px}
-#pwAimReadout {border-inline:1px solid #665c68; min-width:4.3em; text-align:center; color:var(--pw-text)}
+#pwAimReadout {min-width:4.3em; text-align:center; color:var(--pw-text)}
 #prism #pwUndo[aria-disabled=true] {cursor:default; color:#97adbd}
 #prism #pwUndo[aria-disabled=true]:focus {outline:3px solid #dffff0; outline-offset:2px}
 .pw-console {container:pwConsole / inline-size; font-size:1rem}
@@ -92,10 +101,8 @@
 .pw-help {padding:0; margin:0; border-top-color:#665c68}
 .pw-help summary {padding:11px 4px; font-size:.9rem; font-weight:600}
 .pw-help p {font-size:.9rem}
-.pw-targets {margin-top:5px; border:1px solid var(--pw-edge); border-radius:8px; background:#21334a}
-.pw-targets summary {padding-inline:.85rem; color:var(--pw-text)}
-.pw-targets[open] {padding-inline:.65rem}
-.pw-targets[open] summary {padding-inline:.2rem}
+.pw-targets {margin-top:5px; border:0}
+.pw-targets summary {padding-inline:4px; color:var(--pw-text)}
 .pw-hint .pw-tip {border-color:var(--pw-mint); margin-top:4px}
 .pw-sighting,.pw-ledger {
   display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px;
@@ -117,12 +124,12 @@
 .pw-target-picker small {display:block; color:var(--pw-muted); font-size:.76rem; font-weight:500}
 .pw-help-tools {display:flex; gap:8px; flex-wrap:wrap; margin:9px 0 12px}
 .pw-help-tools #pwSound {margin:0}
-.pw-quick {margin:10px 0 0; background:transparent; border-style:dashed; font-weight:500; flex-wrap:wrap; padding:7px}
+.pw-quick {margin:10px 0 0; background:#21313b; border-color:var(--pw-edge); font-weight:500; flex-wrap:wrap; padding:7px}
 
 /* Sheets stay in normal reading order, with the existing independent footer
    scrollport for large type. Only a genuine win gets restoration artwork. */
 #prism.active {transform:none; animation:none; transition:none}
-.pw-dialog-card {border-color:#8a7980; container-type:inline-size; font-size:1rem}
+.pw-dialog-card {border-color:#60767b;box-shadow:inset 0 1px #ffffff18,0 20px 64px #070e195e;container-type:inline-size;font-size:1rem}
 .pw-dialog-card h2 {font:400 clamp(1.7rem,5vw,2.2rem)/1.12 Georgia,serif; margin:.4rem 0 .7rem}
 .pw-dialog-scroll {scroll-padding:.5rem}
 .pw-dialog [id=pwDialogMessage] {margin:10px 0 14px; font-size:.92rem}
@@ -201,3 +208,13 @@
   .pw-status {min-height:1.4em; margin:4px 0 8px}
 }
 body[data-reduced-motion] #prism *,body[data-reduced-motion] #prism *::before {transition:none!important; animation:none!important; scroll-behavior:auto}
+/* On a short handset keep the launcher on screen while the instrument
+   panel changes page. Opening target lists must not move the ray. */
+@media(orientation:portrait) and (max-width:699px){
+  #prism[data-pw-view=game] .pw-shell{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px}
+  #prism[data-pw-view=game] .pw-play-view{container-type:size;min-height:0;width:100%;padding:0}
+  #prism[data-pw-view=game] .pw-play-layout{height:100%;display:grid;grid-template:min(60%,126cqw) minmax(0,1fr) / minmax(0,1fr);gap:4px;justify-items:center}
+  #prism[data-pw-view=game] .pw-arena{min-width:0;width:min(94.5%,45cqh)}
+  #prism[data-pw-view=game] .pw-console{min-height:0;height:100%;display:block;overflow-y:auto}
+}
+#prism[data-page-box]{justify-content:flex-start}

@@ -29,8 +29,6 @@
 
 /* A landscape, not three copies of an icon. Quiet sky and real regional
    restoration artwork connect the map, chapter cards, home and result. */
-.pw-world-art{background:radial-gradient(ellipse at 40% 25%,#41645c24,transparent 65%)}
-.pw-world-art>.pw-islands{border-radius:24px;background:linear-gradient(155deg,#1b3547,#101d32 70%);overflow:hidden}
 .pw-region-heading{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:10px;margin:-8px 0 6px}
 .pw-region-heading>.pw-islands{width:100%;height:67px}
 .pw-region-heading h3{margin:0;line-height:1.5;flex-wrap:wrap;gap:4px 8px}
@@ -45,8 +43,8 @@
 .pw-glyph{width:16px;height:16px;flex:none}
 .pw-brand h1,.pw-level-heading h2,.prism-entry-title{font-family:var(--font-display)}
 .pw-header{border-bottom:1px solid #334959;margin-bottom:12px}
-.pw-world-art>.pw-islands,.pw-region-heading,.pw-dialog-card{border-radius:20px 7px}
-.pw-region-heading{background:linear-gradient(105deg,#203948,#152338 78%);padding-inline:6px}
+.pw-region-heading,.pw-dialog-card{border-radius:18px}
+.pw-region-heading{padding-inline:6px}
 .pw-stats .pw-charge{display:flex;gap:3px;margin-top:3px}
 .pw-charge i{display:block;width:8px;height:3px;border-radius:2px;background:#445767}
 .pw-charge i.charged{background:#9befcc}
@@ -62,16 +60,16 @@
 .prism-entry-art{opacity:.9;right:12%;width:40%;height:110%;bottom:-8%;mask-image:linear-gradient(90deg,transparent,#000 42%)}
 .prism-entry-copy{justify-self:start;background:linear-gradient(90deg,#18373d 55%,transparent);padding-right:8px}
 .prism-map-link{font-weight:600}
-@media(min-width:700px){.pw-console{border:1px solid #354d5d;border-radius:18px 6px;background:linear-gradient(135deg,#1c3040,#111f30 65%);padding:clamp(16px,2.5vw,32px)}.pw-play-layout{align-items:start}.prism-entry-art{width:36%;right:60px;mask-image:none}.pw-header{margin-bottom:18px}}
+@media(min-width:700px){.pw-console{border:1px solid #354d5d;border-radius:20px;background:linear-gradient(145deg,#1c3040,#111f30 78%);padding:clamp(16px,2.5vw,32px);box-shadow:inset 0 1px #ffffff12,0 12px 30px #080f1c38}.pw-play-layout{align-items:start}.prism-entry-art{width:36%;right:60px;mask-image:none}.pw-header{margin-bottom:18px}}
 @media(max-width:699px){.pw-header{margin-bottom:6px}#prism[data-pw-view=game] .pw-header{padding-bottom:4px}.pw-charge i{width:6px}}
 @media(forced-colors:active){.pw-charge i{border:1px solid GrayText}.pw-charge i.charged{background:Highlight;forced-color-adjust:none}}
 
-#prism[data-pw-view=game]{--pw-text:#fff3de;--pw-muted:#d3c8cc;--pw-mint:#ffdeb0;background:radial-gradient(ellipse at 50% 23%,#514051 0,#272538 43%,#151c29 84%)}
+#prism[data-pw-view=game]{--pw-text:#edf9f3;--pw-muted:#c6d6d4;--pw-mint:#b4e6cc;background:radial-gradient(ellipse at 30% 8%,#304746,#1c2f34 49%,#131e29)}
 .pw-shell{width:100%;min-width:0}
 .pw-brand h1,.pw-journey{overflow-wrap:anywhere}
-[data-pw-view=game] .pw-primary{background:#ffdcaa;color:#332634;border-radius:24px}
-[data-pw-view=game] .pw-icon-button{border-color:#706375;background:#292938;border-radius:24px}
-[data-pw-view=game] .pw-status{color:#ffdeb0;border:0;font-weight:600}
+[data-pw-view=game] .pw-primary{background:var(--pw-mint);color:#152e30;border-radius:15px}
+[data-pw-view=game] .pw-icon-button{border-color:#51666b;background:#223137;border-radius:16px}
+[data-pw-view=game] .pw-status{color:var(--pw-mint);border:0;font-weight:600}
 .pw-quick{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:44px;margin:2px 0 6px;border:1px solid #6e667a;border-radius:24px;background:#302e41;color:#fff0dc;font-size:.85rem;font-weight:600;line-height:1.2}
 .pw-quick small{font-size:.72rem;color:#e0d0d4}
 .pw-trail,.pw-trail ol{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px}.pw-trail{margin:0 0 8px;padding:5px 9px;border-inline-start:2px solid var(--pw-mint);font-size:.74rem;color:var(--pw-muted)}.pw-trail ol{margin:0;padding:0;list-style:none}.pw-trail li{padding:2px 7px;background:#152337;border:1px solid var(--pw-edge);border-radius:9px 3px;color:var(--energy);font-size:.84rem;font-variant-numeric:tabular-nums}
@@ -86,7 +84,7 @@
   .pw-status{margin:2px 0 7px;text-align:center;font-size:.88rem}
   .pw-tools .pw-text-button{min-height:44px}
   .pw-dialog.active{align-items:flex-end;background:#10142399}
-  .pw-dialog-card{max-width:480px;background:linear-gradient(155deg,#383446,#1a2631);border-radius:26px 26px 16px 16px}
+  .pw-dialog-card{max-width:480px;border-radius:26px 26px 16px 16px}
 }
 .pw-header .pw-level-heading{display:block;flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 .pw-header .pw-level-heading h1{color:var(--pw-text);font:500 clamp(1.15rem,5.2vw,1.65rem)/1.12 Georgia,serif;letter-spacing:-.035em;margin:0}

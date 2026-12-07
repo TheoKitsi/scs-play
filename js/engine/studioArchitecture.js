@@ -6,7 +6,7 @@ const shade = (hex, scale) => [16, 8, 0].reduce((color, shift) => color | Math.m
 export function arcadeFrame(x, y, w, h, color) {
   // Follows the authored deck's opaque outer edge, not the task rectangles.
   return { kind: 'frame', x, y: y - h * .0088, w: w * .974, h: h * .936,
-    cutX: w * .057, cutY: h * .041, thickness: 5, color, roughness: .32, metallic: .6, finish: 'alloy' };
+    cutX: w * .057, cutY: h * .041, thickness: 3.5, color, roughness: .68, metallic: .18, finish: 'satin' };
 }
 
 export function prismArchitecture(level) {
@@ -74,7 +74,7 @@ export function studioArchitecture(item, triangle) {
     // Four closed, eight-sided mounting pins, integrated in this one descriptor.
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
       const x = sx * (item.w / 2 - item.cutX / 2 - 1.8), y = sy * (item.h / 2 - item.cutY / 2 - 1.8);
-      const pin = { ...item, color: 0x82968f, roughness: .29 };
+      const pin = { ...item, color: shade(item.color, 1.12) };
       for (let i = 0; i < 8; i++) {
         const p = (j, z) => point(x + Math.cos(j * Math.PI / 4) * 1.35, y + Math.sin(j * Math.PI / 4) * 1.35, z);
         quad(p(i, height), p(i + 1, height), p(i, height + 1.4), p(i + 1, height + 1.4), pin);

@@ -107,6 +107,7 @@ try {
   await full.locator('#appDialog.active').waitFor();
   assert.match(await full.locator('#appDialogTitle').innerText(), /Speichern/);
   await full.locator('#appDialogConfirm').tap();
+  await full.locator('#hub.active [data-action=garden]').tap();
   await full.locator('#pwArena .pw-loading').waitFor({state: 'detached'});
   await full.locator('#pwPause').tap();
   await full.locator('#pwResume').tap();

@@ -5,6 +5,8 @@
    3-layer tension system, spatial audio, and expanded SFX
    ═══════════════════════════════════════ */
 
+import { scoreStep, tempi, voices } from './musicScore.js';
+
 export class AudioManager {
   constructor() {
     this.ctx = null;
@@ -36,12 +38,8 @@ export class AudioManager {
     this._musicContext = {};
     this._musicFamily = 'sort';
     this._baseTempo = 120;
-    this._melodyIndex = 0;
-    this._chordIndex = 0;
     this._melodyGain = null;
     this._padGain = null;
-    this._padOscillators = [];
-    this._padFilter = null;
 
     /* tension system state */
     this._tensionActive = false;
@@ -49,11 +47,6 @@ export class AudioManager {
     this._tensionTimers = [];
     this._tensionStartTime = 0;
 
-    /* phrase-based music system state */
-    this._currentPhrase = null;
-    this._phrasePos = 0;
-    this._modeData = null;
-    this._melodyFilter = null;
     this._compressor = null;
 
     /* Audio file music (preferred over procedural) */
@@ -71,129 +64,8 @@ export class AudioManager {
     this._sfxTimers = new Set();
     this._sfxGeneration = 0;
 
-    this._initMusicData();
+    this._scoreNotes = new Set();
     this._loadMusicManifest();
-  }
-
-  /* ─────────────────────────────────────────
-     Per-mode music configuration data
-     ───────────────────────────────────────── */
-
-  _initMusicData() {
-    this._modeConfig = {
-
-      /* ── Menu: relaxed C major pentatonic ── */
-      menu: {
-        scale: [261.63, 293.66, 329.63, 392.00, 440.00,
-                523.25, 587.33, 659.26, 783.99, 880.00],
-        phrases: [
-          [329.63, 392.00, 440.00, 523.25, 587.33, 523.25, 440.00, 392.00],
-          [523.25, 440.00, 392.00, 329.63, 293.66, 329.63, 392.00, 440.00],
-          [392.00, 440.00, 523.25, 659.26, 587.33, 523.25, 440.00, 392.00],
-          [261.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66],
-          [440.00, 523.25, 587.33, 659.26, 523.25, 440.00, 392.00, 440.00],
-          [329.63, 392.00, 0, 440.00, 523.25, 587.33, 0, 523.25]
-        ],
-        chords: [
-          [130.81, 164.81, 196.00, 246.94],   // Cmaj7
-          [110.00, 130.81, 164.81, 196.00],   // Am7
-          [87.31,  110.00, 130.81, 164.81],   // Fmaj7
-          [98.00,  123.47, 146.83, 164.81]    // G6
-        ],
-        melody: { type: 'sine',     attack: 0.08,  release: 0.4,  vol: 0.04  },
-        bass:   { type: 'sine',     vol: 0.04  },
-        filter: { cutoff: 2000, Q: 0.7 },
-        arpeggio: true
-      },
-
-      /* ── Blitz: aggressive E minor pentatonic ── */
-      blitz: {
-        scale: [329.63, 392.00, 440.00, 493.88, 587.33,
-                659.26, 783.99, 880.00, 987.77, 1174.66],
-        phrases: [
-          [329.63, 0, 392.00, 0, 440.00, 493.88, 0, 440.00],
-          [493.88, 0, 440.00, 392.00, 0, 329.63, 0, 392.00],
-          [587.33, 493.88, 440.00, 0, 392.00, 0, 329.63, 0],
-          [440.00, 0, 587.33, 0, 493.88, 440.00, 392.00, 0],
-          [329.63, 392.00, 0, 493.88, 0, 440.00, 0, 329.63],
-          [587.33, 0, 440.00, 0, 493.88, 587.33, 0, 440.00]
-        ],
-        chords: [
-          [164.81, 246.94],   // E5 power
-          [146.83, 220.00],   // D5 power
-          [130.81, 196.00],   // C5 power
-          [146.83, 220.00]    // D5 power
-        ],
-        melody: { type: 'sawtooth', attack: 0.01,  release: 0.08, vol: 0.07  },
-        bass:   { type: 'square',   vol: 0.07  },
-        filter: { cutoff: 3500, Q: 2.0 }
-      },
-
-      /* ── Classic: balanced C major pentatonic ── */
-      classic: {
-        scale: [261.63, 293.66, 329.63, 392.00, 440.00,
-                523.25, 587.33, 659.26, 783.99, 880.00],
-        phrases: [
-          [261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66, 261.63],
-          [329.63, 392.00, 523.25, 440.00, 392.00, 440.00, 329.63, 293.66],
-          [440.00, 392.00, 329.63, 261.63, 293.66, 329.63, 392.00, 523.25],
-          [392.00, 523.25, 587.33, 523.25, 440.00, 392.00, 329.63, 392.00]
-        ],
-        chords: [
-          [130.81, 164.81, 196.00],   // C
-          [110.00, 130.81, 164.81],   // Am
-          [87.31,  110.00, 130.81],   // F
-          [98.00,  123.47, 146.83]    // G
-        ],
-        melody: { type: 'triangle', attack: 0.02,  release: 0.15, vol: 0.055 },
-        bass:   { type: 'triangle', vol: 0.05  },
-        filter: null   // classic: no melody filter (direct)
-      },
-
-      /* ── Endless: ambient D minor pentatonic ── */
-      endless: {
-        scale: [293.66, 349.23, 392.00, 440.00, 523.25,
-                587.33, 698.46, 783.99, 880.00, 1046.50],
-        phrases: [
-          [293.66, 0, 440.00, 0, 349.23, 0, 392.00, 0],
-          [440.00, 0, 0, 523.25, 0, 587.33, 0, 0],
-          [392.00, 0, 349.23, 0, 293.66, 0, 0, 0],
-          [523.25, 0, 440.00, 0, 392.00, 0, 349.23, 0],
-          [293.66, 0, 0, 349.23, 0, 0, 440.00, 0],
-          [587.33, 0, 523.25, 0, 0, 440.00, 0, 392.00]
-        ],
-        chords: [
-          [146.83, 174.61, 220.00, 261.63, 329.63],   // Dm9
-          [116.54, 146.83, 174.61, 220.00],            // Gm7/Bb
-          [110.00, 146.83, 164.81, 196.00],            // Am7sus4
-          [87.31,  110.00, 130.81, 164.81, 196.00]     // Fmaj9
-        ],
-        melody: { type: 'sine',     attack: 0.1,   release: 0.8,  vol: 0.03  },
-        bass:   { type: 'sine',     vol: 0.03  },
-        filter: { cutoff: 2500, Q: 0.5 }
-      },
-
-      /* ── Competition: intense A natural minor ── */
-      competition: {
-        scale: [220.00, 246.94, 261.63, 293.66, 329.63, 349.23, 392.00,
-                440.00, 493.88, 523.25, 587.33, 659.26, 698.46, 783.99],
-        phrases: [
-          [220.00, 261.63, 293.66, 329.63, 329.63, 293.66, 261.63, 220.00],
-          [329.63, 349.23, 392.00, 440.00, 392.00, 349.23, 329.63, 293.66],
-          [440.00, 392.00, 349.23, 329.63, 349.23, 392.00, 440.00, 523.25],
-          [523.25, 493.88, 440.00, 392.00, 440.00, 523.25, 587.33, 659.26]
-        ],
-        chords: [
-          [110.00, 130.81, 164.81],   // Am
-          [87.31,  110.00, 130.81],   // F
-          [130.81, 164.81, 196.00],   // C
-          [98.00,  123.47, 146.83]    // G
-        ],
-        melody: { type: 'sawtooth', attack: 0.008, release: 0.06, vol: 0.06  },
-        bass:   { type: 'sawtooth', vol: 0.06  },
-        filter: { cutoff: 4000, Q: 1.0 }
-      }
-    };
   }
 
   _ensure() {
@@ -399,12 +271,12 @@ export class AudioManager {
     }
     const family = this._resolveMusicFamily(mode);
     const [familyRoot, type, duration, volume] = ({
-      sort: [440, 'triangle', .085, .09],
+      sort: [329.63, 'sine', .085, .09],
       think: [392, 'sine', .075, .075],
       memory: [523.25, 'sine', .1, .07],
-      reflex: [329.63, 'triangle', .075, .095],
+      reflex: [440, 'triangle', .075, .095],
     })[family];
-    const root = ({ klassik: 440, beginner: 466.16, expert: 415.3, wissen: 349.23,
+    const root = ({ klassik: 329.63, beginner: 293.66, expert: 493.88, wissen: 349.23,
       sequenz: 587.33, fokus: 369.99, chaos: 311.13 })[mode] || familyRoot;
     const level = fever ? 4 : streak >= 30 ? 3 : streak >= (family === 'think' ? 18 : 15) ? 2
       : streak >= (family === 'think' ? 8 : 5) ? 1 : 0;
@@ -412,7 +284,8 @@ export class AudioManager {
     const pan = ({ ul: -.28, dl: -.28, left: -.28, nnw: -.28, wsw: -.28,
       ur: .28, dr: .28, right: .28, ene: .28, sse: .28 })[direction] || 0;
     this._play(base, type, duration, volume * (quality === 'good' ? .9 : 1), 0, pan, .003);
-    this._play(base / 2, 'sine', .055, .035, 0, pan, .003);
+    if (family === 'sort') this._play(base * 2.72, 'sine', .032, .034, 0, pan, .003);
+    else this._play(base / 2, 'sine', .055, .035, 0, pan, .003);
     if (quality === 'perfect' || quality === 'bonus') {
       this._play(base * (quality === 'bonus' ? 2.5 : 2), 'sine', .06, .03, 0, pan, .003);
     }
@@ -447,6 +320,11 @@ export class AudioManager {
     };
     const cue = cues[direction] || { frequency: 440, pan: 0 };
     this._play(cue.frequency, 'sine', 0.18, 0.11, 0, cue.pan);
+  }
+
+  ruleTurn() {
+    this._play(392, 'triangle', .045, .048);
+    this._play(784, 'sine', .09, .033);
   }
 
   /** Wrong sort — centred buzzy impact. */
@@ -500,7 +378,7 @@ export class AudioManager {
     this._musicRequested = false;
     clearTimeout(this._musicTimeout);
     this._musicTimeout = null;
-    this._musicEndTimer = null;
+    clearTimeout(this._pulseTimer);
     this._musicRunning = false;
     clearTimeout(this._musicEndTimer);
     // Invalidate a pending play() resolution so it cannot fade the file back in.
@@ -511,7 +389,7 @@ export class AudioManager {
     }
     this._musicEndTimer = setTimeout(() => this.stopMusic(), 190);
     const notes = kind === 'win' ? [659, 880] : kind === 'lives' ? [392, 523] : [523, 659];
-    notes.forEach(f => this._play(f, 'sine', .22, .065));
+    notes.forEach((f,i) => this._play(f, i ? 'sine' : 'triangle', i ? .21 : .12, .065));
   }
 
   /** New personal best fanfare. */
@@ -1021,14 +899,7 @@ export class AudioManager {
    * @param {{ modeId?: string, practice?: boolean }} context
    */
   _getBaseTempoForMode(mode) {
-    switch (mode) {
-      case 'menu':        return 72;
-      case 'blitz':       return 136;
-      case 'classic':     return 115;
-      case 'endless':     return 92;
-      case 'competition': return 140;
-      default:            return 115;
-    }
+    return tempi[mode] || tempi.classic;
   }
 
   _resolveMusicFamily(modeId = '') {
@@ -1038,24 +909,23 @@ export class AudioManager {
     return 'sort';
   }
 
-  _getMusicArrangement() {
-    const level = ['rush', 'fever'].includes(this._arenaPhase) ? 3 : this._musicIntensity;
-    if (this._musicMode === 'menu') {
-      return { kick: false, hatEvery: null, melodyInterval: 4, padCycle: 16, repeatMotif: false, extraPercussion: false, offbeatBass: false };
-    }
-    if (this._musicFamily === 'think') {
-      return { kick: level >= 2, hatEvery: level >= 3 ? 4 : null, melodyInterval: level >= 2 ? 4 : 8, padCycle: 16, repeatMotif: false, extraPercussion: false, offbeatBass: false };
-    }
-    if (this._arenaPhase === 'watch') {
-      return { kick: false, hatEvery: null, melodyInterval: 8, padCycle: 16, repeatMotif: true, extraPercussion: false, offbeatBass: false };
-    }
-    if (this._musicFamily === 'memory') {
-      return { kick: level >= 1, hatEvery: level >= 3 ? 4 : null, melodyInterval: 4, padCycle: 16, repeatMotif: true, extraPercussion: level >= 3, offbeatBass: false };
-    }
-    if (this._musicFamily === 'reflex') {
-      return { kick: true, hatEvery: level >= 1 ? 2 : 4, melodyInterval: level >= 1 ? 2 : 4, padCycle: 32, repeatMotif: false, extraPercussion: level >= 1, offbeatBass: level >= 2 };
-    }
-    return { kick: true, hatEvery: level >= 1 ? 2 : 4, melodyInterval: level >= 2 ? 2 : 4, padCycle: 32, repeatMotif: false, extraPercussion: level >= 2, offbeatBass: level >= 3 };
+  _hasFlowPulse() {
+    return ['sort','reflex'].includes(this._musicFamily) &&
+      ['blitz','competition','endless'].includes(this._musicMode) &&
+      ['flow','charged','surge','fever','rush'].includes(this._arenaPhase);
+  }
+
+  _syncFilePulse() {
+    clearTimeout(this._pulseTimer);
+    if (!this.ctx || !this._musicRunning || !this._musicFilePlaying || !this._hasFlowPulse()) return;
+    const file = this._musicAudio;
+    const beat = 60 / this._baseTempo;
+    const position = file.currentTime / beat;
+    const next = Math.floor(position + .55) + .5;
+    this._pulseTimer = setTimeout(() => {
+      if (!file.paused && Math.abs(file.currentTime / beat - next) < .15) this._strikeNote('wood',67,.10);
+      this._syncFilePulse();
+    }, (next - position) * beat * 1000 / file.playbackRate);
   }
 
   _applyMusicIntensity() {
@@ -1063,6 +933,7 @@ export class AudioManager {
     this._musicTempo = this._baseTempo + this._musicIntensity * tempoStep;
     if (this._musicAudio) this._musicAudio.playbackRate = 1 + this._musicIntensity * 0.01;
     this._applyMusicMix();
+    this._syncFilePulse();
   }
 
   _applyMusicMix() {
@@ -1080,15 +951,17 @@ export class AudioManager {
       if (typeof node.gain.setTargetAtTime === 'function') node.gain.setTargetAtTime(value, t, 0.12);
       else node.gain.value = value;
     };
-    setGain(this._musicGain, 0.18 * this._musicVolume * familyMix.rhythm * (quiet ? .72 : 1));
-    setGain(this._melodyGain, 0.12 * this._musicVolume * familyMix.melody);
-    setGain(this._padGain, 0.08 * this._musicVolume * familyMix.pad);
-    this._musicFileVolume = Math.min(1, this._musicVolume * 0.55 * (0.9 + level * 0.045) * (quiet ? .82 : 1));
+    const watching = this._musicFamily === 'memory' && this._arenaPhase === 'watch';
+    const volume = watching ? 0 : this._musicVolume;
+    setGain(this._musicGain, 0.18 * volume * familyMix.rhythm * (quiet ? .72 : 1));
+    setGain(this._melodyGain, 0.12 * volume * familyMix.melody);
+    setGain(this._padGain, 0.08 * volume * familyMix.pad);
+    this._musicFileVolume = Math.min(1, volume * .78 * (quiet ? .72 : 1));
     const cutoff = this._musicMode === 'menu' ? 20000 : ({ watch: 3400, shuffle: 4800, cooldown: 5400,
       ready: 6000, calm: 7200, flow: 9600, charged: 12000, surge: 14500, rush: 16000, fever: 16000, recall: 8400 })[this._arenaPhase] || 7200;
     this._fileFilter?.frequency.setTargetAtTime(cutoff, this.ctx.currentTime, .12);
     if (this._musicAudio) {
-      if (this._musicFilePlaying) this._fadeMusicFileTo(this._musicFileVolume, 300);
+      if (this._musicFilePlaying) this._fadeMusicFileTo(this._musicFileVolume, watching ? 60 : 220);
       else this._musicAudio.volume = this._musicFileVolume;
     }
   }
@@ -1101,6 +974,11 @@ export class AudioManager {
     this._requestedArenaPhase = phase;
     clearTimeout(this._phaseTimer);
     this._phaseTimer = null;
+    if (this._musicFamily === 'memory' && phase === 'watch') {
+      this._arenaPhase = phase;
+      this._applyMusicMix();
+      return;
+    }
     if (!this._musicRunning || !this.musicEnabled || this._pageHidden) {
       this._arenaPhase = phase;
       return;
@@ -1144,7 +1022,7 @@ export class AudioManager {
     const focusModes = ['mathe', 'worte', 'hauptstaedte', 'algebra', 'wissen'];
     const pressureModes = ['klassik', 'beginner', 'expert', 'ultra', 'stroop', 'fokus', 'chaos'];
 
-    if (playType === 'menu') return 'menu';
+    if (playType === 'menu' || playType === 'garden') return playType;
     if (context.practice) return 'classic';
     if (playType === 'competition') return 'competition';
     if (flowModes.includes(modeId)) return 'endless';
@@ -1162,7 +1040,6 @@ export class AudioManager {
     this._musicFamily = this._resolveMusicFamily(this._musicContext.modeId);
     this._musicMode = this._resolveMusicMode(this._requestedMusicMode, this._musicContext);
     this._baseTempo = this._getBaseTempoForMode(this._musicMode);
-    this._modeData = this._modeConfig[this._musicMode] || this._modeConfig.classic;
     if (!this._feverMode) {
       this._musicIntensity = 0;
       this._lastIntensityUpdate = -Infinity;
@@ -1457,447 +1334,34 @@ export class AudioManager {
     if (!synthReady) { this._musicRunning = false; return; }
 
     this._musicBeat = 0;
-    this._melodyIndex = 0;
-    this._chordIndex = 0;
-    this._currentPhrase = null;
-    this._phrasePos = 0;
-
-    const md = this._modeConfig[this._musicMode] || this._modeConfig.classic;
-    this._modeData = md;
-
-    if (!this._feverMode) {
-      this._musicTempo = this._baseTempo;
-    }
-
-    /* Set up melody filter for current mode */
-    if (this._melodyFilter) {
-      try { this._melodyFilter.disconnect(); } catch (e) {}
-      this._melodyFilter = null;
-    }
-    if (md.filter) {
-      this._melodyFilter = this.ctx.createBiquadFilter();
-      this._melodyFilter.type = 'lowpass';
-      this._melodyFilter.frequency.value = md.filter.cutoff;
-      this._melodyFilter.Q.value = md.filter.Q;
-      this._melodyFilter.connect(this._melodyGain);
-    }
-
-    const schedule = () => {
-      if (!this._musicRunning) return;
-      this._musicBeat++;
-
-      if (this.musicEnabled) {
-        const t = this.ctx.currentTime;
-        const g = this._musicGain;
-        const mode = this._musicMode;
-        const isMenu = mode === 'menu';
-        const isEndless = mode === 'endless';
-        const arrangement = this._getMusicArrangement();
-
-        /* Swing: offset even beats slightly for groove (in seconds) */
-        const swingAmt = isMenu ? 0.018 : (isEndless ? 0.012 : 0.008);
-        const swing = (this._musicBeat % 2 === 0) ? swingAmt : 0;
-        /* Humanize: small random timing offset (±3ms) */
-        const humanize = (Math.random() - 0.5) * 0.006;
-        const tt = Math.max(0, t + swing + humanize); // The first beat can start at AudioContext time zero.
-        /* Velocity randomizer for percussion */
-        const velR = () => 0.88 + Math.random() * 0.24;
-
-        /* ────────── KICK on beats 1 and 3 (not menu) ────────── */
-        if (!isMenu && arrangement.kick) {
-          const playKick = (this._musicBeat % 8 === 1 || this._musicBeat % 8 === 5);
-          if (playKick) {
-            const osc = this.ctx.createOscillator();
-            const eg = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(isEndless ? 120 : 150, tt);
-            osc.frequency.exponentialRampToValueAtTime(isEndless ? 35 : 40, tt + 0.1);
-            const kickVol = (this._feverMode ? 0.15 : (isEndless ? 0.06 : 0.1)) * velR();
-            eg.gain.setValueAtTime(kickVol, tt);
-            eg.gain.exponentialRampToValueAtTime(0.001, tt + 0.15);
-            osc.connect(eg).connect(g);
-            osc.start(tt);
-            osc.stop(tt + 0.15);
-          }
-        }
-
-        /* ────────── HI-HAT on every beat ────────── */
-        if (!isMenu && arrangement.hatEvery && this._musicBeat % arrangement.hatEvery === 0) {
-          if (!isEndless || this._musicBeat % 4 === 0) {
-            const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.03, this.ctx.sampleRate);
-            const d = buf.getChannelData(0);
-            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-            const src = this.ctx.createBufferSource();
-            src.buffer = buf;
-            const eg = this.ctx.createGain();
-            const hhVol = (isEndless ? 0.025 : 0.04) * velR();
-            eg.gain.setValueAtTime(hhVol, tt);
-            eg.gain.exponentialRampToValueAtTime(0.001, tt + 0.03);
-            const filt = this.ctx.createBiquadFilter();
-            filt.type = 'highpass';
-            filt.frequency.value = 8000;
-            src.connect(filt).connect(eg).connect(g);
-            src.start(tt);
-            src.stop(tt + 0.05);
-          }
-        }
-
-        /* ────────── MENU ARPEGGIO (replaces percussion) ────────── */
-        if (isMenu && this._musicBeat % 4 === 1) {
-          const chord = md.chords[this._chordIndex % md.chords.length];
-          chord.forEach((freq, i) => {
-            const osc = this.ctx.createOscillator();
-            const eg = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.value = freq * 2;
-            eg.gain.setValueAtTime(0, t + i * 0.06);
-            eg.gain.linearRampToValueAtTime(0.02, t + i * 0.06 + 0.02);
-            eg.gain.setValueAtTime(0.02, t + i * 0.06 + 0.05);
-            eg.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 1.2);
-            osc.connect(eg).connect(g);
-            osc.start(t + i * 0.06);
-            osc.stop(t + i * 0.06 + 1.25);
-          });
-        }
-
-        /* ────────── MENU PERCUSSION (lounge groove after intro) ────────── */
-        if (isMenu && this._musicBeat >= 8) {
-          /* ── Kick drum on beats 1 and 5 ── */
-          if (this._musicBeat % 8 === 1 || this._musicBeat % 8 === 5) {
-            /* Layered kick: sine body + click transient */
-            const kickBody = this.ctx.createOscillator();
-            const kickEnv = this.ctx.createGain();
-            kickBody.type = 'sine';
-            kickBody.frequency.setValueAtTime(80, tt);
-            kickBody.frequency.exponentialRampToValueAtTime(35, tt + 0.12);
-            kickEnv.gain.setValueAtTime(0.09 * velR(), tt);
-            kickEnv.gain.exponentialRampToValueAtTime(0.001, tt + 0.22);
-            kickBody.connect(kickEnv).connect(g);
-            kickBody.start(tt);
-            kickBody.stop(tt + 0.25);
-            /* Click transient for punch */
-            const clickBuf = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * 0.008), this.ctx.sampleRate);
-            const clickData = clickBuf.getChannelData(0);
-            for (let ci = 0; ci < clickData.length; ci++) clickData[ci] = (Math.random() * 2 - 1) * (1 - ci / clickData.length);
-            const clickSrc = this.ctx.createBufferSource();
-            clickSrc.buffer = clickBuf;
-            const clickEnv = this.ctx.createGain();
-            clickEnv.gain.setValueAtTime(0.06 * velR(), tt);
-            clickEnv.gain.exponentialRampToValueAtTime(0.001, tt + 0.01);
-            const clickHP = this.ctx.createBiquadFilter();
-            clickHP.type = 'highpass';
-            clickHP.frequency.value = 800;
-            clickSrc.connect(clickHP).connect(clickEnv).connect(g);
-            clickSrc.start(tt);
-            clickSrc.stop(tt + 0.02);
-          }
-
-          /* ── Snare on beats 3 and 7 ── */
-          if (this._musicBeat % 8 === 3 || this._musicBeat % 8 === 7) {
-            const v = velR();
-            /* Noise burst for snare body */
-            const snareBuf = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * 0.08), this.ctx.sampleRate);
-            const snareData = snareBuf.getChannelData(0);
-            for (let si = 0; si < snareData.length; si++) snareData[si] = Math.random() * 2 - 1;
-            const snareSrc = this.ctx.createBufferSource();
-            snareSrc.buffer = snareBuf;
-            const snareEnv = this.ctx.createGain();
-            snareEnv.gain.setValueAtTime(0.05 * v, tt);
-            snareEnv.gain.exponentialRampToValueAtTime(0.001, tt + 0.1);
-            const snareBP = this.ctx.createBiquadFilter();
-            snareBP.type = 'bandpass';
-            snareBP.frequency.value = 3200;
-            snareBP.Q.value = 0.8;
-            snareSrc.connect(snareBP).connect(snareEnv).connect(g);
-            snareSrc.start(tt);
-            snareSrc.stop(tt + 0.12);
-            /* Tonal body (low sine thump) */
-            const snareTone = this.ctx.createOscillator();
-            const snareToneEnv = this.ctx.createGain();
-            snareTone.type = 'triangle';
-            snareTone.frequency.setValueAtTime(180, tt);
-            snareTone.frequency.exponentialRampToValueAtTime(120, tt + 0.04);
-            snareToneEnv.gain.setValueAtTime(0.04 * v, tt);
-            snareToneEnv.gain.exponentialRampToValueAtTime(0.001, tt + 0.06);
-            snareTone.connect(snareToneEnv).connect(g);
-            snareTone.start(tt);
-            snareTone.stop(tt + 0.08);
-          }
-
-          /* ── Hi-hat on every even beat (8th notes) ── */
-          if (this._musicBeat % 2 === 0) {
-            const hhBuf = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * 0.025), this.ctx.sampleRate);
-            const hhData = hhBuf.getChannelData(0);
-            for (let hi = 0; hi < hhData.length; hi++) hhData[hi] = Math.random() * 2 - 1;
-            const hhSrc = this.ctx.createBufferSource();
-            hhSrc.buffer = hhBuf;
-            const hhEnv = this.ctx.createGain();
-            /* Accent on downbeats (1,5), ghost on others */
-            const hhVol = ((this._musicBeat % 4 === 0) ? 0.035 : 0.02) * velR();
-            hhEnv.gain.setValueAtTime(hhVol, tt);
-            hhEnv.gain.exponentialRampToValueAtTime(0.001, tt + 0.025);
-            const hhFilter = this.ctx.createBiquadFilter();
-            hhFilter.type = 'highpass';
-            hhFilter.frequency.value = 9000;
-            hhSrc.connect(hhFilter).connect(hhEnv).connect(g);
-            hhSrc.start(tt);
-            hhSrc.stop(tt + 0.04);
-          }
-
-          /* ── Open hi-hat on beat 4 (before snare) for groove ── */
-          if (this._musicBeat % 8 === 2 || this._musicBeat % 8 === 6) {
-            const ohBuf = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * 0.06), this.ctx.sampleRate);
-            const ohData = ohBuf.getChannelData(0);
-            for (let oi = 0; oi < ohData.length; oi++) ohData[oi] = Math.random() * 2 - 1;
-            const ohSrc = this.ctx.createBufferSource();
-            ohSrc.buffer = ohBuf;
-            const ohEnv = this.ctx.createGain();
-            ohEnv.gain.setValueAtTime(0.018 * velR(), tt);
-            ohEnv.gain.exponentialRampToValueAtTime(0.001, tt + 0.06);
-            const ohFilter = this.ctx.createBiquadFilter();
-            ohFilter.type = 'highpass';
-            ohFilter.frequency.value = 7000;
-            ohSrc.connect(ohFilter).connect(ohEnv).connect(g);
-            ohSrc.start(tt);
-            ohSrc.stop(tt + 0.08);
-          }
-        }
-
-        /* ────────── BASS LINE ────────── */
-        if (isMenu) {
-          /* Menu: rhythmic walking bass — root on 1, fifth on 3, octave on 5, passing tone on 7 */
-          const chord = md.chords[this._chordIndex % md.chords.length];
-          const root = chord[0];
-          const beatInBar = this._musicBeat % 8;
-          let bassFreq = 0;
-          let bassVol = md.bass.vol;
-          let bassDur = 0.35;
-          if (beatInBar === 1) { bassFreq = root; bassVol = 0.055; bassDur = 0.4; }      /* root */
-          else if (beatInBar === 3) { bassFreq = root * 1.5; bassVol = 0.04; bassDur = 0.3; }  /* fifth */
-          else if (beatInBar === 5) { bassFreq = root * 2; bassVol = 0.045; bassDur = 0.35; }  /* octave */
-          else if (beatInBar === 7) { bassFreq = root * 1.25; bassVol = 0.03; bassDur = 0.2; } /* passing (third) */
-
-          if (bassFreq > 0 && this._musicBeat >= 8) {
-            const bassOsc = this.ctx.createOscillator();
-            const bassEnv = this.ctx.createGain();
-            bassOsc.type = 'sine';
-            bassOsc.frequency.value = bassFreq;
-            bassEnv.gain.setValueAtTime(0, t);
-            bassEnv.gain.linearRampToValueAtTime(bassVol, t + 0.015);
-            bassEnv.gain.setValueAtTime(bassVol, t + 0.02);
-            bassEnv.gain.exponentialRampToValueAtTime(0.001, t + bassDur);
-            /* Subtle lowpass to keep bass warm */
-            const bassLP = this.ctx.createBiquadFilter();
-            bassLP.type = 'lowpass';
-            bassLP.frequency.value = 400;
-            bassLP.Q.value = 0.7;
-            bassOsc.connect(bassLP).connect(bassEnv).connect(g);
-            bassOsc.start(t);
-            bassOsc.stop(t + bassDur + 0.05);
-          }
-        } else if (this._musicBeat % 8 === 1) {
-          const chord = md.chords[this._chordIndex % md.chords.length];
-          const bassNote = chord[0];
-
-          const osc = this.ctx.createOscillator();
-          const eg = this.ctx.createGain();
-          osc.type = md.bass.type;
-          osc.frequency.value = this._feverMode ? bassNote * 1.5 : bassNote;
-          eg.gain.setValueAtTime(md.bass.vol, t);
-          eg.gain.exponentialRampToValueAtTime(0.001, t + (isEndless ? 0.6 : 0.4));
-          osc.connect(eg).connect(g);
-          osc.start(t);
-          osc.stop(t + (isEndless ? 0.7 : 0.5));
-        }
-
-        /* ────────── FEVER ACCENT on syncopation ────────── */
-        if (this._feverMode && (this._musicBeat % 8 === 4 || this._musicBeat % 8 === 7)) {
-          const osc = this.ctx.createOscillator();
-          const eg = this.ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.value = 220 + Math.sin(this._musicBeat * 0.3) * 50;
-          eg.gain.setValueAtTime(0.03, t);
-          eg.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-          osc.connect(eg).connect(g);
-          osc.start(t);
-          osc.stop(t + 0.1);
-        }
-
-        /* ────────── MELODY LINE (phrase-based with motif development) ────────── */
-        const melodyInterval = arrangement.melodyInterval;
-        if (this._musicBeat % melodyInterval === 1) {
-          // Pick a new phrase if needed — sometimes develop the previous one
-          if (!this._currentPhrase || this._phrasePos >= this._currentPhrase.length) {
-            const phrases = md.phrases;
-            if (this._currentPhrase && !arrangement.repeatMotif && Math.random() < 0.35) {
-              // Motif development: transpose last phrase up/down by scale step
-              const shift = (Math.random() < 0.5) ? 1.125 : 0.889; // ~major 2nd up or down
-              this._currentPhrase = this._currentPhrase.map(f => f > 0 ? f * shift : 0);
-            } else {
-              this._currentPhrase = phrases[Math.floor(Math.random() * phrases.length)];
-            }
-            this._phrasePos = 0;
-          }
-
-          const freq = this._currentPhrase[this._phrasePos];
-          this._phrasePos++;
-
-          if (freq > 0) {
-            const melFreq = this._feverMode && (this._melodyIndex % 3 === 0) ? freq * 2 : freq;
-            const melCfg = md.melody;
-
-            // Spatial panning — melody notes sweep gently
-            const pan = Math.sin(this._melodyIndex * 0.3) * 0.2;
-
-            const osc = this.ctx.createOscillator();
-            const eg = this.ctx.createGain();
-            osc.type = melCfg.type;
-            osc.frequency.value = melFreq;
-
-            // Attack phase
-            eg.gain.setValueAtTime(0, t);
-            eg.gain.linearRampToValueAtTime(melCfg.vol, t + melCfg.attack);
-            // Release phase
-            eg.gain.setValueAtTime(melCfg.vol, t + melCfg.attack + 0.01);
-            eg.gain.exponentialRampToValueAtTime(0.001, t + melCfg.attack + melCfg.release);
-
-            const totalDur = melCfg.attack + melCfg.release + 0.02;
-
-            // Route through filter (if present) then panner into melody gain bus
-            const melDest = this._melodyFilter || this._melodyGain;
-            if (typeof StereoPannerNode !== 'undefined') {
-              const panner = new StereoPannerNode(this.ctx, { pan });
-              osc.connect(eg).connect(panner).connect(melDest);
-            } else {
-              osc.connect(eg).connect(melDest);
-            }
-            osc.start(t);
-            osc.stop(t + totalDur + 0.01);
-          }
-
-          this._melodyIndex++;
-        }
-
-        /* ────────── PAD / CHORD with filter sweep ────────── */
-        const padCycleLen = arrangement.padCycle;
-        if (this._musicBeat % padCycleLen === 1) {
-          // Fade out previous pad oscillators
-          this._padOscillators.forEach(o => {
-            try {
-              o.eg.gain.cancelScheduledValues(t);
-              o.eg.gain.setValueAtTime(o.eg.gain.value, t);
-              o.eg.gain.linearRampToValueAtTime(0, t + 0.3);
-              o.osc.stop(t + 0.35);
-            } catch (e) { /* already stopped */ }
-          });
-          this._padOscillators = [];
-
-          // Disconnect previous pad filter
-          if (this._padFilter) {
-            try { this._padFilter.disconnect(); } catch (e) {}
-            this._padFilter = null;
-          }
-
-          const chord = md.chords[this._chordIndex % md.chords.length];
-          const padDur = 60 / this._musicTempo * 4 * 0.95; // ~4 beats
-          const padVol = isMenu ? 0.045 : (isEndless ? 0.03 : 0.025);
-
-          // Lowpass filter sweep: 400Hz <-> 2000Hz over 8 bars
-          // Even chords sweep up, odd chords sweep back down
-          const padLP = this.ctx.createBiquadFilter();
-          padLP.type = 'lowpass';
-          padLP.Q.value = 1;
-          const sweepUp = (this._chordIndex % 2 === 0);
-          padLP.frequency.setValueAtTime(sweepUp ? 400 : 2000, t);
-          padLP.frequency.linearRampToValueAtTime(sweepUp ? 2000 : 400, t + padDur);
-          padLP.connect(this._padGain);
-          this._padFilter = padLP;
-
-          chord.forEach(freq => {
-            // Two detuned oscillators per chord note for richness
-            for (let detOff = -4; detOff <= 4; detOff += 8) {
-              const osc = this.ctx.createOscillator();
-              const eg = this.ctx.createGain();
-              osc.type = 'sine';
-              osc.frequency.value = freq * (isEndless ? 2 : 1);
-              osc.detune.value = detOff;
-              eg.gain.setValueAtTime(0, t);
-              eg.gain.linearRampToValueAtTime(padVol, t + 0.2);
-              eg.gain.setValueAtTime(padVol, t + padDur - 0.3);
-              eg.gain.linearRampToValueAtTime(0, t + padDur);
-              osc.connect(eg).connect(padLP);
-              osc.start(t);
-              osc.stop(t + padDur + 0.05);
-              this._padOscillators.push({ osc, eg });
-            }
-          });
-
-          this._chordIndex++;
-        }
-
-        /* ────────── COMPETITION MODE extra percussion ────────── */
-        if (mode === 'competition' && arrangement.extraPercussion) {
-          // Snare on beat 3
-          if (this._musicBeat % 8 === 5) {
-            const bufLen = Math.ceil(this.ctx.sampleRate * 0.06);
-            const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
-            const d = buf.getChannelData(0);
-            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-            const src = this.ctx.createBufferSource();
-            src.buffer = buf;
-            const eg = this.ctx.createGain();
-            eg.gain.setValueAtTime(0.05 * velR(), tt);
-            eg.gain.exponentialRampToValueAtTime(0.001, tt + 0.06);
-            const bp = this.ctx.createBiquadFilter();
-            bp.type = 'bandpass';
-            bp.frequency.value = 3000;
-            bp.Q.value = 1;
-            src.connect(bp).connect(eg).connect(g);
-            src.start(tt);
-            src.stop(tt + 0.08);
-          }
-          // Off-beat hi-hat for drive
-          if (this._musicBeat % 2 === 1) {
-            const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.015, this.ctx.sampleRate);
-            const d = buf.getChannelData(0);
-            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-            const src = this.ctx.createBufferSource();
-            src.buffer = buf;
-            const eg = this.ctx.createGain();
-            eg.gain.setValueAtTime(0.02 * velR(), tt);
-            eg.gain.exponentialRampToValueAtTime(0.001, tt + 0.015);
-            const filt = this.ctx.createBiquadFilter();
-            filt.type = 'highpass';
-            filt.frequency.value = 10000;
-            src.connect(filt).connect(eg).connect(g);
-            src.start(tt);
-            src.stop(tt + 0.03);
-          }
-        }
-
-        /* ────────── BLITZ MODE driving bass eighths ────────── */
-        if (mode === 'blitz' && arrangement.offbeatBass && this._musicBeat % 4 === 3) {
-          const chord = md.chords[this._chordIndex % md.chords.length];
-          const root  = chord[0];
-          const osc = this.ctx.createOscillator();
-          const eg = this.ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.value = root * 2;
-          eg.gain.setValueAtTime(0.025, t);
-          eg.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-          osc.connect(eg).connect(g);
-          osc.start(t);
-          osc.stop(t + 0.1);
-        }
-
-        /* ────────── ENDLESS MODE ambient texture ────────── */
-        /* Removed: ambient noise was perceived as ocean sound */
+    const tick = () => {
+      if (!this._musicRunning || this._pageHidden) return;
+      if (this._arenaPhase !== 'watch' && this._requestedArenaPhase !== 'watch') {
+        scoreStep(this._musicMode, this._musicBeat, (voice, note, volume) => this._strikeNote(voice, note, volume));
+        if (this._hasFlowPulse() && this._musicBeat % 2) this._strikeNote('wood',67,.10);
       }
-
-      this._musicTimeout = setTimeout(schedule, 60000 / this._musicTempo / 2);
+      this._musicBeat++;
+      this._musicTimeout = setTimeout(tick, 30000 / this._musicTempo);
     };
+    tick();
+  }
 
-    schedule();
+  _strikeNote(voice, note, volume) {
+    const time = this.ctx.currentTime;
+    const {attack, partials} = voices[voice];
+    const bus = voice === 'key' ? this._melodyGain : voice === 'glass' ? this._padGain : this._musicGain;
+    for (const [ratio, level, decay] of partials) {
+      const osc = this.ctx.createOscillator(), envelope = this.ctx.createGain();
+      osc.frequency.value = 440 * 2 ** ((note - 69) / 12) * ratio;
+      envelope.gain.setValueAtTime(0, time);
+      envelope.gain.linearRampToValueAtTime(2.5 * volume * level, time + attack);
+      envelope.gain.setTargetAtTime(0, time + attack, decay);
+      osc.connect(envelope).connect(bus);
+      this._scoreNotes.add(osc);
+      osc.onended = () => { osc.disconnect(); envelope.disconnect(); this._scoreNotes.delete(osc); };
+      osc.start(time);
+      osc.stop(time + attack + 5 * decay);
+    }
   }
 
   stopMusic({ preserveRequest = false } = {}) {
@@ -1922,27 +1386,8 @@ export class AudioManager {
     this._musicIntensity = 0;
     this._lastIntensityUpdate = -Infinity;
     this._applyMusicIntensity();
-    this._currentPhrase = null;
-    this._phrasePos = 0;
-
-    // Clean up pad oscillators
-    const t = this.ctx ? this.ctx.currentTime : 0;
-    this._padOscillators.forEach(o => {
-      try { o.osc.stop(t + 0.05); } catch (e) {}
-    });
-    this._padOscillators = [];
-
-    // Disconnect pad filter
-    if (this._padFilter) {
-      try { this._padFilter.disconnect(); } catch (e) {}
-      this._padFilter = null;
-    }
-
-    // Disconnect melody filter
-    if (this._melodyFilter) {
-      try { this._melodyFilter.disconnect(); } catch (e) {}
-      this._melodyFilter = null;
-    }
+    for (const osc of this._scoreNotes) osc.stop();
+    this._scoreNotes.clear();
 
     // Stop any active tension
     this.stopTension();

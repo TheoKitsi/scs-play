@@ -1,4 +1,7 @@
 /* Standalone, offline-capable legal pages. No account or storage access. */
+import { installPageNavigation } from './helpers/pageNavigation.js';
+document.body.setAttribute('data-legal-pages','');
+installPageNavigation();
 const url = new URL(location.href);
 const articles = [...document.querySelectorAll('article[lang]')];
 const languages = [...document.querySelectorAll('header nav a[lang]')];
@@ -58,7 +61,7 @@ topLink.addEventListener('click', event => {
   if (!plainClick(event)) return;
   event.preventDefault();
   document.querySelector('main').focus({ preventScroll: true });
-  window.scrollTo(0, 0);
+  document.body.scrollTo(0, 0);
 });
 /* Settings opens a separate noopener tab so a paused round survives reading.
    Direct links and browsers which retain the tab can still navigate home. */

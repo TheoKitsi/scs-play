@@ -29,6 +29,7 @@ function defaults() {
   return {
     scores_klassik:  [],
     scores_beginner: [],
+    scores_mix:      [],
     scores_expert:   [],
     scores_ultra:    [],
     /* v14: New mode scores */
@@ -43,6 +44,7 @@ function defaults() {
     scores_algebra:  [],
     scores_wissen:   [],
     pb_klassik:  0,
+    pb_mix:      0,
     pb_beginner: 0,
     pb_expert:   0,
     pb_ultra:    0,

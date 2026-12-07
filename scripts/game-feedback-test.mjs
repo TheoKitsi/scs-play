@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { publicModes, standardModes } from './lib/arcade-modes.mjs';
 
 globalThis.location = { hostname: 'localhost' };
 globalThis.fetch = async () => ({ ok: true, json: async () => ({ tracks: [] }) });
@@ -36,10 +37,15 @@ for (const mode of ['klassik', 'mathe', 'memo', 'stroop']) {
   reset(); playGameImpact(result, { ...game, mode }, audio, save); notes.push(voices[0][0]);
 }
 assert.equal(new Set(notes).size, 4, 'World families must have their own contact timbre/register');
-const registers = ['klassik', 'beginner', 'expert', 'mathe', 'wissen', 'memo', 'sequenz', 'stroop', 'fokus', 'chaos'].map(mode => {
-  reset(); playGameImpact(result, { ...game, mode }, audio, save); return voices[0][0];
-});
-assert.equal(new Set(registers).size, 10, 'Each live mode has a distinct, restrained contact register');
+const registers = new Map();
+for (const mode of publicModes) {
+  reset();
+  playGameImpact(result, { ...game, mode }, audio, save);
+  assert.equal(voices.length, 2, `${mode}: one normal contact`);
+  assert.ok(Number.isFinite(voices[0][0]) && voices[0][0] > 0);
+  registers.set(mode, voices[0][0]);
+}
+assert.equal(new Set(standardModes.map(mode => registers.get(mode))).size, standardModes.length, 'Standard modes retain distinct contact registers');
 reset();
 playGameImpact({ ...result, correct: false, direction: 'ur' }, game, audio, save);
 assert.equal(voices.length, 2);

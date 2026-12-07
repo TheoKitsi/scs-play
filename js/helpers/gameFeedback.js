@@ -11,9 +11,14 @@ export function impactQuality(result) {
 
 export function playGameImpact(result, game, audio, save) {
   const quality = impactQuality(result);
-  audio.gameImpact({ correct: result.correct, quality, streak: result.streak || 0,
-    mode: game.mode, fever: game.feverActive, autoMiss: result.autoMiss,
-    direction: result.correct ? result.direction || result.expected : null });
+  try {
+    audio?.gameImpact?.({ correct: result.correct, quality, streak: result.streak || 0,
+      mode: game.mode, fever: game.feverActive, autoMiss: result.autoMiss,
+      direction: result.correct ? result.direction || result.expected : null });
+  } catch {
+    // Audio hardware may have disconnected. Keep the local stamp, haptic and
+    // remaining result handlers working for this input.
+  }
   if (result.autoMiss) return;
   const pattern = !result.correct ? 'impactMiss' : result.bonus ? 'impactBonus'
     : quality === 'perfect' ? 'impactPerfect' : game.feverActive || (result.streak > 0 && result.streak % 10 === 0)

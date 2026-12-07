@@ -7,14 +7,14 @@
 }
 .round-marquee {
   width:min(100%,32rem); margin:auto; overflow:hidden; border:1px solid var(--outline);
-  border-radius:24px 6px; background:var(--surface); color:var(--text); box-shadow:0 12px 40px #0005;
+  border-radius:20px; background:var(--surface); color:var(--text); box-shadow:inset 0 1px #ffffff18,0 12px 40px #0005;
 }
 .round-porthole {
   height:clamp(72px,31svh,260px); position:relative; isolation:isolate; overflow:hidden;
   background:var(--arcade-room) center 40% / cover;
 }
 .round-porthole::after {
-  content:""; position:absolute; inset:0; pointer-events:none; border-block-end:3px double #f1e4c28c;
+  content:""; position:absolute; inset:0; pointer-events:none;
   background:linear-gradient(180deg,#1218290d 55%,#11182785);
 }
 .round-porthole, #game .pause-world { position:relative }
@@ -22,17 +22,17 @@
   position:absolute; z-index:1; bottom:10px; left:12px;
   width:clamp(44px,12vw,62px); height:auto; padding:8px; border-radius:20%;
   color:var(--text); background:var(--surface);
-  border:2px solid var(--instrument-metal);
-  box-shadow:inset 0 0 0 3px var(--surface),inset 0 0 0 4px var(--outline),0 4px 0 var(--bg),0 8px 20px #0006;
+  border:1px solid var(--outline);
+  box-shadow:inset 0 1px #ffffff22,0 3px 5px #0005;
 }
-#game .pause-world .instrument-mark { width:32px; padding:4px; bottom:5px; left:6px }
+#game .pause-world .instrument-mark { display: none }
 .round-slate {
   padding:clamp(14px,4vw,25px); display:grid; grid-template-columns:minmax(0,1fr) auto;
   gap:10px 12px; align-items:center; text-align:start;
 }
 .round-slate small,.round-slate strong {display:block; overflow-wrap:anywhere}
 .round-slate small {color:var(--text-dim); font:650 .78rem/1.3 var(--font-display); letter-spacing:.09em; text-transform:uppercase}
-.round-slate strong {margin-top:3px; font:600 clamp(1.7rem,7vw,2.65rem)/1.07 Georgia,serif}
+.round-slate strong {margin-top:3px; font:600 clamp(1.7rem,7vw,2.65rem)/1.07 var(--font-display)}
 #game .round-slate .countdown-num {
   width:clamp(76px,20vw,100px); font-size:clamp(1.65rem,6.6vw,2.4rem); letter-spacing:-.04em;
   background:var(--bg); box-shadow:inset 0 0 0 2px var(--outline);
@@ -62,12 +62,6 @@
   }
 }
 @keyframes room-arrival {from{opacity:.65;transform:scale(1.035)}to{opacity:1;transform:none}}
-/* Continue the scene into the margins of the instrument. A dark scrim at
-   the HUD and play surface keeps the actual task faces independent of the art. */
-#game[data-mode-world] .arcade-engine-layer {
-  background:linear-gradient(180deg,var(--bg) 4%,color-mix(in srgb,var(--bg) 76%,transparent) 26%,color-mix(in srgb,var(--bg) 85%,transparent) 72%,var(--bg) 95%),
-    var(--arcade-room) center 40% / cover no-repeat,var(--bg);
-}
 @media(forced-colors:active){.round-porthole{display:none}.round-marquee{display:block}}
 #game .mode-instruction-panel, #game .pause-panel {
   width: min(100%, 26rem);
@@ -90,7 +84,7 @@
 #game .arcade-room-art { display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; border:1px solid var(--outline) }
 #game :is(#modeInstructionTitle,.pause-mode-badge) {
   margin: 0;
-  font: 600 clamp(1.3rem, 5vw, 1.75rem)/1.12 Georgia, serif;
+  font: 600 clamp(1.3rem, 5vw, 1.75rem)/1.12 var(--font-display);
   color: var(--text);
   text-align: start;
   overflow-wrap: anywhere;
@@ -112,17 +106,19 @@
   color: var(--text);
   border-block-end: 3px double currentColor;
 }
-#game[data-arena-mode=klassik] .colorblind-pattern-mark,
-#game .corner-shape[data-content=stroop] .colorblind-pattern-mark,
-#game .stroop-display + .colorblind-pattern-mark {
-  font: bold clamp(14px, .875rem, 18px)/1 monospace;
+#game .colorblind-pattern-mark {
+  font: 700 clamp(14px, .875rem, 18px)/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
   letter-spacing: normal;
-  padding: 2px 4px;
-  color: CanvasText;
-  background: Canvas;
-  border: 1px solid currentColor;
+  min-width: 1.45em;
+  padding: .2em;
+  border-radius: 1em;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--outline);
 }
-#game[data-arena-mode=klassik] .colorblind-pattern-mark {
+#game:is([data-arena-mode=klassik],[data-arena-mode=mix]) .colorblind-pattern-mark {
   inset: 4px auto auto 5px;
 }
 #centerShape:has(.stroop-display + .colorblind-pattern-mark) {
@@ -134,14 +130,15 @@
 }
 
 /* An opaque sheet also conceals the board during a stopped memory preview. */
-#game #pauseOverlay { background: var(--bg); padding-block: max(8px, var(--safe-top)) max(8px, var(--safe-bottom)) }
+#game #pauseOverlay { background: var(--bg); justify-content: center; padding-block: max(8px, var(--safe-top)) max(8px, var(--safe-bottom)) }
 #game #pauseOverlay .pause-panel {
-  align-items: stretch; gap: 8px; border-top: 3px solid var(--instrument-metal);
+  align-items: stretch; gap: 4px; border: 0; border-radius: 0; background: none; box-shadow: none;
 }
+#game #pauseOverlay .pause-panel::before { content: none }
 #game #pauseOverlay h2 {
   order: -1;
   justify-content: flex-start;
-  margin: 0 0 2px;
+  margin: 0 0 .75rem;
   font: 600 .875rem/1.3 var(--font-display);
   color: var(--text-dim);
 }
@@ -156,24 +153,47 @@
   background: none;
 }
 #game .pause-world { grid-row: 1 / span 2; align-self: center; width: 64px; height: 57px }
-@media (min-height:640px) and (orientation:portrait) {
-  #game #pauseGameInfo .pause-world { display:block; grid-column:1/-1; grid-row:1; width:100%; height:clamp(64px,12svh,120px); margin-bottom:5px }
-  #game #pauseGameInfo :is(.pause-mode-badge,.pause-rule) { grid-column:1/-1 }
-}
+#game .pause-world .arcade-room-art { border: 0 }
 .pause-rule { grid-column: 2; color: var(--text-dim); font-size: .9rem; line-height: 1.25; overflow-wrap: anywhere }
 .pause-facts {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
   gap: .35rem .5rem;
-  margin: 8px 0 2px;
+  margin: .75rem 0;
   padding-block: 8px;
-  border-block: 1px solid var(--outline);
+  border-top: 1px solid var(--outline);
   text-align: start;
 }
 .pause-facts dt { color: var(--text-dim); font: 500 .8rem/1.25 var(--font-display); overflow-wrap: anywhere }
 .pause-facts dd { margin: 2px 0 0; color: var(--text); font: 600 1.05rem/1.15 var(--font-display); font-variant-numeric: tabular-nums }
 #game .pause-panel .btn { white-space: normal; overflow-wrap: anywhere; min-height: 44px; height: auto; margin: 0 }
+#pauseOverlay .btn:not(.btn-primary), #results .btn:not(.btn-primary) {
+  border: 0; background: transparent; box-shadow: none;
+}
+#game #pauseOverlay .btn-primary, #results #resPhase3 .btn-primary {
+  background: var(--primary); color: var(--on-primary); box-shadow: none;
+}
+#results:has(#btnRetryRoundSave:not([hidden])) #btnOneMore {
+  border: 0; background: none; color: var(--text); text-decoration: underline;
+}
+#game #pauseOverlay .btn:not(.btn-primary) { justify-content: flex-start }
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 40rem) {
+  #game #pauseOverlay .pause-panel {
+    display: grid; width: min(100%, 40rem); max-width: none;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+  #pauseOverlay .pause-panel > :not(.btn), #pauseOverlay .btn-primary { grid-column: 1 / -1 }
+  #game #pauseOverlay .btn:not(.btn-primary) { justify-content: center; padding-inline: .5rem }
+}
+@media (hover: hover) {
+  #pauseOverlay .btn:not(.btn-primary):enabled:hover, #results .btn:not(.btn-primary):enabled:hover {
+    text-decoration: underline; text-underline-offset: .2em;
+  }
+}
+:is(#pauseOverlay,#results) :is(button,summary):focus-visible {
+  outline: 2px solid currentColor; outline-offset: -3px;
+}
 @media (max-width: 340px) {
   #game #pauseGameInfo { grid-template-columns: minmax(0, 1fr) }
   #game #pauseGameInfo .pause-world { display: none }
@@ -192,8 +212,8 @@
 }
 
 #results #resMissSplit { margin: 0; padding-inline: 2px; font: 550 .875rem/1.4 var(--font-display); color: var(--text) }
-#results .score-ticket h2 { font-family: Georgia, serif; line-height: 1.15 }
-#results #resReview { border-radius: 6px; border-inline-start: 3px solid var(--outline); background: var(--card) }
+#results .score-ticket h2 { font-family: var(--font-display); line-height: 1.15 }
+#results #resReview { padding: .5rem 0; border: 0; background: none }
 #results #resReview p { margin: 5px 0 10px }
-#results #resReview dl { border-top: 1px solid var(--outline); padding-top: 8px; gap: 12px }
+#results #resReview dl { gap: 12px }
 #results #resReview dd { font-weight: 600 }

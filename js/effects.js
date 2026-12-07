@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════
    SCS Play — Effects Manager
    Physics particles, screen distortion,
-   combo celebrations, danger zone, speed lines,
+   combo celebrations, danger zone,
    streak counter, score zones, and more
    ═══════════════════════════════════════ */
 import { CONFIG } from './config.js';
@@ -36,9 +36,6 @@ export class EffectsManager {
     /* Ambient state */
     this._ambientEls = [];
     this._ambientOn = false;
-
-    /* Fever overlay */
-    this._feverEl = null;
 
     /* Physics particle system */
     this._activeParticles = [];
@@ -942,19 +939,6 @@ export class EffectsManager {
   }
 
   /* ══════════════════════════════════════
-     FEVER MODE OVERLAY
-     ══════════════════════════════════════ */
-  startFever() {
-    if (this._feverEl) return;
-    this._feverEl = document.createElement('div');
-    this._feverEl.className = 'fever-overlay active';
-    this._appendNode(this.c, this._feverEl);
-  }
-  stopFever() {
-    if (this._feverEl) { this._removeNode(this._feverEl); this._feverEl = null; }
-  }
-
-  /* ══════════════════════════════════════
      XP PULSE + CENTER PULSE
      ══════════════════════════════════════ */
   xpPulse(el) {
@@ -1165,59 +1149,6 @@ export class EffectsManager {
         this._dangerVignetteEl = null;
       }
     }
-  }
-
-  /* ══════════════════════════════════════
-     SPEED LINES (radial burst from center)
-     Supports intensity parameter
-     ══════════════════════════════════════ */
-  speedLines(intensity = 1) {
-    if (this.reduced) return;
-
-    const container = document.getElementById('speedLines');
-    if (!container) return;
-
-    /* Inject keyframes if not already present */
-    if (!document.getElementById('speed-lines-kf')) {
-      const style = document.createElement('style');
-      style.id = 'speed-lines-kf';
-      style.textContent = `
-        @keyframes speedLineShoot {
-          0%   { opacity: var(--sl-opacity,0.8); transform: translate(-50%, -50%) rotate(var(--angle)) scaleX(0.3); }
-          100% { opacity: 0;   transform: translate(-50%, -50%) rotate(var(--angle)) scaleX(1); }
-        }
-      `;
-      document.head.appendChild(style);
-    }
-
-    const count = Math.round(5 * intensity);
-    const lineWidth = 120 + intensity * 40;
-    const opacity = Math.min(0.4 + intensity * 0.4, 1);
-    const duration = Math.max(300, 600 - intensity * 150);
-
-    const lines = [];
-    for (let i = 0; i < count; i++) {
-      const angle = (360 / count) * i + (Math.random() * 10 - 5);
-      const line = document.createElement('div');
-      Object.assign(line.style, {
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        width: lineWidth + 'px',
-        height: '2px',
-        background: `linear-gradient(90deg, rgba(255,255,255,${opacity}) 0%, rgba(255,255,255,0) 100%)`,
-        transformOrigin: '0% 50%',
-        pointerEvents: 'none',
-        zIndex: '100',
-        animation: `speedLineShoot ${duration}ms ease-out forwards`
-      });
-      line.style.setProperty('--angle', angle + 'deg');
-      line.style.setProperty('--sl-opacity', opacity);
-      this._appendNode(container, line);
-      lines.push(line);
-    }
-
-    setTimeout(() => { lines.forEach(l => this._removeNode(l)); }, duration + 50);
   }
 
   /* ══════════════════════════════════════
@@ -1484,28 +1415,6 @@ export class EffectsManager {
   }
 
   /* ══════════════════════════════════════
-     v19 — MISS OVERLAY
-     Brief red vignette + crack on wrong answer
-     ══════════════════════════════════════ */
-  missOverlay() {
-    if (this.reduced) return;
-    // Red vignette flash
-    const el = document.createElement('div');
-    Object.assign(el.style, {
-      position: 'absolute', inset: '0',
-      background: 'radial-gradient(ellipse at center, transparent 40%, rgba(255,71,87,0.25) 100%)',
-      pointerEvents: 'none', zIndex: '15',
-      opacity: '1',
-      transition: 'opacity 300ms ease-out'
-    });
-    this._appendNode(this.c, el);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => { el.style.opacity = '0'; });
-    });
-    setTimeout(() => this._removeNode(el), 350);
-  }
-
-  /* ══════════════════════════════════════
      v19 — MULTIPLIER RING
      Glowing ring around center platform
      ══════════════════════════════════════ */
@@ -1547,7 +1456,6 @@ export class EffectsManager {
     window.removeEventListener('scs:perftier', this._onPerfTier);
     window.removeEventListener('scs:motionpreference', this._onMotion);
     this.stopAmbient();
-    this.stopFever();
 
     /* Shake & hitStop cleanup */
     this._cancelContainerTransform();

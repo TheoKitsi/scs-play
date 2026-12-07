@@ -1,4 +1,4 @@
-/* Real timed controls in all ten engine-backed arcade modes. The existing QA
+/* Real timed controls in every public arcade mode. The existing QA
    selector chooses otherwise locked modes; it never assigns a score or win. */
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -7,14 +7,43 @@ import { tmpdir } from 'node:os';
 import { chromium, firefox, webkit } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
 import { MATERIAL_ASSETS } from '../js/engine/materialAssets.js';
+import { publicModes } from './lib/arcade-modes.mjs';
 
-const modes = (process.env.SCS_ARCADE_MODES || 'klassik,beginner,expert,mathe,wissen,memo,sequenz,stroop,fokus,chaos').split(',');
+const modes = process.env.SCS_ARCADE_MODES?.split(',') || publicModes;
 const qaRoot = process.env.LOCALAPPDATA ? resolve(process.env.LOCALAPPDATA, 'Temp/opencode') : resolve(tmpdir(), 'opencode');
 const out = process.env.SCS_REVIEW_OUT || resolve(qaRoot, 'scs-prism-arcade');
 const server = process.env.SCS_BASE ? null : await startStaticServer({ root: 'docs', port: 0 });
 const base = process.env.SCS_BASE || server.baseUrl;
 const receipts = [];
 await mkdir(out, { recursive: true });
+
+// The preview still uses the authored deck image; the playfield has no bitmap.
+async function checkDeck(page, file) {
+  const finish = await page.evaluate(async file => {
+    const image = new Image();
+    image.src = file;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 384;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const light = (x, y) => data[(y * canvas.width + x) * 4];
+    let sharp = 0, samples = 0;
+    for (let y = 64; y < 448; y += 3) for (let x = 48; x < 336; x += 3) {
+      if (Math.abs(light(x, y) - light(x + 2, y + 2)) > 6) sharp++;
+      samples++;
+    }
+    return {
+      sharpShare: sharp / samples,
+      faceContrast: light(58, 70) - light(315, 420),
+      sideContrast: light(190, 477) - light(190, 494),
+    };
+  }, file);
+  assert.ok(finish.sharpShare < .01 && finish.faceContrast > 16 && finish.sideContrast > 20,
+    `${file}: smooth face, directional light and visible material thickness: ${JSON.stringify(finish)}`);
+}
 
 try {
   for (const name of (process.env.SCS_BROWSERS || 'chromium').split(',')) {
@@ -38,18 +67,20 @@ try {
           }, { tier: mode === 'mathe' ? 'low' : 'high', depth: mode === 'klassik', theme: mode === 'mathe' ? 'ocean' : 'default' });
           const page = await context.newPage();
           page.on('pageerror', e => errors.push(e.message));
-          page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+          page.on('console', msg => { if (msg.type() === 'error') errors.push(`${msg.text()} (${msg.location().url})`); });
           if (mode === 'sequenz') await page.emulateMedia({ reducedMotion: 'reduce' });
-          await page.goto(`${base}?view=arcade`, { waitUntil: 'networkidle' });
-          await page.locator('#btnGuest').click(); await page.waitForSelector('#home.active');
-          await page.evaluate(mode => __SCS_QA__.setGameSelection(mode, 'endless'), mode);
+           await page.goto(`${base}?view=arcade`, { waitUntil: 'networkidle' });
+           await page.locator('#btnGuest').click(); await page.waitForSelector('#home.active');
+           await checkDeck(page, MATERIAL_ASSETS.decks[mode === 'mix' ? 'beginner' : mode]);
+          await page.evaluate(mode => __SCS_QA__.setGameSelection(mode, mode === 'mix' ? 'blitz' : 'endless'), mode);
           if (mode === 'klassik') {
             // Hold the actual lazy request, then navigate normally. A late
             // engine download must not steal the settings screen or start twice.
             let release;
             const gate = new Promise(resolve => { release = resolve; });
-            const requestSeen = page.waitForRequest('**/js/chunks/ArcadeArena-*.js');
-            await page.route('**/js/chunks/ArcadeArena-*.js', async route => {
+             const arenaModule = /\/js\/(?:chunks\/ArcadeArena-[\w-]+|engine\/ArcadeArena)\.js$/;
+             const requestSeen = page.waitForRequest(arenaModule);
+             await page.route(arenaModule, async route => {
               await gate; await route.continue();
             });
             try {
@@ -61,7 +92,7 @@ try {
             await page.waitForFunction(() => !document.querySelector('#btnPlay').hasAttribute('aria-busy'));
             assert.equal(await page.locator('#settings.active').count(), 1, 'Navigation cancels a pending game start');
             assert.equal(await page.locator('.arcade-engine-layer').count(), 0);
-            await page.unroute('**/js/chunks/ArcadeArena-*.js');
+             await page.unroute(arenaModule);
             await page.locator('#settings .btn-back-bottom').click();
           }
           await page.locator('#btnPlay').click();
@@ -73,7 +104,8 @@ try {
             const stage = __SCS_QA__.arcadeRendererState();
             return __SCS_QA__.gameState().running && stage?.ready && stage.targets > 0 && stage.renderedFrames > 0;
           }, null, { timeout: 15000 });
-          if (mode !== 'mathe') await page.waitForFunction(() => {
+          const hasStations = ['mathe', 'wissen', 'memo'].includes(mode);
+          if (hasStations && mode !== 'mathe') await page.waitForFunction(() => {
             const solid = __SCS_QA__.arcadeRendererState()?.solid;
             return solid?.draws > 0 || solid?.error;
           });
@@ -84,17 +116,27 @@ try {
           assert.equal(renderer.fpsLimit, mode === 'mathe' ? 30 : 60);
           assert.equal(renderer.palette.floor, await page.locator('#game').evaluate(el => Number.parseInt(getComputedStyle(el).getPropertyValue('--surface').trim().slice(1), 16)), 'Engine architecture uses the selected theme, not a fixed substitute palette');
           assert.ok(renderer.pixels <= 1024 * 1536);
-          assert.equal(renderer.material, true, `${mode}: the authored material must be loaded`);
-          assert.equal(renderer.materialFile, MATERIAL_ASSETS.decks[mode]);
+          assert.equal(renderer.material, true);
+          assert.equal(renderer.materialFile, null);
+          assert.match(await page.locator('.arcade-engine-layer').evaluate(el => getComputedStyle(el).backgroundImage), /^radial-gradient\(/);
           assert.equal(await page.locator('#game').getAttribute('data-arena-material'), mode);
-          assert.equal(renderer.solid.enabled, mode !== 'mathe');
-          if (mode !== 'mathe') {
+          if (!hasStations) {
+            assert.equal(renderer.solid, null, 'No mesh or material pass behind standalone stimuli');
+            const faces = page.locator('#centerPlatform,#game .corner-shape:visible:not([data-content=stroop],.sequenz-flash,:focus-visible)');
+            assert.ok(await faces.evaluateAll(nodes => nodes.every(node => {
+              const style = getComputedStyle(node);
+              return style.backgroundImage === 'none' && style.backgroundColor === 'rgba(0, 0, 0, 0)'
+                && style.boxShadow === 'none' && style.borderStyle === 'none'
+                && getComputedStyle(node, '::before').content === 'none';
+            })), `${mode}: input rectangles have no idle painted body`);
+          } else assert.equal(renderer.solid.enabled, mode !== 'mathe');
+          if (hasStations && mode !== 'mathe') {
             assert.equal(renderer.solid.model, 'mesh-ggx');
             assert.equal(renderer.solid.error, null);
             assert.equal(renderer.solid.finish, 'normal-roughness-atlas');
             assert.equal(renderer.solid.resources.textureBytes, 512 * 128 * 4);
-            assert.equal(renderer.solid.objects, renderer.targets + 2);
-            assert.deepEqual(renderer.solid.kinds, { frame: 1, station: renderer.targets + 1 }, 'One real perimeter frame supplements the same task stations');
+            assert.equal(renderer.solid.objects, renderer.targets + 1);
+            assert.deepEqual(renderer.solid.kinds, { station: renderer.targets + 1 }, 'Reading surfaces and cards have no perimeter frame');
             assert.ok(renderer.solid.triangles <= 3500);
           }
           assert.equal(await page.locator('.arcade-engine-layer canvas').count(), 1);
@@ -112,7 +154,7 @@ try {
           }
           if (mode === 'stroop') {
             await page.waitForSelector('.stroop-display');
-            assert.equal(await page.locator('#game .colorblind-pattern-mark').count(), 0, 'Unassisted Stroop has no pattern clues');
+            assert.equal(await page.locator('#game .colorblind-pattern-mark:visible').count(), 0, 'Unassisted Stroop has no extra ink clues');
             assert.equal(await page.locator('.stroop-display').evaluate(el => getComputedStyle(el).textShadow), 'none', 'Ink is readable without the legacy neon halo');
             assert.equal(await page.locator('.stroop-display').evaluate(el => getComputedStyle(el).backgroundColor),
               'rgb(16, 16, 16)', 'Exact ink sits on the audited opaque neutral plate, independent of theme and specular highlights');
@@ -143,8 +185,6 @@ try {
               return __SCS_QA__.arcadeRendererState().depth;
             });
              assert.ok(depth.x > 0 && Math.abs(depth.x) <= 4 && Math.abs(depth.y) <= 3, `Only architecture has bounded opt-in depth: ${JSON.stringify(depth)}`);
-             const solidOffset = await page.evaluate(() => __SCS_QA__.arcadeRendererState().solid.stageOffset);
-             assert.ok(Math.abs(solidOffset[0] - depth.x) < .00001 && Math.abs(solidOffset[1] - depth.y) < .00001, 'The physical frame follows the same bounded architecture offset, not the input targets');
           }
           await page.screenshot({ path: resolve(out, `${name}-${mode}.png`) });
           if (mode === 'sequenz') {
@@ -161,21 +201,24 @@ try {
             const choice = page.locator('#game .corner-shape').filter({ hasText: new RegExp(`^${result}$`) });
             await choice.tap();
           } else if (mode === 'klassik') {
-            const choices = page.locator('#game .corner-shape:visible .colorblind-pattern-mark');
-            assert.equal(new Set(await choices.allInnerTexts()).size, 4, 'Each Farben answer carries a distinct print');
-            const pattern = await (await page.waitForFunction(() => {
+            const choices = page.locator('#game .corner-shape:visible .colorblind-pattern-mark:visible');
+            assert.equal(await choices.count(), 0, 'The normal Farben palette has no overlay on its pigment');
+            await page.emulateMedia({ forcedColors: 'active' });
+            assert.deepEqual((await choices.allInnerTexts()).sort(), ['1','2','3','4'], 'System colors enable unique readable digits even without the alternate palette');
+            const digit = await (await page.waitForFunction(() => {
               const age = __SCS_QA__.gameState().stimulusAge;
               return age >= 180 && age <= 450 && document.querySelector('#centerShape .colorblind-pattern-mark')?.innerText;
             })).jsonValue();
-            await page.locator('#game .corner-shape:visible').filter({ has: page.getByText(pattern, { exact: true }) }).tap();
+            await page.locator('#game .corner-shape:visible').filter({ has: page.getByText(digit, { exact: true }) }).tap();
             await page.waitForFunction(() => __SCS_QA__.gameState().correct === 1);
+            await page.emulateMedia({ forcedColors: 'none' });
           } else {
             const state = await page.evaluate(() => __SCS_QA__.gameState());
             await page.waitForTimeout(mode === 'wissen' ? 1550 : 100);
             await page.locator(`#game .corner-shape[data-dir="${state.direction}"]`).tap();
           }
           await page.waitForFunction(() => __SCS_QA__.arcadeRendererState().hits > 0);
-          assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().effects), 0, 'Accepted hits keep every material deck cached');
+          assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().effects), 0, 'Accepted hits leave the field still');
           assert.deepEqual(await page.locator('#game .corner-shape,#centerPlatform').evaluateAll(nodes => nodes.filter(n => n.offsetParent).map(n => {
             const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height];
           })), geometry, `${mode}: engine contact never moves an input rectangle`);

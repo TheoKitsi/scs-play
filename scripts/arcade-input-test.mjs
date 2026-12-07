@@ -64,7 +64,7 @@ async function check(mode, lang, width, height) {
         lang === 'de' ? 'Gleiche Form im Ring finden' : 'Find the matching shape in the ring');
       await page.keyboard.press('Escape');
     }
-    await page.evaluate(mode => __SCS_QA__.setGameSelection(mode, 'endless'), mode);
+    await page.evaluate(mode => __SCS_QA__.setGameSelection(mode, mode === 'mix' ? 'blitz' : 'endless'), mode);
     await page.locator('#btnPlay').click();
     await page.locator('#game.active').waitFor();
     if (await page.locator('#modeInstructionOverlay.active').count()) await page.locator('#btnStartAfterInstruction').click();
@@ -81,13 +81,14 @@ async function check(mode, lang, width, height) {
     });
 
     if (decks.includes(mode) || mode === 'wissen') {
-        const deckBelow = mode === 'wissen' ? height >= 720 : width < 700;
+        const deckBelow = mode === 'wissen' ? height >= 720 : mode !== 'klassik' && width < 700;
         const from = await center('#centerPlatform');
         const rays = {};
         const state = await page.evaluate(() => __SCS_QA__.gameState());
         const directions = width === 320 ? [state.direction, ...corners.filter(dir => dir !== state.direction)] : corners;
         for (const dir of directions) {
           const to = await center(pad(dir));
+          assert.equal(to.x < from.x, dir.endsWith('l'), `${mode}/${width}: target on its named side`);
           assert.equal(to.y > from.y, deckBelow || dir.startsWith('d'), `${mode}/${width}: measured deck geometry`);
           rays[dir] = unit(from, to);
           const { x, y } = rays[dir];
@@ -148,7 +149,7 @@ async function check(mode, lang, width, height) {
 }
 
 try {
-  for (const [i, mode] of [...decks, 'beginner', 'expert', 'wissen', 'sequenz', 'stroop', 'fokus', 'chaos'].entries()) {
+  for (const [i, mode] of [...decks, 'beginner', 'expert', 'wissen', 'sequenz', 'stroop', 'fokus', 'chaos', 'mix'].entries()) {
     const sizes = decks.includes(mode) ? [[320, 568], [360, 640], [1024, 768]]
       : mode === 'wissen' ? [[411, 891], [360, 640]] : [[360, 640]];
     for (const [width, height] of sizes) await check(mode, i % 2 ? 'en' : 'de', width, height);

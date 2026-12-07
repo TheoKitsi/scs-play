@@ -4,8 +4,8 @@
    rush, fever, adaptive difficulty,
    math / word / memo modes.
    ═══════════════════════════════════════════════ */
-import { CONFIG, COLORBLIND_PATTERNS } from '../config.js';
-import { BRAIN_MODES, REFLEX_MODES, roundDuration, competitionTarget, challengeDay } from './roundRules.js';
+import { CONFIG, COLORBLIND_PATTERNS, targetPalette } from '../config.js';
+import { BRAIN_MODES, REFLEX_MODES, isQuickBlitz, roundDuration, competitionTarget, challengeDay } from './roundRules.js';
 import { getRoundRewards } from '../services/ProgressionService.js';
 
 function colorblindMetadata(index) {
@@ -81,6 +81,8 @@ export class GameEngine {
     this.spawnInterval = CONFIG.SPAWN_INTERVAL_START;
     this.currentShape = null;
     this._stimulusId = 0;
+    this.mixRule = 'color';
+    this._startClocksOnSpawn = false;
     this.cornerMap = {};
     this.rng = Math.random;
 
@@ -298,6 +300,7 @@ export class GameEngine {
       mode = daily.mode;
       playType = daily.playType;
     }
+    if (mode === 'mix') playType = 'blitz';
     this.mode = mode;
     this.playType = playType;
     this.practice = options.practice || false;
@@ -326,7 +329,7 @@ export class GameEngine {
     this._isFirstSpawn = true;
     this._assignCorners();
     /* Corner shuffle: set first threshold for stable-map shape modes */
-    if (!this.refreshCornersEachSpawn && !this.isBrainMode && !this.isMemoMode && !this.isSequenzMode && !this.isReflexMode) {
+    if (mode !== 'mix' && !this.refreshCornersEachSpawn && !this.isBrainMode && !this.isMemoMode && !this.isSequenzMode && !this.isReflexMode) {
       this._nextShuffleAt = CONFIG.CORNER_SHUFFLE_FIRST;
       this._shuffleCount = 0;
     }
@@ -348,8 +351,6 @@ export class GameEngine {
       return this.cornerMap;
     }
 
-    if (!this.practice && dur > 0) this._startTimer();
-    this._startElapsedTimer();
     this._startTask();
     return this.cornerMap;
   }
@@ -481,12 +482,13 @@ export class GameEngine {
     } else {
       shapes = shuffle(this.shapes.slice(0, dirs.length), this.rng);
     }
+    const palette = targetPalette(this.mode);
     this.cornerMap = {};
     dirs.forEach((d, i) => {
       this.cornerMap[d] = {
         shape: shapes[i],
-        color: CONFIG.COLORS.normal[i],
-        colorblind: CONFIG.COLORS.colorblind[i],
+        color: palette.normal[i],
+        colorblind: palette.colorblind[i],
         colorIndex: i
       };
     });
@@ -633,7 +635,7 @@ export class GameEngine {
       this._startComboDecay();
       return;
     }
-    this._scheduleSpawn(400);
+    this._scheduleSpawn(this._startClocksOnSpawn ? 0 : 400);
   }
 
   continueGame() {
@@ -650,16 +652,33 @@ export class GameEngine {
     this.timer = CONFIG.CONTINUE_EXTRA_TIME;
     this.running = true;
     this._gameOverFinalized = false;
-    this._startTimer();
-    this._startElapsedTimer();
     this._startTask();
     return true;
   }
 
   _startTask() {
+    if (isQuickBlitz(this.mode, this.playType)) {
+      // Let the screen wire input and rendering before the first task. Neither
+      // countdown nor reaction time includes HUD/renderer initialization.
+      this._startClocksOnSpawn = true;
+      this._timerWallStart = null;
+      this._scheduleSpawn(0);
+      return;
+    }
+    if (!this.practice && this.timer > 0) this._startTimer();
+    this._startElapsedTimer();
     // The calculator opens on a real equation as soon as the countdown ends.
     if (this.mode === 'mathe') this._spawnMath();
     else this._scheduleSpawn(600);
+  }
+
+  // The screen can present the pending Blitz task in its first paint after
+  // wiring input. Standalone callers and resume still use the spawn scheduler.
+  presentFirstTask() {
+    if (!this._startClocksOnSpawn || !this.running || this.paused) return;
+    clearTimeout(this._spawnTimeout);
+    this._spawnTimeout = null;
+    this._spawn();
   }
 
   _scheduleSpawn(delay) {
@@ -691,6 +710,12 @@ export class GameEngine {
     this.currentShape.stimulusId = ++this._stimulusId;
     this.lastSpawnTime = performance.now();
     if (this.onSpawn) this.onSpawn(this.currentShape);
+    if (this._startClocksOnSpawn) {
+      this._startClocksOnSpawn = false;
+      this.lastSpawnTime = performance.now();
+      if (!this.practice) this._startTimer();
+      this._startElapsedTimer();
+    }
     this._startComboDecay();
   }
 
@@ -736,10 +761,22 @@ export class GameEngine {
       else if (roll < CONFIG.DIAMOND_CHANCE + CONFIG.GOLDEN_CHANCE) bonus = 'golden';
     }
 
-    const stimulusColor = this.mode === 'klassik' ? info.color : '#E5E7EB';
-    const stimulusColorblind = this.mode === 'klassik' ? info.colorblind : '#E5E7EB';
-    this.currentShape = { direction: dir, shape: info.shape, color: stimulusColor,
-                          colorblind: stimulusColorblind, bonus };
+    if (this.mode === 'mix') {
+      // Each attribute points to a different target; the displayed rule alone
+      // determines which one scores. The four targets never move in this mode.
+      this.mixRule = Math.floor(this._stimulusId / CONFIG.MIX_RULE_BLOCK) % 2 === 0 ? 'color' : 'shape';
+      const offset = randomIntInclusive(1, dirs.length - 1, this.rng);
+      const other = this.cornerMap[dirs[(idx + offset) % dirs.length]];
+      const colorSource = this.mixRule === 'color' ? info : other;
+      const shapeSource = this.mixRule === 'shape' ? info : other;
+      this.currentShape = { direction: dir, shape: shapeSource.shape, color: colorSource.color,
+        colorblind: colorSource.colorblind, mixRule: this.mixRule, bonus };
+    } else {
+      const stimulusColor = this.mode === 'klassik' ? info.color : '#E5E7EB';
+      const stimulusColorblind = this.mode === 'klassik' ? info.colorblind : '#E5E7EB';
+      this.currentShape = { direction: dir, shape: info.shape, color: stimulusColor,
+                            colorblind: stimulusColorblind, bonus };
+    }
     this.bonusType = bonus;
     this._emitSpawn();
     this._scheduleSpawn();
@@ -2427,7 +2464,7 @@ export class GameEngine {
   }
 
   static dailyConfig() {
-    const modes = CONFIG.MODE_ORDER.filter(mode => mode !== 'sequenz');
+    const modes = CONFIG.MODE_ORDER.filter(mode => mode !== 'sequenz' && mode !== 'mix');
     const day = challengeDay(), seed = Number(day.replaceAll('-', ''));
     return { mode: modes[seed % modes.length], playType: 'blitz', day, seed };
   }

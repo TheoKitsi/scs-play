@@ -22,19 +22,12 @@ export async function scorePostcard(stats) {
     shade.addColorStop(0,ink); shade.addColorStop(.65,'#162535bb'); shade.addColorStop(1,'#16253533');
     g.fillStyle=shade; g.fillRect(350,0,610,h);
   }
-  // Engraved prism and split ray remain legible even without a decoded cover.
-  g.save(); g.translate(744,165); g.lineWidth=3;
-  for(const [color,y] of [['#a1d9c5',-58],[apricot,0],['#d3b8e7',58]]) {
-    g.strokeStyle=color; g.beginPath(); g.moveTo(30,52); g.lineTo(225,y+52); g.stroke();
-  }
-  g.strokeStyle=cream; g.beginPath(); g.moveTo(-88,52);g.lineTo(6,-98);g.lineTo(100,52);g.closePath();
-  g.moveTo(-88,52);g.lineTo(17,18);g.lineTo(6,-98);g.moveTo(17,18);g.lineTo(100,52);g.stroke();g.restore();
   text('SCS PLAY',56,72,33,cream,680,470);
   text(`${t(`mode_${stats.mode || 'klassik'}`)}  /  ${t(`play_${stats.playType || 'classic'}`)}`,56,164,36,apricot,500,540);
   text(Number(stats.score || 0).toLocaleString(getLanguage()),52,337,146,cream,650,625);
   text(t('share_pts'),59,394,32,cream,520,625);
-  g.fillStyle='#f5ecdc';g.fillRect(0,430,960,210);
-  g.fillStyle='#bcab96';g.fillRect(481,474,2,120);
+  g.fillStyle='#e2e8ed';g.fillRect(0,430,960,210);
+  g.fillStyle='#a1b0bd';g.fillRect(481,474,2,120);
   for (const [x,label,value] of [[56,t('accuracy'),`${stats.accuracy || 0}%`],[536,t('streak_label'),`${stats.streak || 0}×`]]) {
     text(label,x,505,31,'#465260',500,355);text(value,x,588,71,ink,650,355);
   }

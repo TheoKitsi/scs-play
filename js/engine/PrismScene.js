@@ -18,62 +18,7 @@ function symbol(g, x, y, color, size, fill) {
   else g.fillPoints([{ x, y: y - size }, { x: x + size * 0.8, y }, { x, y: y + size }, { x: x - size * 0.8, y }], true);
 }
 
-// The fittings sit on the existing pieces; none are extra targets. Read the
-// same active flags as the simulation so dismantling a shot also unlights them.
-function crystalFitting(g, id, node) {
-  const { x, y, active } = node, base = y + 24;
-  const brass = 0xc9af88, light = active ? 0xfff1c7 : colorOf(node.color);
-  g.lineStyle(2, brass, .85);
-  if (id === 'first-light' || id === 'prism-garden') {
-    // A folded calyx opens on contact. The split garden has angular leaves.
-    const angular = id === 'prism-garden';
-    for (const side of [-1, 1]) {
-      const tipX = x + side * (active ? 32 : 23), tipY = base - (active ? 9 : 19);
-      g.fillStyle(active ? 0x477966 : 0x264445);
-      g.fillTriangle(x, base + 1, x + side * 18, base + 4, tipX, tipY);
-      g.lineStyle(2, light, .84); g.lineBetween(x + side * 5, base, tipX, tipY);
-      if (angular) g.lineBetween(tipX, tipY, tipX - side * 7, tipY + 14);
-    }
-  } else if (id === 'two-frequencies') {
-    // The fork has a frequency stamp even if the pulse colour is unavailable.
-    g.lineStyle(5, ink, .93);
-    for (const side of [-1, 1]) g.lineBetween(x + side * 23, y - 7, x + side * 23, base);
-    g.lineStyle(2.5, light, .96);
-    for (const side of [-1, 1]) {
-      g.lineBetween(x + side * 23, y - 7, x + side * 23, base);
-      g.lineBetween(x + side * 23, base, x, base + 7);
-    }
-    g.fillStyle(ink); g.fillCircle(x, base + 7, 7);
-    symbol(g, x, base + 7, node.color, 5, light);
-  } else if (id === 'right-turn' || id === 'other-side') {
-    // Chiral cantilevers seat each pair on its own bank.
-    const side = id === 'right-turn' ? 1 : -1;
-    g.fillStyle(0x1c3441);
-    g.fillTriangle(x - side * 23, base, x + side * 29, base, x + side * 21, base + 12);
-    g.lineBetween(x - side * 23, base, x + side * 29, base);
-    g.lineStyle(2, light, .82); g.lineBetween(x + side * 21, base + 8, x + side * 29, base);
-  } else if (id === 'world-awake') {
-    // Tiered lantern feet; a window lights only with its own crystal.
-    g.fillStyle(0x233c48); g.fillRect(x - 18, base - 4, 36, 13);
-    g.lineBetween(x - 23, base - 4, x + 23, base - 4);
-    g.lineBetween(x - 20, base + 10, x + 20, base + 10);
-    for (const dx of [-9, 0, 9]) {
-      g.fillStyle(active ? light : 0x101d31); g.fillRect(x + dx - 2, base - 1, 4, 7);
-    }
-  }
-}
-
-function drawDial(g, x, y, radius, angles, color) {
-  for (const a of angles) {
-    const dx = Math.cos(a), dy = Math.sin(a);
-    g.lineStyle(3, ink, .95);
-    g.lineBetween(x + dx * radius, y + dy * radius, x + dx * (radius + 7), y + dy * (radius + 7));
-    g.lineStyle(1.8, color, .96);
-    g.lineBetween(x + dx * radius, y + dy * radius, x + dx * (radius + 7), y + dy * (radius + 7));
-  }
-}
-
-function barrierFitting(g, gate, levelId) {
+function barrierFitting(g, gate) {
   const y = gate.y + gate.height / 2;
   for (const side of [-1, 1]) {
     const x = side < 0 ? gate.x : gate.x + gate.width;
@@ -85,17 +30,9 @@ function barrierFitting(g, gate, levelId) {
     g.lineBetween(x + 3 * dir, y, x - 3 * dir, y + 6);
   }
   if (gate.open) return;
-  if (levelId === 'light-weaver') {
-    // Narrow loom shuttle: crossed threads visibly break the crystal link.
-    for (let x = gate.x + 8; x < gate.x + gate.width - 12; x += 11) {
-      g.lineStyle(1.8, 0xffd7b6, .9);
-      g.lineBetween(x, y - 4, x + 10, y + 4); g.lineBetween(x, y + 4, x + 10, y - 4);
-    }
-  } else {
-    const x = gate.x + gate.width / 2;
-    g.fillStyle(ink); g.fillRoundedRect(x - 10, y - 9, 20, 18, 4);
-    g.lineStyle(2, 0xffd7b6); g.strokeCircle(x, y - 2, 4); g.lineBetween(x, y + 1, x, y + 6);
-  }
+  const x = gate.x + gate.width / 2;
+  g.fillStyle(ink); g.fillRoundedRect(x - 10, y - 9, 20, 18, 4);
+  g.lineStyle(2, 0xffd7b6); g.strokeCircle(x, y - 2, 4); g.lineBetween(x, y + 1, x, y + 6);
 }
 
 /** Phaser owns drawing/input only. Rules and progress never depend on sprites. */
@@ -109,6 +46,7 @@ class PrismScene extends Phaser.Scene {
     this.impacts = [];
     this.clock = 0;
     this.frozen = false;
+    this.guideUnitsPerPixel = 1;
     this.crystals = new Map();
     this.growth = new Map();
     this.growthScale = level.id === 'first-light' ? .6 : .27;
@@ -118,14 +56,12 @@ class PrismScene extends Phaser.Scene {
 
   preload() {
     preloadStudioMaterial(this);
-    const zone = this.simulation.level.zone;
-    this.load.image(zone ? 'prism-terrace' : 'valley-plate', `img/scenery/${['valley','moonhall','sunhall'][zone]}.webp`);
+    this.load.image('garden-plate', MATERIAL_ASSETS.gardens[this.simulation.level.zone]);
     this.load.spritesheet('prism-crystals', MATERIAL_ASSETS.crystals, { frameWidth: 160, frameHeight: 192 });
   }
 
   create() {
     this.drawLandscape();
-    drawGardenTerraces(this.add.graphics().setDepth(1), this.simulation.level);
     this.lastRay = this.add.graphics().setDepth(2);
     this.objects = this.add.graphics().setDepth(2);
     this.propsFallback = this.add.graphics().setDepth(2);
@@ -233,50 +169,21 @@ class PrismScene extends Phaser.Scene {
   }
 
   drawLandscape() {
-    if (this.simulation.level.zone === 0) {
-      const sky = this.textures.createCanvas('twilight', 840, 1120);
-      const ctx = sky.getContext();
-      ctx.scale(2, 2);
-      const plate = this.textures.exists('valley-plate') ? this.textures.get('valley-plate').getSourceImage() : null;
-      paintTwilight(ctx, this.simulation.level, plate); sky.refresh();
-      this.add.image(210, 280, 'twilight').setDisplaySize(420, 560);
-      for (const state of ['bud', 'bloom']) {
-        const texture = this.textures.createCanvas(state, 72, 84);
-        paintFlower(texture.getContext(), state === 'bloom'); texture.refresh();
-      }
-      this.flower = this.add.image(327, 103, 'bud');
-      return;
+    const level = this.simulation.level;
+    const terrain = this.textures.createCanvas('garden-terrain', 840, 1120);
+    const ctx = terrain.getContext();
+    ctx.scale(2, 2);
+    if (this.textures.exists('garden-plate')) ctx.drawImage(this.textures.get('garden-plate').getSourceImage(), 0, 0, 420, 560);
+    else paintTwilight(ctx, level.zone);
+    drawGardenTerraces(ctx, level);
+    terrain.refresh();
+    this.add.image(210, 280, 'garden-terrain').setDisplaySize(420, 560);
+    for (const state of ['bud', 'bloom']) {
+      if (this.textures.exists(state)) continue;
+      const texture = this.textures.createCanvas(state, 72, 84);
+      paintFlower(texture.getContext(), state === 'bloom'); texture.refresh();
     }
-    if (this.textures.exists('prism-terrace')) {
-      this.add.image(210, 280, 'prism-terrace').setDisplaySize(420, 560);
-      return;
-    }
-    // A single generated sky texture, no downloads, shaders or runtime asset probe.
-    const texture = this.textures.createCanvas('prism-sky', 420, 560);
-    const ctx = texture.getContext();
-    const sky = ctx.createLinearGradient(0, 0, 420, 560);
-    sky.addColorStop(0, '#152b42'); sky.addColorStop(0.55, '#102236'); sky.addColorStop(1, '#0b1729');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, 420, 560); texture.refresh();
-    this.add.image(210, 280, 'prism-sky');
-    const g = this.add.graphics();
-    // Cloud banks sit behind the playable architecture.
-    g.fillStyle(0x9cc8da, 0.035);
-    for (const [x, y, w, h] of [[36, 75, 135, 30], [350, 100, 150, 32], [75, 460, 180, 36]]) g.fillEllipse(x, y, w, h);
-    g.fillStyle(0x050d1b, 0.35); g.fillEllipse(216, 500, 356, 80);
-    g.fillStyle(0x163543); g.fillPoints([{ x: 22, y: 65 }, { x: 398, y: 65 }, { x: 398, y: 484 }, { x: 315, y: 550 }, { x: 112, y: 550 }, { x: 22, y: 490 }], true);
-    g.fillStyle(0x214752); g.fillRoundedRect(20, 30, 380, 489, 32);
-    g.fillStyle(0x223544); g.fillRoundedRect(26, 27, 368, 479, 28);
-    g.lineStyle(1, 0x86b9b4, 0.16); g.strokeRoundedRect(26, 27, 368, 479, 28);
-    // Etched tiles, kept low contrast so colour/symbol faces stay dominant.
-    g.lineStyle(1, 0xa9d2ce, 0.045);
-    for (let x = 55; x < 390; x += 52) g.lineBetween(x, 53, x, 482);
-    for (let y = 66; y < 490; y += 52) g.lineBetween(42, y, 378, y);
-    g.lineStyle(2, 0x78efc0, 0.12); g.lineBetween(52, 485, 368, 485);
-    g.fillStyle(0x3a6961); g.fillTriangle(32, 489, 64, 500, 32, 512); g.fillTriangle(388, 470, 365, 504, 390, 496);
-    for (const x of [40, 380]) {
-      g.fillStyle(0x407d70, 0.65); g.fillEllipse(x, 56, 24, 12);
-      g.fillStyle(0x65b58d, 0.7); g.fillEllipse(x - 3, 51, 16, 9);
-    }
+    if (level.zone === 0) this.flower = this.add.image(327, 103, 'bud');
   }
 
   drawObjects() {
@@ -287,18 +194,6 @@ class PrismScene extends Phaser.Scene {
       bodies.fillStyle(0x0a1728, 0.7); bodies.fillRoundedRect(wall.x, wall.y + 8, wall.width, wall.height, 6);
       bodies.fillStyle(0x536271); bodies.fillRoundedRect(wall.x, wall.y, wall.width, wall.height, 6);
       marks.lineStyle(2, 0x90a2ae, 0.6); marks.lineBetween(wall.x + 7, wall.y + 3, wall.x + wall.width - 7, wall.y + 3);
-      if (s.level.id === 'around-the-ruins' || s.level.id === 'resonance') {
-        // Alternating mortar joints in the ruin, bevelled end caps on the
-        // shelter wall. Neither marking extends the collision silhouette.
-        const ruin = s.level.id === 'around-the-ruins';
-        const mid = wall.y + wall.height / 2;
-        marks.lineStyle(2, ink, .85);
-        if (ruin) marks.lineBetween(wall.x + 3, mid, wall.x + wall.width - 3, mid);
-        for (const t of (ruin ? [.28,.53,.77] : [.1,.9])) {
-          const x = wall.x + wall.width * t;
-          marks.lineBetween(x, ruin && t === .53 ? mid : wall.y + 4, x - 2, ruin && t !== .53 ? mid : wall.y + wall.height - 2);
-        }
-      }
     }
     for (const gate of s.gates) {
       if (s.level.id === 'open-the-sky') {
@@ -314,10 +209,11 @@ class PrismScene extends Phaser.Scene {
       bodies.fillStyle(0xa1b4c5); bodies.fillRoundedRect(gate.x - 4, gate.y - 4, 9, gate.height + 8, 3);
       bodies.fillRoundedRect(gate.x + gate.width - 5, gate.y - 4, 9, gate.height + 8, 3);
       if (!gate.open) {
-        g.fillStyle(0xf7a8b8, 0.18); g.fillRect(gate.x + 5, gate.y, gate.width - 10, gate.height);
-        g.lineStyle(2, 0xf7a8b8, 0.85); g.lineBetween(gate.x + 5, gate.y + gate.height / 2, gate.x + gate.width - 5, gate.y + gate.height / 2);
+        g.fillStyle(0x573f51); g.fillRoundedRect(gate.x + 4, gate.y, gate.width - 8, gate.height, 3);
+        g.fillStyle(0xb07d85); g.fillRoundedRect(gate.x + 4, gate.y, gate.width - 8, gate.height * .63, 3);
+        g.fillStyle(0xf2c5bd); g.fillRect(gate.x + 7, gate.y + 1, gate.width - 14, 1.5);
       }
-      barrierFitting(marks, gate, s.level.id);
+      barrierFitting(marks, gate);
     }
     // Engraved connection previews express adjacency, not the next action.
     const crystals = s.nodes.filter(n => n.kind === 'crystal');
@@ -338,7 +234,6 @@ class PrismScene extends Phaser.Scene {
       const { x, y } = node, color = colorOf(node.color);
       if (node.kind === 'mirror') {
         const sign = node.slope === '/' ? -1 : 1;
-        drawDial(marks, x, y, 18, [-.42, 0, .42].map(a => a + (sign < 0 ? 0 : Math.PI)), 0xdbcbb0);
         bodies.lineStyle(14, 0x05121f, 0.38); bodies.lineBetween(x - 42 + 3, y - 42 * sign + 6, x + 42 + 3, y + 42 * sign + 6);
         bodies.lineStyle(11, 0x24404c); bodies.lineBetween(x - 42, y - 42 * sign + 2, x + 42, y + 42 * sign + 2);
         bodies.lineStyle(9, 0x88a8ae); bodies.lineBetween(x - 42, y - 42 * sign, x + 42, y + 42 * sign);
@@ -363,8 +258,6 @@ class PrismScene extends Phaser.Scene {
         marks.lineStyle(5, color, 0.8); marks.strokeCircle(x, y, 23);
         marks.lineStyle(1, 0xffffff, 0.6); marks.strokeCircle(x, y, 28);
         symbol(marks, x, y, node.color, 7, color);
-        const teeth = s.level.id === 'the-sun-engine' ? 12 : node.color === 'amber' ? 8 : 3;
-        drawDial(marks, x, y, 28, Array.from({ length: teeth }, (_, i) => i * Math.PI * 2 / teeth - Math.PI / 2), color);
         if (s.level.id === 'the-sun-engine') {
           // A three-window collector sits on top of the converter. Each
           // window belongs to an actual destination, left to right.
@@ -381,27 +274,24 @@ class PrismScene extends Phaser.Scene {
         marks.lineStyle(2, 0xb4e4d8, 0.9); marks.strokeCircle(x, y, 23);
         marks.fillStyle(node.active ? ink : 0xecfaf5); marks.fillPoints([{ x: x + 2, y: y - 13 }, { x: x - 9, y: y + 2 }, { x: x - 1, y: y + 2 }, { x: x - 4, y: y + 13 }, { x: x + 9, y: y - 2 }, { x: x + 1, y: y - 2 }], true);
       } else {
-        crystalFitting(marks, s.level.id, node);
         // On the first terraces the far crocus has companions. A hit opens
         // a smaller blossom on that crystal's own bed, in chain order.
-        const crocus = s.level.id === 'first-light';
-        if (crocus || this.textures.exists('prism-crystals')) {
-          let growth = this.growth.get(node.id);
-          if (!growth) {
-            growth = crocus
-              ? this.add.image(x + 29, y + 21, 'bloom').setOrigin(30 / 72, 77 / 84)
-              : this.add.image(x + 19, y + 15, 'prism-crystals', 7).setOrigin(.5, 145 / 192);
-            growth.setDepth(3).setVisible(false);
-            this.growth.set(node.id, growth);
-          }
-          if (node.active && !growth.visible && !this.policy.reduced) {
-            this.sprouting.set(node.id, this.clock);
-            growth.setScale(.001);
-          }
-          if (!node.active) this.sprouting.delete(node.id);
-          growth.setVisible(node.active);
-          if (!this.sprouting.has(node.id)) growth.setScale(this.growthScale);
+        const crocus = s.level.id === 'first-light' || !this.textures.exists('prism-crystals');
+        let growth = this.growth.get(node.id);
+        if (!growth) {
+          growth = crocus
+            ? this.add.image(x + 29, y + 21, 'bloom').setOrigin(30 / 72, 77 / 84)
+            : this.add.image(x + 19, y + 15, 'prism-crystals', 7).setOrigin(.5, 145 / 192);
+          growth.setDepth(3).setVisible(false);
+          this.growth.set(node.id, growth);
         }
+        if (node.active && !growth.visible && !this.policy.reduced) {
+          this.sprouting.set(node.id, this.clock);
+          growth.setScale(.001);
+        }
+        if (!node.active) this.sprouting.delete(node.id);
+        growth.setVisible(node.active);
+        if (!this.sprouting.has(node.id)) growth.setScale(this.growthScale);
         if (this.textures.exists('prism-crystals')) {
           let crystal = this.crystals.get(node.id);
           if (!crystal) {
@@ -416,7 +306,7 @@ class PrismScene extends Phaser.Scene {
         fallback.fillStyle(0x091522, 0.7); fallback.fillEllipse(x, y + 20, 46, 16);
         fallback.fillStyle(color, node.active ? .9 : .7); fallback.fillPoints([{ x, y: y - 25 }, { x: x + 18, y: y - 4 }, { x: x + 14, y: y + 16 }, { x, y: y + 25 }, { x: x - 17, y: y + 13 }, { x: x - 19, y: y - 5 }], true);
         fallback.fillStyle(0xffffff, .2); fallback.fillTriangle(x, y - 25, x - 19, y - 5, x + 2, y);
-        symbol(fallback, x, y + 1, node.color, 8, node.active ? 0xf1fff8 : color);
+        fallback.fillStyle(0x193246, .56); fallback.fillTriangle(x + 2, y, x + 18, y - 4, x, y + 25);
       }
     }
     const solidKey = crystals.map(node => Number(node.active)).join('');
@@ -470,23 +360,31 @@ class PrismScene extends Phaser.Scene {
     const path = tracePulse(this.simulation, this.simulation.aim);
     if (!path) return;
     this.callbacks.aim(this.simulation.aim, path.events[0]);
+    // On a short handset keep the coloured core and its rim distinct after scaling.
+    const outerWidth = Math.max(5, 4 * this.guideUnitsPerPixel);
+    const coreWidth = Math.max(3, 2.4 * this.guideUnitsPerPixel);
     let remaining = 580;
     for (const segment of path.segments.slice(0, 3)) {
       const len = Math.min(segment.length, remaining);
-      const dx = (segment.end.x - segment.start.x) / segment.length, dy = (segment.end.y - segment.start.y) / segment.length;
-      for (let t = 15; t < len - 5; t += 16) {
-        const x = segment.start.x + dx * t, y = segment.start.y + dy * t;
-        g.lineStyle(4, ink, .85); g.lineBetween(x,y,x+dx*5,y+dy*5);
-        g.lineStyle(2, colorOf(segment.color)); g.lineBetween(x,y,x+dx*5,y+dy*5);
+      const guideColor = segment.color === 'mint' ? 0xb6ffdf : colorOf(segment.color);
+      g.save();
+      g.translateCanvas(segment.start.x, segment.start.y);
+      g.rotateCanvas(Math.atan2(segment.end.y - segment.start.y, segment.end.x - segment.start.x));
+      for (let x = 22; x + 8 < len; x += 26) {
+        g.fillStyle(ink);
+        g.fillRoundedRect(x - 8, -outerWidth / 2, 16, outerWidth, outerWidth / 2);
+        g.fillStyle(guideColor);
+        g.fillRoundedRect(x - 7, -coreWidth / 2, 14, coreWidth, coreWidth / 2);
       }
       if (len > 42) {
-        // Direction survives retuning and reflection even with no moving pulse.
-        const t = Math.min(41,len*.5), x = segment.start.x+dx*t, y = segment.start.y+dy*t;
-        for(const [width,color] of [[4,ink],[2.2,colorOf(segment.color)]]) {
-          g.lineStyle(width,color);
-          for(const side of [-1,1]) g.lineBetween(x+dx*4,y+dy*4,x-dx*4-side*dy*4,y-dy*4+side*dx*4);
+        // Seat the direction arrow in the gap between the first two dashes.
+        for (const [width, color] of [[4, ink], [2.2, guideColor]]) {
+          g.lineStyle(width, color);
+          g.lineBetween(31, -4, 39, 0);
+          g.lineBetween(39, 0, 31, 4);
         }
       }
+      g.restore();
       remaining -= len;
       if (remaining <= 0) break;
     }
@@ -765,6 +663,11 @@ export function createPrismArena(parent, level, callbacks, policy, simulation) {
     const size = surface();
     if (game.scale.width !== size.width || game.scale.height !== size.height) game.scale.resize(size.width, size.height);
     scene.cameras.main.setViewport(0, 0, size.width, size.height).setOrigin(0, 0).setZoom(size.width / 420);
+    const unitsPerPixel = 420 / (parent.clientWidth || 420);
+    if (scene.guideUnitsPerPixel !== unitsPerPixel) {
+      scene.guideUnitsPerPixel = unitsPerPixel;
+      if (scene.guide) scene.drawGuide();
+    }
     scene.requestRender();
   };
   scene.resizeSurface = resizeSurface;
@@ -782,11 +685,13 @@ export function createPrismArena(parent, level, callbacks, policy, simulation) {
   return { game, get scene() { return scene; }, changeLevel(level, callbacks, policy, simulation) {
     // Keep the canvas and its GPU context through a campaign. The stage lives
     // in the new level's layout, while simulation, input and art start fresh.
+    const changedRegion = scene.simulation.level.zone !== level.zone;
     game.scene.stop('prism-arena');
     game.scene.remove('prism-arena');
-    for (const key of ['prism-radiance', 'twilight', 'bud', 'bloom', 'prism-terrace', 'prism-sky']) {
+    for (const key of ['prism-radiance', 'garden-terrain']) {
       if (game.textures.exists(key)) game.textures.remove(key);
     }
+    if (changedRegion && game.textures.exists('garden-plate')) game.textures.remove('garden-plate');
     scene = new PrismScene(level, callbacks, policy, simulation);
     scene.resizeSurface = resizeSurface;
     game.scene.add('prism-arena', scene, true);

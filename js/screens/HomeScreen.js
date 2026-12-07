@@ -16,7 +16,6 @@ import { getOrSeedQuests, countCompleted as questsCompleted } from '../services/
 import { DAILY_REWARD } from '../services/ProgressionService.js';
 import { modePreview } from '../renderers/modePreview.js';
 import { arenaWorld } from '../renderers/arenaWorld.js';
-import { modeArtwork } from '../renderers/modeArtwork.js';
 import { icon } from '../renderers/icons.js';
 import { prismProgress, prismResumeIndex } from '../services/PrismProgress.js';
 import { prismIsland } from '../renderers/prismIsland.js';
@@ -99,30 +98,13 @@ function getGreeting() {
 
 /* ═══════ Hero card ═══════ */
 const MODE_DESC_KEYS = {
-  klassik: 'mode_klassik_desc', beginner: 'mode_beginner_desc',
+  klassik: 'mode_klassik_desc', beginner: 'mode_beginner_desc', mix: 'mode_mix_desc',
   expert: 'mode_expert_desc', ultra: 'mode_ultra_desc',
   mathe: 'mode_mathe_desc', worte: 'mode_worte_desc', memo: 'mode_memo_desc',
   sequenz: 'mode_sequenz_desc',
   stroop: 'mode_stroop_desc', fokus: 'mode_fokus_desc', chaos: 'mode_chaos_desc',
   hauptstaedte: 'mode_hauptstaedte_desc', algebra: 'mode_algebra_desc',
   wissen: 'mode_wissen_desc'
-};
-
-const MODE_AURA = {
-  klassik:  'rgba(255,71,87,0.25)',
-  beginner: 'rgba(55,66,250,0.25)',
-  expert:   'rgba(83,82,237,0.25)',
-  ultra:    'rgba(123,104,238,0.25)',
-  mathe:    'rgba(255,179,71,0.28)',
-  worte:    'rgba(46,213,115,0.25)',
-  memo:     'rgba(56,189,248,0.25)',
-  sequenz:  'rgba(167,139,250,0.25)',
-  stroop:   'rgba(239,68,68,0.28)',
-  fokus:    'rgba(139,92,246,0.25)',
-  chaos:    'rgba(249,115,22,0.28)',
-  hauptstaedte: 'rgba(56,189,248,0.25)',
-  algebra:  'rgba(251,191,36,0.25)',
-  wissen:   'rgba(251,191,36,0.22)',
 };
 
 const MODE_SKILL_KEYS = {
@@ -142,7 +124,7 @@ function getModeSVG(mode, defer = false) {
 }
 
 const MODE_GROUPS = [
-  { key: 'section_sort', modes: ['klassik', 'beginner', 'expert'] },
+  { key: 'section_sort', modes: ['klassik', 'beginner', 'mix', 'expert'] },
   { key: 'section_brain', modes: ['mathe', 'wissen'] },
   { key: 'section_merken', modes: ['memo', 'sequenz'] },
   { key: 'section_reflex', modes: ['stroop', 'fokus', 'chaos'] },
@@ -158,7 +140,7 @@ export function openModePicker(onCancel) {
     <h3 id="picker-${group.key}">${t(group.key)} <span>${String(group.modes.length).padStart(2,'0')}</span></h3><div class="mode-picker-grid">${group.modes.map(mode => {
       const unlocked = app.save.isModeUnlocked(mode);
       return `<button type="button" class="mode-choice${unlocked ? '' : ' mode-choice--locked'}" data-mode-choice="${mode}" aria-pressed="${mode === selected}">
-        <span class="catalog-cover" data-family="${arenaWorld(mode).family}">${modeArtwork(mode)}${getModeSVG(mode)}</span>
+         <span class="catalog-cover">${getModeSVG(mode)}</span>
         <span class="mode-choice-name">${t(`mode_${mode}`)}</span>
         <span class="mode-choice-task">${t(`task_${mode}`)}</span>
         <span class="mode-choice-meta">${unlocked ? t(`world_${arenaWorld(mode).id}`) : `${icon('lock')}${t('mode_locked', { n: getUnlockLevel(mode) })}`}</span>
@@ -191,7 +173,6 @@ export function openModePicker(onCancel) {
       choice = mode;
       carouselIdx = CONFIG.MODE_ORDER.indexOf(mode);
       positionSlides();
-      updateBackdropAura();
       updateHeroStats();
       updatePlayTypeSelector();
       if (onCancel) history.replaceState(detailState, '', location.href);
@@ -218,13 +199,12 @@ function buildSlide(mode) {
     const pb = save.getPB(mode);
     const lv = save.getModeLevel ? save.getModeLevel(mode) : 0;
     const lvName = save.getModeLevelName ? save.getModeLevelName(mode, getLanguage()) : '';
-    const aura = MODE_AURA[mode] || 'rgba(124,58,237,0.5)';
     const lvProgress = save.getModeLevelProgress ? save.getModeLevelProgress(mode) : 0;
     const lvPct = Math.round(Math.min(1, Math.max(0, lvProgress)) * 100);
     const modeName = t(`mode_${mode}`);
     slide.innerHTML = `
       <span class="hero-slide-kicker">${t(`world_${arenaWorld(mode).id}`)}</span>
-      <div class="hero-slide-visual" style="--slide-aura:${aura}">${getModeSVG(mode, true)}</div>
+      <div class="hero-slide-visual">${getModeSVG(mode, true)}</div>
       <span class="hero-slide-name">${modeName}</span>
       <span class="hero-slide-desc">${t(MODE_DESC_KEYS[mode] || 'mode_klassik_desc')}</span>
       <div class="hero-slide-personal">
@@ -266,17 +246,15 @@ function renderCarousel() {
   if (!slider) return;
 
   const modes = CONFIG.MODE_ORDER;
-  const total = modes.length;
 
   // Rebuild slides
   slider.innerHTML = '';
-  modes.forEach((mode, i) => {
+  modes.forEach(mode => {
     const slide = buildSlide(mode);
     slider.appendChild(slide);
   });
 
   positionSlides();
-  updateBackdropAura();
 }
 
 /** Position slides relative to carouselIdx (infinite wrapping) */
@@ -313,7 +291,6 @@ function positionSlides() {
   const world = arenaWorld(currentMode);
   const home = $('#home');
   home.dataset.worldFamily = world.family;
-  home.style.setProperty('--room', `url("${new URL(world.room, document.baseURI).href}")`);
   setText('#modePosition', `${String(carouselIdx + 1).padStart(2, '0')} / ${total}`);
   const currentSlide = slides[carouselIdx];
   const status = $('#heroCarouselStatus');
@@ -365,7 +342,6 @@ function navigateCarousel(direction) {
   const total = CONFIG.MODE_ORDER.length;
   carouselIdx = ((carouselIdx + direction) % total + total) % total;
   positionSlides();
-  updateBackdropAura();
   updateHeroStats();
   updatePlayTypeSelector();
   setTimeout(() => {
@@ -373,16 +349,6 @@ function navigateCarousel(direction) {
     carouselAnimating = false;
   }, 360);
   checkOnboardingHints();
-}
-
-/** Update backdrop aura color for current mode */
-function updateBackdropAura() {
-  const currentMode = CONFIG.MODE_ORDER[carouselIdx];
-  const heroBackdrop = $('#heroBackdrop');
-  if (heroBackdrop) {
-    const aura = MODE_AURA[currentMode] || 'rgba(124,58,237,0.35)';
-    heroBackdrop.style.setProperty('--hero-aura', aura);
-  }
 }
 
 /** Init carousel event listeners (called once) */
@@ -470,38 +436,27 @@ export function updateModeSelector() {
 /* ═══════ Play type selector ═══════ */
 export function updatePlayTypeSelector() {
   const { save } = app;
-  const isSequenz = app.selectedMode === 'sequenz';
+  const requiredType = { sequenz: 'endless', mix: 'blitz' }[app.selectedMode];
   const competitionUnlocked = save.isCompetitionUnlocked();
   const completedStages = Math.min(save.data.competitionLevel || 0, CONFIG.COMPETITION_LEVELS);
   const competitionStars = (save.data.competitionStars || [])
     .slice(0, CONFIG.COMPETITION_LEVELS)
     .reduce((sum, stars) => sum + (stars || 0), 0);
   setText('#compBadge', `${completedStages}/${CONFIG.COMPETITION_LEVELS} ★${competitionStars}`);
-  /* Sequenz forces endless — auto-select and disable others */
-  if (isSequenz && app.selectedPlayType !== 'endless') {
-    app.selectedPlayType = 'endless';
-  }
+  if (requiredType) app.selectedPlayType = requiredType;
   if (!competitionUnlocked && app.selectedPlayType === 'competition') {
     app.selectedPlayType = 'blitz';
   }
   $$('.play-type-btn').forEach(btn => {
     const play = btn.dataset.play;
-    const shouldHide = (isSequenz && play !== 'endless') || (play === 'competition' && !competitionUnlocked);
+    const unsupported = Boolean(requiredType && play !== requiredType);
+    const shouldHide = unsupported || (play === 'competition' && !competitionUnlocked);
     btn.hidden = shouldHide;
     btn.setAttribute('aria-hidden', shouldHide ? 'true' : 'false');
     btn.classList.toggle('selected', play === app.selectedPlayType);
     btn.setAttribute('aria-pressed', String(play === app.selectedPlayType));
-    if (play === 'competition') {
-      btn.classList.toggle('locked', !competitionUnlocked);
-    }
-    /* Sequenz: grey out non-endless play types */
-    if (isSequenz && play !== 'endless') {
-      btn.classList.add('locked');
-      btn.title = t('sequenz_endless_only');
-    } else if (!isSequenz && play !== 'competition') {
-      btn.classList.remove('locked');
-      btn.title = '';
-    }
+    btn.classList.toggle('locked', shouldHide);
+    btn.title = unsupported ? t(app.selectedMode === 'mix' ? 'mix_blitz_only' : 'sequenz_endless_only') : '';
     /* Blitz warning removed — was inconsistent */
     btn.classList.remove('blitz-warn');
   });
@@ -637,7 +592,7 @@ function updateDailyCard() {
       title.before(topic);
     }
     const daily = app.game.constructor.dailyConfig();
-    dailyCard.style.setProperty('--daily-room', `url("${new URL(arenaWorld(daily.mode).room, document.baseURI).href}")`);
+    dailyCard.dataset.catalogFamily = arenaWorld(daily.mode).family;
     topic.textContent = `${t(`mode_${daily.mode}`)} · ${t(`play_${daily.playType}`)}`;
     for (const el of [dailyBtn, dailyReward]) el?.removeAttribute('data-i18n');
     if (dailyBtn) dailyBtn.disabled = hasDailyPlayed;

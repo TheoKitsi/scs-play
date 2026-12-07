@@ -298,7 +298,7 @@ try {
           await page.waitForTimeout(100);
           await page.touchscreen.tap(point.x, point.y);
           await page.waitForFunction(correct => __SCS_QA__.gameState().correct > correct, state.correct);
-          assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().effects), 0, 'The cached material reference uses its local SVG contact, not repeated full-texture engine passes');
+          assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().effects), 0, 'A sorting hit uses the local SVG contact');
           assert.deepEqual(await rectangles(), before);
           await page.locator('#btnPause').click(); await idle(page);
           assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().loopRunning), false);
@@ -310,14 +310,22 @@ try {
 
       // Explicit unavailable-art fixture: original ray/input semantics remain
       // playable even if a browser cannot decode the local textures.
-      const context = await contextFor(browser);
+      const context = await contextFor(browser, undefined, { forceCanvas: true });
       try {
         const page = await context.newPage();
         const errors = []; page.on('pageerror', e => errors.push(e.message));
-        await page.route('**/img/materials/*.webp', route => route.fulfill({ contentType: 'image/webp', body: Buffer.from('undecodable-art-fixture') }));
+        const attempted = new Set();
+        await page.route('**/img/materials/*.webp', route => {
+          attempted.add(new URL(route.request().url()).pathname);
+          return route.fulfill({ contentType: 'image/webp', body: Buffer.from('undecodable-art-fixture') });
+        });
         await guest(page); await page.locator('#btnPrism').click(); await page.locator('#pwContinue').click(); await ready(page);
+        for (const file of [MATERIAL_ASSETS.gardens[0], MATERIAL_ASSETS.crystals]) {
+          assert.ok([...attempted].some(path => path.endsWith(`/${file}`)), `Live garden requested ${file}`);
+        }
+        assert.equal(await page.locator('#pwArena[data-studio-renderer]').count(), 0);
         await win(page); assert.deepEqual(errors, []);
-        console.log(`PASS ${name}: undecodable-art fixture remains playable`);
+        console.log(`PASS ${name}: Canvas-only garden wins with both landscape and crystal textures unavailable`);
       } finally { await context.close(); }
       const canvasContext = await contextFor(browser, undefined, { forceCanvas: true, theme: 'ocean' });
       try {
@@ -329,9 +337,25 @@ try {
         await page.waitForFunction(() => __SCS_QA__.arcadeRendererState()?.ready && __SCS_QA__.arcadeRendererState().targets === 4 && __SCS_QA__.arcadeRendererState().renderedFrames > 0);
         assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().backend), 'canvas');
         assert.equal(await page.evaluate(() => __SCS_QA__.arcadeRendererState().material), true);
-        const pixel = await page.locator('.arcade-engine-layer canvas').evaluate(c => [...c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height * .68), 1, 1).data]);
+        const field = await page.locator('.arcade-engine-layer').screenshot({ scale: 'css', style: '#game > :not(.arcade-engine-layer) { opacity:0!important }' });
+        const { pixel, matteEdges } = await page.evaluate(async png => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${png}`;
+          await image.decode();
+          const c = document.createElement('canvas');
+          c.width = image.width; c.height = image.height;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(image, 0, 0);
+          const pixel = [...ctx.getImageData(Math.floor(c.width / 2), Math.floor(c.height * .68), 1, 1).data];
+          const matteEdges = [[0, 0], [1, 0], [0, 1], [1, 1]].every(([x, y]) => {
+            const sample = inset => ctx.getImageData(x ? c.width - 1 - inset : inset, y ? c.height - 1 - inset : inset, 1, 1).data;
+            const edge = sample(0), inner = sample(18);
+            return edge[3] === 255 && edge.every((value, i) => Math.abs(value - inner[i]) < 4);
+          });
+          return { pixel, matteEdges };
+        }, field.toString('base64'));
         assert.ok(pixel[2] > pixel[0] + 5 && Math.max(...pixel.slice(0, 3)) < 120, `Canvas fallback keeps the ocean tint: ${pixel}`);
-        assert.equal(pixel[3], 255, 'The room must not show through the play surface in Canvas fallback');
+        assert.ok(matteEdges, 'All four viewport corners sample the matte face, including on Canvas');
         assert.deepEqual(errors, []);
         console.log(`PASS ${name}: Canvas-only ocean tint/pixel fixture`);
       } finally { await canvasContext.close(); }

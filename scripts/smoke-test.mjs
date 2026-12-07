@@ -1,6 +1,6 @@
 /**
  * SCS Play — Playwright Smoke Test
- * Validates critical user flows: boot → guest login → home → game → results → screens.
+ * Validates critical user flows: game selection, quick rounds, garden link, arcade catalog and results.
  * Collects console errors and reports pass/fail.
  * Run: node scripts/smoke-test.mjs
  */
@@ -32,7 +32,7 @@ function assert(condition, label) {
 
 async function run() {
   console.log('SCS Play Smoke Test\n');
-  const staticServer = EXTERNAL_BASE ? null : await startStaticServer({ root: 'docs', port: 0 });
+  const staticServer = EXTERNAL_BASE ? null : await startStaticServer({ root: process.env.SCS_TEST_ROOT || 'docs', port: 0 });
   const BASE = EXTERNAL_BASE || staticServer.baseUrl;
   console.log(`Target: ${BASE}`);
   const browser = await chromium.launch({ headless: true });
@@ -94,11 +94,42 @@ async function run() {
   // ─── 1) Boot Screen ───
   console.log('\n1. Boot Screen');
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(2000);
-  assert(await visible('#pwArena canvas'), 'First puzzle opens directly');
+  assert(await visible('#hub.active [data-action=play][aria-current=page]'), 'Default URL opens the Play tab');
+  assert(!await page.locator('#pwArena canvas').count(), 'The cold hub does not start a garden puzzle');
+  const selection = page.getByRole('region', {name:/^(Spielauswahl|Choose a game)$/});
+  const actions = await selection.getByRole('button').evaluateAll(nodes => nodes.map(el => el.dataset.action));
+  assert(actions.join(',') === 'klassik,beginner,mix,garden', 'Fresh game selection offers all four games');
+  for (const mode of ['klassik', 'beginner', 'mix']) {
+    await page.evaluate(() => {
+      const overlay = document.querySelector('#countdownOverlay');
+      window.quickCountdownShown = overlay.classList.contains('active');
+      window.quickCountdownObserver = new MutationObserver(records => {
+        if (overlay.classList.contains('active') || records.some(r => r.oldValue?.split(/\s+/).includes('active'))) {
+          window.quickCountdownShown = true;
+        }
+      });
+      window.quickCountdownObserver.observe(overlay, { attributes: true, attributeOldValue: true, attributeFilter: ['class'] });
+    });
+    await selection.locator(`.hub-game-choice[data-action="${mode}"]`).tap();
+    await page.waitForFunction(mode => {
+      const state = window.__SCS_QA__?.gameState();
+      return state?.mode === mode && state.playType === 'blitz' && state.running && state.stimulusId != null;
+    }, mode, { timeout: 15000 });
+    assert(await page.evaluate(() => {
+      window.quickCountdownObserver.disconnect();
+      return !window.quickCountdownShown;
+    }), `${mode}: quick Blitz reaches a live task without showing a countdown`);
+    const first = await page.evaluate(() => __SCS_QA__.gameState());
+    assert(first.stimulusId === 1 && first.total === 0 && first.score === 0, `${mode}: game selection leaves the first task unanswered`);
+    await page.locator('#btnPause').tap();
+    await page.locator('#btnPauseQuit').tap();
+    await page.locator('#hub.active').waitFor();
+  }
 
-  // ─── 2) Guest Login → Home ───
-  console.log('\n2. Garden → Arcade menu');
+  // ─── 2) Garden deep link → Arcade menu ───
+  console.log('\n2. Garden link → Arcade menu');
+  await page.goto(new URL('?view=garden', BASE).href, { waitUntil: 'networkidle' });
+  assert(await visible('#prism.active #pwArena canvas'), 'Garden link opens the first puzzle directly');
   await clickSel('#pwMenu', 1500);
   await page.locator('#hub [data-action=catalog]').click();
   await page.locator('#modePicker [data-mode-choice=klassik]').click();

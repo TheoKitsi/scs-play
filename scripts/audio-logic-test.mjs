@@ -52,10 +52,17 @@ assert.equal(mapping._musicFamily, 'think', 'Text-heavy modes must use the restr
 assert.equal(mapping._musicMode, 'classic', 'Think modes retain their focused harmonic base');
 mapping.setMusicMode('blitz', { modeId: 'memo' });
 assert.equal(mapping._musicFamily, 'memory', 'Memo must use the memory family');
-assert.equal(mapping._getMusicArrangement().repeatMotif, true, 'Memory arrangements must preserve recognizable motifs');
+assert.equal(mapping._musicMode, 'endless', 'Use the sparse repeating motif for memory play');
+mapping.setArenaPhase('watch');
+assert.equal(mapping._musicFileVolume, 0, 'Watch cues have the sound field to themselves');
 mapping.setMusicMode('blitz', { modeId: 'stroop' });
 assert.equal(mapping._musicFamily, 'reflex', 'Stroop must use the reflex family');
-assert.equal(mapping._getMusicArrangement().hatEvery, 4, 'Low reflex intensity starts with a controlled pulse');
+assert.equal(mapping._hasFlowPulse(), false, 'No additional percussion during the first task');
+mapping.setArenaPhase('flow');
+assert.equal(mapping._hasFlowPulse(), true, 'Add a pulse on flow without delaying input');
+mapping.setMusicMode('garden');
+assert.equal(mapping._musicMode, 'garden');
+assert.equal(mapping._hasFlowPulse(), false, 'A restored garden never inherits arcade percussion');
 
 const intensity = new AudioManager();
 intensity.setMusicMode('blitz', { modeId: 'mathe' });

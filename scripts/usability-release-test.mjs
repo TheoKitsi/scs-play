@@ -6,6 +6,8 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
+import { publicModes } from './lib/arcade-modes.mjs';
+import { MATERIAL_ASSETS } from '../js/engine/materialAssets.js';
 
 const server = process.env.SCS_BASE ? null : await startStaticServer({ root: 'docs', port: 0 });
 const base = process.env.SCS_BASE || server.baseUrl;
@@ -35,7 +37,8 @@ async function noClippedText(page, selector, label) {
         let scrollableY = false;
         for (let parent = el; parent && parent !== document.body; parent = parent.parentElement) {
           const css = getComputedStyle(parent), box = parent.getBoundingClientRect();
-          if (/auto|scroll/.test(css.overflowY) && parent.scrollHeight > parent.clientHeight + 1) scrollableY = true;
+          if ((/auto|scroll/.test(css.overflowY) || parent.querySelector(':scope > .page-controls button')) &&
+              parent.scrollHeight > parent.clientHeight + 1) scrollableY = true;
           const x = /hidden|clip/.test(css.overflowX) && (rect.left < box.left - 2 || rect.right > box.right + 2);
           const y = !scrollableY && /hidden|clip/.test(css.overflowY) && (rect.top < box.top - 2 || rect.bottom > box.bottom + 2);
           if (x || y) { clipped.push({ text: node.textContent.trim(), by: parent.id || parent.className, axis: x ? 'x' : 'y' }); break; }
@@ -90,8 +93,10 @@ try {
           await shot('home');
           await page.locator('#btnAllModes').click();
           await noClippedText(page, '#modePicker', `${label}/catalog`);
-          assert.equal(await page.locator('.mode-choice .mode-material img').count(), 10);
-          assert.equal(new Set(await page.locator('.mode-choice .mode-material img').evaluateAll(nodes => nodes.map(n => n.getAttribute('src')))).size, 10, 'Every catalog preview shares its own actual stage material');
+          const previews = await page.locator('.mode-choice .mode-material img').evaluateAll(images =>
+            images.map(img => [img.closest('[data-mode-choice]').dataset.modeChoice, img.getAttribute('src')]));
+          assert.deepEqual(previews.sort(), publicModes.map(mode =>
+            [mode, MATERIAL_ASSETS.decks[mode === 'mix' ? 'beginner' : mode]]).sort(), 'Every public mode previews its actual stage material');
           assert.equal(await page.locator('.mode-choice .mode-material').evaluateAll(nodes => nodes.every(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0)), true, 'The real-material illustrations retain visible layout space');
           await page.locator('[data-mode-choice="wissen"]').click();
           await page.waitForTimeout(400);

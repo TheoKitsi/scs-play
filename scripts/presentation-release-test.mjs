@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
+import { publicModes } from './lib/arcade-modes.mjs';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -8,7 +9,6 @@ const externalBase = process.env.SCS_BASE || '';
 const server = externalBase ? null : await startStaticServer({ root: 'docs', port: 0 });
 const base = externalBase || server.baseUrl;
 const browser = await chromium.launch({ headless: true });
-const modes = ['klassik', 'beginner', 'expert', 'mathe', 'wissen', 'memo', 'sequenz', 'stroop', 'fokus', 'chaos'];
 
 async function startGame(page, mode) {
   await page.evaluate(mode => {
@@ -66,7 +66,8 @@ async function review(viewport) {
     assert.ok(home.reachable && home.sheetFits && home.hintVisible && home.hintFont >= 12, `${label}: readable, reachable home`);
 
     await page.locator('#btnAllModes').click();
-    assert.equal(await page.locator('[data-mode-choice]').count(), 10, `${label}: complete catalog`);
+    const choices = await page.locator('[data-mode-choice]').evaluateAll(nodes => nodes.map(node => node.dataset.modeChoice));
+    assert.deepEqual(choices.sort(), [...publicModes].sort(), `${label}: complete catalog without duplicates`);
     assert.equal(await page.evaluate(() => document.querySelector('#appMain').inert), true, `${label}: modal isolates background`);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => document.activeElement.id === 'btnAllModes');
@@ -93,6 +94,12 @@ async function review(viewport) {
     await page.locator('#home.active').waitFor();
     assert.equal(await page.locator('.hero-slide[data-pos="current"]').getAttribute('data-mode'), 'klassik');
     assert.deepEqual(await page.evaluate(() => __SCS_QA__.progressionState()), beforeTrial, 'Practice restart never promotes a locked trial to a scored run');
+    await page.locator('.play-type-btn[data-play=classic]').click();
+    await page.locator('#btnAllModes').click();
+    await page.locator('[data-mode-choice="mix"]').click();
+    assert.ok(await page.locator('#btnPlay').isEnabled(), `${label}: Mix is unlocked for a fresh guest`);
+    assert.deepEqual(await page.locator('.play-type-btn:visible').evaluateAll(nodes =>
+      nodes.map(node => [node.dataset.play, node.getAttribute('aria-pressed')])), [['blitz', 'true']], `${label}: Mix offers only Blitz`);
     await page.locator('#btnAllModes').click();
     await page.locator('[data-mode-choice="beginner"]').click();
     assert.equal(await page.locator('#btnPlay').isEnabled(), true);
@@ -148,8 +155,8 @@ async function review(viewport) {
     await page.waitForFunction(() => !document.body.hasAttribute('data-reduced-motion'));
     await page.locator('#settings .btn-back-bottom').click();
 
-    const worldPaths = new Set();
-    for (const mode of modes) {
+    const instrumentSymbols = new Set();
+    for (const mode of publicModes) {
       await startGame(page, mode);
       const layout = await page.evaluate(() => {
         const rect = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
@@ -166,7 +173,7 @@ async function review(viewport) {
           uniqueIds: new Set(ids).size === ids.length,
           ambientDots: document.querySelectorAll('#game .ambient-particle').length,
           world: document.querySelector('#resonanceStage').dataset.world,
-          worldPath: document.querySelector('#resonanceStage .arena-blueprint path')?.getAttribute('d'),
+          symbol: document.querySelector('#game .hud .instrument-mark path')?.getAttribute('d'),
           noHint: !document.querySelector('#resonanceStage').dataset.confirmedDirection && !document.querySelector('#game').dataset.resonanceTarget,
           localPaints: [...document.querySelectorAll('#game .material-shape')].every(svg => ['fill', 'stroke'].every(attribute => {
             const ref = svg.querySelector('[data-shape-light]')?.getAttribute(attribute)?.match(/^url\(#(.+)\)$/)?.[1];
@@ -179,8 +186,8 @@ async function review(viewport) {
       assert.equal(layout.targetCount, mode === 'expert' ? 8 : 4);
       assert.equal(layout.ambientDots, 0, `${label}: studio lights replace, not stack on, floating dots`);
       assert.equal(layout.world, mode);
-      assert.ok(layout.worldPath);
-      worldPaths.add(layout.worldPath);
+      assert.ok(layout.symbol);
+      instrumentSymbols.add(layout.symbol);
 
       if (mode === 'klassik') {
         const depth = await page.evaluate(async () => {
@@ -251,12 +258,12 @@ async function review(viewport) {
         await page.waitForFunction(mode => mode === 'sequenz' || globalThis.__SCS_QA__.gameState().stimulusId != null, mode);
         await page.screenshot({ path: resolve(out, `${mode}.png`), animations: 'disabled' });
       }
-      if (mode !== modes.at(-1)) {
+      if (mode !== publicModes.at(-1)) {
         await page.evaluate(() => document.querySelector('#btnPauseQuit').click());
         await page.locator('#home.active').waitFor();
       }
     }
-    assert.equal(worldPaths.size, 10, `${label}: all ten modes have distinct architecture`);
+    assert.equal(instrumentSymbols.size, publicModes.length, `${label}: each public mode has its own instrument symbol`);
     await page.evaluate(() => { globalThis.__SCS_QA__.setContinued(true); globalThis.__SCS_QA__.forceGameOver(); });
     await page.locator('#results.active').waitFor();
     await page.waitForTimeout(1400);
@@ -295,7 +302,7 @@ async function review(viewport) {
     assert.ok(['#FF6348', '#A55EEA', '#A4B0BE', '#18DCFF'].includes(reduced.color), `${label}: colorblind material palette`);
     await page.evaluate(() => document.querySelector('#btnPauseQuit').click());
     assert.deepEqual(errors, [], `${label}: runtime errors`);
-    console.log(`PASS ${label}: catalog, themes, forms, motion, 10 worlds, persisted/native depth with fixed targets, feedback, results, English/colorblind/low tier`);
+    console.log(`PASS ${label}: catalog, themes, forms, motion, all ${publicModes.length} modes, persisted/native depth with fixed targets, feedback, results, English/colorblind/low tier`);
   } finally {
     await context.close();
   }

@@ -5,6 +5,7 @@ import { getLanguage, t } from '../../i18n.js';
 const guides = {
   klassik: ['Finde dieselbe Farbe.', 'Match the color.', 'Farben zugeordnet', 'Colors matched'],
   beginner: ['Finde denselben Umriss.', 'Match the outline.', 'Umrisse erkannt', 'Outlines matched'],
+  mix: ['Erst Farbe, dann Form.', 'First color, then shape.', 'Nach Regel zugeordnet', 'Matched by rule'],
   expert: ['Finde die Form im Ring.', 'Match the shape on the ring.', 'Formen auf dem Ring gefunden', 'Shapes found on the ring'],
   mathe: ['Wähle das Ergebnis.', 'Pick the result.', 'Rechnungen gelöst', 'Equations solved'],
   wissen: ['Wähle die Antwort.', 'Pick the answer.', 'Fragen richtig beantwortet', 'Questions answered correctly'],

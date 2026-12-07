@@ -2,7 +2,7 @@
   "name": "scs-play",
   "version": "2.0.0",
   "type": "module",
-  "description": "SCS Play - Prism Worlds light puzzles and ten engine-backed arcade modes",
+  "description": "SCS Play — fast color and shape sorting, arcade challenges and the Prism Worlds puzzle garden",
   "private": true,
   "scripts": {
     "build": "node scripts/build-cap.mjs",
@@ -47,7 +47,7 @@
     "prism-release-test": "node scripts/prism-release-test.mjs",
     "garden-opening-test": "node scripts/garden-opening-test.mjs",
     "entry-accessibility-test": "node scripts/entry-accessibility-test.mjs",
-    "play-hub-test": "node scripts/play-hub-test.mjs",
+    "play-hub-test": "node scripts/play-hub-test.mjs && node scripts/page-navigation-test.mjs",
     "arcade-engine-release-test": "node scripts/arcade-engine-release-test.mjs",
     "arcade-controls-test": "node scripts/arcade-input-test.mjs && node scripts/memory-accessibility-test.mjs",
     "material-reference-test": "node scripts/material-reference-test.mjs",

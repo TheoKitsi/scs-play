@@ -4,7 +4,7 @@
    ═══════════════════════════════════════ */
 import { CONFIG }              from '../config.js';
 import { t, setLanguage }      from '../i18n.js';
-import { $, $$, setText, localise, showScreen } from '../helpers/dom.js';
+import { $, setText, localise, showScreen } from '../helpers/dom.js';
 import { applyTheme } from '../services/ThemeService.js';
 import { EngagementTracker }   from '../helpers/engagementTracker.js';
 import app                     from '../appState.js';
@@ -21,6 +21,7 @@ export function applyLoadedSave() {
   app.selectedMode = save.getSetting('gameMode') || 'klassik';
   app.selectedPlayType = save.getSetting('playType') || 'blitz';
   if (!CONFIG.MODE_ORDER.includes(app.selectedMode) || !save.isModeUnlocked(app.selectedMode)) app.selectedMode = 'klassik';
+  if (app.selectedMode === 'mix') app.selectedPlayType = 'blitz';
 
   const langSetting = save.getSetting('language') || 'auto';
   if (langSetting === 'auto') {
@@ -36,13 +37,10 @@ export function applyLoadedSave() {
   app.engagement = new EngagementTracker(save);
 }
 
-export async function boot(showHome, showAuth, showGarden) {
+export async function boot(openEntry, showAuth) {
   const { save, auth } = app;
 
   showScreen('boot', app);
-  $$('[data-brand-scene]').forEach(el => {
-    el.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="50 50 412 412"><use href="img/icon-512.svg#brand-mark"/></svg>';
-  });
   const progressFill = $('#bootProgressFill');
   const setProgress = (pct) => { if (progressFill) progressFill.style.width = pct + '%'; };
 
@@ -79,10 +77,8 @@ export async function boot(showHome, showAuth, showGarden) {
   setText('#bootStatus', t('boot_ready'));
 
   /* Ready means ready: no decorative minimum wait before the next screen. */
-  if (!arcadeEntry && (auth.user || !auth.fbReady)) {
-    await showGarden();
-  } else if (auth.user) {
-    showHome();
+  if (auth.user || (!arcadeEntry && !auth.fbReady)) {
+    await openEntry();
   } else {
     showAuth();
   }

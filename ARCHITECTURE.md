@@ -3,7 +3,7 @@
 ## Stack
 
 - Vanilla JavaScript ES modules.
-- Phaser 4.2.1, shared and lazy-loaded for Prism Worlds and all ten hybrid-rendered arcade modes. Arcade rules remain in the original `GameEngine`.
+- Phaser 4.2.1, shared and lazy-loaded for Prism Worlds and the hybrid-rendered arcade modes. Arcade rules remain in `GameEngine`.
 - CSS partials imported by `css/style.css`.
 - Playwright for browser QA.
 - esbuild for production bundling.
@@ -25,7 +25,11 @@ Prism uses a separate scoped stylesheet (`css/prism.css`) and a lazy engine chun
 
 ### Prism Arcade
 
-`js/engine/ArcadeArena.js` upgrades all ten public arcade modes with one hybrid Phaser stage. `GameScreen.prepareArenaEngine()` resolves the shared lazy dependency before countdown. The renderer receives only target geometry, whitelisted mode architecture, read-only phase/energy and committed feedback; it never receives a question, correct upcoming direction, hidden Memo symbol or Sequence pattern. DOM/SVG task faces retain exact colours, accessible names, keyboard/touch controls and stationary rectangles. `css/arcade-engine.css` skins those faces and hides the redundant fallback stage only after engine boot.
+`js/engine/ArcadeArena.js` serves the eleven public arcade modes with one hybrid Phaser stage. `GameScreen.prepareArenaEngine()` resolves the shared lazy dependency before play. The renderer receives only target geometry, whitelisted mode architecture, read-only phase/energy and committed feedback; it never receives a question, correct upcoming direction, hidden Memo symbol or Sequence pattern. DOM/SVG task faces retain exact colours, accessible names, keyboard/touch controls and stationary rectangles. `css/arcade-engine.css` skins those faces and hides the redundant fallback stage only after engine boot.
+
+Play opens with four equally prominent rows: Color Blitz, Shapes, Color × Shape and Light Garden. The hub dispatches navigation actions; `GameEngine` creates the first arcade stimulus and scores input in the arena.
+
+`mix` (Color × Shape) shares the Shapes deck but has its own mode ID and Blitz records. Its targets stay fixed, and each stimulus's color and shape refer to different targets. The engine selects one active rule per four stimuli; the HUD and accessible name expose that rule. A correct answer animates only an inert copy of the committed piece. It never schedules a spawn or moves a hit target.
 
 The backing allocation is capped at 1024×1536 **pixels**, not separate width/height limits; bounded density and camera zoom preserve CSS-coordinate geometry on larger displays. High/mid use a 60 FPS cap, low 30. **Static live scenes sleep too:** changes wake a render, while necessary Sequence cues sustain their required frames. All ten material decks keep accepted contacts local; the unavailable-art fallback can still sustain at most two short high-tier engine hits. Unchanged target direction sets reuse measured geometry instead of forcing a layout read on each spawn. Sequence's necessary watch outline remains visible regardless of motion policy. Optional depth moves architecture only, at most ±4/3 pixels, with one coalesced pointer frame; resize/release/pause/policy reset it. Pause/results sleep the renderer, real continuation resumes it, and navigation destroys its game, observer, listeners and pending frames. Failed boot/context loss releases the layer so the existing DOM/SVG presentation remains playable; context loss pauses the round first. Stale callbacks after disposal are inert.
 

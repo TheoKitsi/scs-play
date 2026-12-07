@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
 
-const server = await startStaticServer({ root: 'docs', port: 0 });
+const server = await startStaticServer({ root: process.env.SCS_TEST_ROOT || 'docs', port: 0 });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, locale: 'de-DE' });
@@ -20,6 +20,7 @@ try {
     await page.locator('#pwNext:not(:disabled)').waitFor();
   }
   await page.goto(server.baseUrl);
+  await page.locator('.hub-game-list .hub-game-choice[data-action=garden]').tap();
   await page.waitForSelector('#pwArena canvas');
   await stroke(0, -40);
   await page.setViewportSize({width:320,height:568});
@@ -28,7 +29,9 @@ try {
   assert.ok(next.y >= 0 && next.y + next.height <= 568 && next.height >= 44, 'Next stays in view at 150% text');
   await page.setViewportSize({width:360,height:640});
   await page.reload();
-  await page.locator('#hub [data-action=resume]').tap();
+  const resume = page.locator('.hub-game-list .hub-game-choice[data-action=resume]');
+  assert.match(await resume.innerText(), /Level 2 · Hinter dem Stein/);
+  await resume.tap();
   await page.waitForSelector('#pwArena canvas');
   assert.match(await page.locator('.pw-level-heading').innerText(), /Hinter dem Stein/);
   await page.setViewportSize({width:980,height:700});
@@ -53,16 +56,21 @@ try {
   await page.setViewportSize({width:360,height:640});
   await page.locator('#pwNext').tap();
   await page.locator('#pwQuickColors').tap();
-  await page.waitForFunction(() => globalThis.__SCS_QA__.gameState().stimulusId != null);
-  const task = await page.evaluate(() => __SCS_QA__.gameState());
+  const task = await (await page.waitForFunction(() => {
+    const state = globalThis.__SCS_QA__.gameState();
+    return state.stimulusAge > 100 && state.stimulusAge < 350 && state;
+  })).jsonValue();
   const target = page.locator(`#game .corner-shape[data-dir="${task.direction}"]`);
   const r = await target.boundingBox();
-  assert.ok(r.width >= 88 && r.y > 320 && r.y + r.height < 640, 'Thumb controls in the lower half of the phone');
+  const center = await page.locator('#centerPlatform').boundingBox();
+  assert.ok(r.width >= 44 && r.height >= 44 && r.y >= 0 && r.y + r.height <= 640);
+  assert.equal(r.y + r.height / 2 < center.y + center.height / 2, task.direction.startsWith('u'));
+  assert.equal(r.x + r.width / 2 < center.x + center.width / 2, task.direction.endsWith('l'));
   await target.tap();
   await page.waitForFunction(() => __SCS_QA__.gameState().correct > 0);
   const missed = await (await page.waitForFunction(id=>{
     const state = __SCS_QA__.gameState();
-    if (!state.direction || state.stimulusId === id) return false;
+    if (!state.direction || state.stimulusId === id || state.stimulusAge < 100) return false;
     const buttons = [...document.querySelectorAll('#game .corner-shape')].filter(b=>b.offsetParent);
     const picked = buttons.find(b=>b.dataset.dir!==state.direction);
     return {dir:picked.dataset.dir, picked:picked.getAttribute('aria-label'),

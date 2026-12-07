@@ -18,10 +18,10 @@ const originalCount = 18;
 const total = PRISM_LEVELS.length;
 await mkdir(out, { recursive: true });
 
-async function guest(page, url = base) {
+async function guest(page, url) {
   await page.goto(url, { waitUntil: 'networkidle' });
   if (await page.locator('#btnGuest').isVisible()) await page.locator('#btnGuest').click();
-  await page.waitForSelector('#home.active, #prism.active');
+  await page.waitForSelector('#prism.active');
 }
 async function open(page) {
   await page.locator('#btnPrism').click();
@@ -153,7 +153,7 @@ async function checkTurns(page) {
   await level(1); await ready(page);
   await shoot(page, {x: 30, y: 450});
   await page.locator('#pwMenu').click();
-  const card = page.locator('#hub.active .hub-resume');
+  const card = page.locator('#hub.active .hub-game-choice[data-action=resume]');
   assert.match(await card.innerText(), /Hinter dem Stein/);
   await card.click(); await ready(page);
   assert.equal(await page.locator('#pwPulses').innerText(), '2');
@@ -163,7 +163,7 @@ async function checkTurns(page) {
   const fresh = await page.context().newPage();
   try {
     await fresh.goto(base);
-    const freshCard = fresh.locator('#hub.active .hub-resume');
+    const freshCard = fresh.locator('#hub.active .hub-game-choice[data-action=resume]');
     assert.match(await freshCard.innerText(), /Hinter dem Stein/);
     await freshCard.click(); await ready(fresh);
     assert.match(await fresh.locator('#prism h1').innerText(), /Hinter dem Stein/);
@@ -277,7 +277,8 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
     try {
-      await guest(page);
+      await page.goto(base, { waitUntil: 'networkidle' });
+      await page.locator('#hub.active [data-action=garden]').click();
       await ready(page);
       assert.equal(await page.locator('#pwCrystals').innerText(), '0/3');
       const firstArena = await page.locator('#pwArena canvas').boundingBox();
@@ -489,7 +490,7 @@ try {
       if (name === 'webkit' && server) server.setNetworkAvailable(false);
       else await context.setOffline(true);
       await page.reload({ waitUntil: 'load' });
-      await page.locator('#hub .hub-resume[data-action=resume]').click();
+      await page.locator('#hub .hub-game-choice[data-action=resume]').click();
       await ready(page);
       assert.equal(await page.locator('.pw-level-heading h1').innerText(), PRISM_LEVELS[18].name[0], 'The first expansion puzzle opens offline');
       for (const action of PRISM_SOLUTIONS[18]) await shoot(page, action);
@@ -529,7 +530,7 @@ try {
         localStorage.setItem(key, JSON.stringify({...save, prism:{version:1,levels}}));
       }, prior);
       await shared.goto(base);
-      await shared.locator('#hub .hub-resume').click(); await ready(shared);
+      await shared.locator('#hub .hub-game-choice[data-action=resume]').click(); await ready(shared);
       const final = PRISM_LEVELS.at(-1);
       assert.equal(await shared.locator('.pw-level-heading h1').innerText(), final.name[1]);
       for (const action of PRISM_SOLUTIONS.at(-1)) await shootWithPicker(shared, final, action);
@@ -548,8 +549,9 @@ try {
           JSON.stringify({version:1, level:id, color, aim:{x:120, y:140}, moves:[]}));
       }, {history, replays:[PRISM_LEVELS[2], final].map(l => ({id:l.id, color:l.colors[0]}))});
       await shared.goto(base);
-      assert.ok((await shared.locator('#hub .hub-resume').innerText()).includes(PRISM_LEVELS[2].name[1]));
-      await shared.locator('#hub .hub-resume').click(); await ready(shared);
+      const resume = shared.locator('#hub .hub-game-choice[data-action=resume]');
+      assert.ok((await resume.innerText()).includes(PRISM_LEVELS[2].name[1]));
+      await resume.click(); await ready(shared);
       assert.equal(await shared.locator('#prism h1').innerText(), PRISM_LEVELS[2].name[1]);
       await free.close();
       await checkLargeTextAndUndo(browser, name);

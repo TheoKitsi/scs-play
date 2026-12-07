@@ -9,6 +9,7 @@ import { BRAIN_MODES, REFLEX_MODES } from '../game/roundRules.js';
 // ── Mode & Play-Type Constants ──────────────────────────────────
 const ALL_MODES      = ['klassik','beginner','expert','ultra','mathe','worte','memo','sequenz','stroop','fokus','chaos','hauptstaedte','algebra','wissen'];
 const SORT_MODES     = ['klassik','beginner','expert','ultra'];
+const SORT_GAME_MODES = [...SORT_MODES, 'mix']; // Archived achievements retain their original requirements.
 const MEMORY_MODES   = ['memo','sequenz'];
 const ALL_PLAY_TYPES = ['blitz','classic','endless','competition'];
 
@@ -803,7 +804,7 @@ function _seedFromExistingSave(saveData) {
 
   // Total games -> rough distribute (we don't know per-mode, but set totals)
   // We can scan score history per mode
-  for (const mode of ALL_MODES) {
+  for (const mode of [...ALL_MODES, 'mix']) {
     const scores = saveData[`scores_${mode}`] || [];
     a.modeGames[mode] = scores.length;
 
@@ -841,7 +842,7 @@ function _seedFromExistingSave(saveData) {
 
   // Brain/Sort/Reflex counts
   a.brainGames = BRAIN_MODES.reduce((sum, m) => sum + (a.modeGames[m] || 0), 0);
-  a.sortGames  = SORT_MODES.reduce((sum, m) => sum + (a.modeGames[m] || 0), 0);
+  a.sortGames  = SORT_GAME_MODES.reduce((sum, m) => sum + (a.modeGames[m] || 0), 0);
   a.reflexGames = REFLEX_MODES.reduce((sum, m) => sum + (a.modeGames[m] || 0), 0);
   a.memoryGames = MEMORY_MODES.reduce((sum, m) => sum + (a.modeGames[m] || 0), 0);
 }
@@ -924,7 +925,7 @@ export function updateAchStats(gameStats, saveData, sessionGames) {
 
   // ── Brain / Sort / Reflex / Memory counts ──
   if (BRAIN_MODES.includes(mode)) a.brainGames = (a.brainGames || 0) + 1;
-  if (SORT_MODES.includes(mode))  a.sortGames  = (a.sortGames  || 0) + 1;
+  if (SORT_GAME_MODES.includes(mode)) a.sortGames = (a.sortGames || 0) + 1;
   if (REFLEX_MODES.includes(mode)) a.reflexGames = (a.reflexGames || 0) + 1;
   if (MEMORY_MODES.includes(mode)) a.memoryGames = (a.memoryGames || 0) + 1;
 

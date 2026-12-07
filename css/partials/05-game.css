@@ -464,51 +464,6 @@
 
 /* PB proximity — see v7.0 section for full rules */
 
-/* Speed lines — radial during rush - State of the art */
-.speed-lines{
-  position:absolute;inset:0;z-index:3;pointer-events:none;
-  opacity:0;transition:opacity .6s ease;
-  overflow:hidden;
-}
-.speed-lines.active{opacity:1; animation: speedThrob 1.5s ease-in-out infinite alternate;}
-/* The two oversized conic layers only exist while the effect is on; at
-   opacity 0 they kept spinning (and compositing) through every round. */
-.speed-lines:not(.active)::before,
-.speed-lines:not(.active)::after{display:none}
-.speed-lines::before,
-.speed-lines::after{
-  content:'';position:absolute;
-  top:50%;left:50%;width:200%;height:200%;
-  transform:translate(-50%,-50%);
-  background:repeating-conic-gradient(
-    transparent 0deg,
-    transparent 3deg,
-    color-mix(in srgb, var(--accent) 50%, transparent) 3.5deg,
-    transparent 4deg
-  );
-  animation:speedSpin 2s linear infinite;
-  mask-image: radial-gradient(circle at center, transparent 30%, black 100%);
-  -webkit-mask-image: radial-gradient(circle at center, transparent 30%, black 100%);
-}
-.speed-lines::after{
-  animation:speedSpin 3s linear infinite reverse;
-  background:repeating-conic-gradient(
-    transparent 0deg,
-    transparent 5deg,
-    color-mix(in srgb, var(--primary) 40%, transparent) 5.5deg,
-    transparent 6deg
-  );
-}
-
-@keyframes speedThrob{
-  0%{transform: scale(1); opacity: 0.8;}
-  100%{transform: scale(1.05); opacity: 1;}
-}
-@keyframes speedSpin{
-  0%{transform:translate(-50%,-50%) rotate(0deg)}
-  100%{transform:translate(-50%,-50%) rotate(360deg)}
-}
-
 /* Practice label & stop */
 .practice-label{
   position:absolute;top:calc(var(--safe-top) + 85px);left:50%;transform:translateX(-50%);

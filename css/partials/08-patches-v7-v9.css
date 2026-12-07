@@ -154,13 +154,7 @@ button:focus-visible{border-radius:var(--radius-sm)}
   text-align: center; transition: all 0.3s ease;
 }
 .avatar-upload-section:hover { border-color: rgba(124, 58, 237, 0.3); }
-.avatar-upload-locked {
-  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
-  color: var(--text-muted); font-size: 0.75rem; font-weight: 500;
-  flex-wrap: wrap;
-}
-.avatar-upload-locked span:first-child { font-size: 1.8rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
-.avatar-upload-unlocked {
+.avatar-upload-controls {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
 .avatar-upload-btn {

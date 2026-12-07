@@ -41,7 +41,7 @@ async function loadTrack(page, track) {
 }
 
 async function run() {
-  const server = EXTERNAL_BASE ? null : await startStaticServer({ root: 'docs', port: 0 });
+  const server = EXTERNAL_BASE ? null : await startStaticServer({ root: process.env.SCS_TEST_ROOT || 'docs', port: 0 });
   let browser;
   try {
     const base = EXTERNAL_BASE || server.baseUrl + '/';
@@ -162,10 +162,9 @@ async function run() {
     const art = await page.evaluate(async files => Promise.all(files.map(async src => {
       const image = new Image(); image.src = src; await image.decode();
       return { src, width: image.naturalWidth, height: image.naturalHeight };
-    })), [...MATERIAL_FILES,...['harbour','valley','moonhall','sunhall','optics','archive','calculus','hub-astrolabe','hub-refraction'].map(name=>`img/scenery/${name}.webp`)]);
-    assert.equal(art.length, 27);
+    })), [...MATERIAL_FILES,...['archive','calculus','optics','seed'].map(name=>`img/scenery/${name}.webp`)]);
     assert.ok(art.every(image => image.width > 0 && image.height > 0), 'All original materials and restoration atlases decode offline before their first use');
-    console.log('PASS all 27 material, environment and cover assets decoded offline');
+    console.log(`PASS all ${art.length} material and studio assets decoded offline`);
     for (const track of state.tracks) {
       await loadTrack(page, track);
       console.log(`PASS offline music: ${track}`);
@@ -189,6 +188,13 @@ async function run() {
     await page.waitForSelector('#home.active');
     assert.equal(await page.locator('.arcade-engine-layer').count(), 0);
     console.log('PASS first-ever offline arcade launch, lazy Phaser engine, real answer and disposal');
+    await page.goto(base);
+    await page.locator('#hub.active [data-action=play][aria-current=page]').waitFor();
+    const choices = page.getByRole('region', {name:/^(Spielauswahl|Choose a game)$/}).getByRole('button');
+    assert.deepEqual(await choices.evaluateAll(nodes => nodes.map(el => el.dataset.action)), ['klassik', 'beginner', 'mix', 'garden']);
+    for (const button of await choices.all()) {
+      assert.ok(await button.isVisible(), 'Each game can be chosen on the offline root');
+    }
     const shortcuts = await page.evaluate(async () => {
       const listing = await (await fetch('manifest.json')).json();
       for (const shot of listing.screenshots) {
@@ -199,6 +205,7 @@ async function run() {
       if (icon.naturalWidth !== 180 || icon.naturalHeight !== 180) throw Error('Missing iOS home screen icon');
       return listing.shortcuts.map(s=>s.url);
     });
+    assert.deepEqual(shortcuts.map(url => new URL(url, base).searchParams.get('view')).sort(), ['collection', 'garden', 'play']);
     for (const url of shortcuts) {
       const href = new URL(url,base);
       await page.goto(href.href);
@@ -211,7 +218,7 @@ async function run() {
         await page.goto(new URL(`${file}?lang=${lang}`, base).href, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(language => document.documentElement.lang === language && document.querySelector(`article[lang="${language}"]:not([hidden])`), lang);
         assert.equal(await page.locator('article:not([hidden]) h1').count(), 1, 'Offline legal navigation must not fall back to the game');
-        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'rgb(8, 12, 20)');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'rgb(12, 18, 29)');
       }
     }
     console.log('PASS offline bilingual legal documents and their own stylesheet/script');

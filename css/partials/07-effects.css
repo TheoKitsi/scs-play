@@ -137,27 +137,6 @@
   100%{transform:translateY(110vh) rotate(720deg) scale(0.5);opacity:0}
 }
 
-/* Fever overlay — cinematic border pulse */
-.fever-overlay{
-  position:absolute;inset:0;z-index:2;pointer-events:none;
-  border:3px solid transparent;border-radius:0;
-  opacity:0;transition:opacity .4s ease;
-  background:none;
-}
-.fever-overlay.active{
-  opacity:1;
-  border-color:rgba(202,212,227,.3);
-  box-shadow:none;
-  /* Opacity-only pulse stays on the compositor; animating the full-screen
-     border/box-shadow repainted the whole viewport every frame of fever. */
-  will-change:opacity;
-  animation:feverBorder 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
-}
-@keyframes feverBorder{
-  0%{opacity:.55}
-  100%{opacity:1}
-}
-
 /* XP pulse (level up effect) */
 .xp-pulse{
   position:absolute;top:50%;left:50%;

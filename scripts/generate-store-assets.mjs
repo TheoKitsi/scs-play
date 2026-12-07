@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 
 const assets = [
   ['icon-512.svg', 'store-icon-512.png', 512, 512],
+  ['icon-512.svg', 'install/icon-180.png', 180, 180],
   ['feature-graphic.svg', 'feature-graphic-1024x500.png', 1024, 500],
 ];
 
@@ -15,7 +16,11 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     // Inline the SVG for deterministic local rendering (file: origins cannot
     // reliably resolve the feature illustration's external <use>).
-    await page.setContent(`<style>html,body{margin:0}svg{display:block;width:100vw;height:100vh}</style>${readFileSync(path.resolve('img', source), 'utf8').replace('href="icon-512.svg#brand-mark"', '')}`);
+    const svg = readFileSync(path.resolve('img', source), 'utf8')
+      .replace('href="icon-512.svg#brand-mark"', '')
+      .replaceAll(/url\("\.\.\/fonts\/([\w-]+\.woff2)"\)/g, (_, file) =>
+        `url("data:font/woff2;base64,${readFileSync(path.join('fonts', file)).toString('base64')}")`);
+    await page.setContent(`<style>html,body{margin:0}svg{display:block;width:100vw;height:100vh}</style>${svg}`);
     if (source === 'feature-graphic.svg') {
       await page.evaluate(svg => {
         const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
@@ -82,7 +87,7 @@ ${nodes}
       const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
       const density = ({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 })[folder.split('-').at(-1)] || 1;
       const size = 192 * density;
-      const splash = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#080C14"/><svg x="${(width - size) / 2}" y="${(height - size) / 2}" width="${size}" height="${size}" viewBox="0 0 864 864">${defs}<circle cx="432" cy="432" r="254" fill="none" stroke="#465367" stroke-width="4"/><g transform="translate(176 176)">${mark}</g></svg></svg>`;
+      const splash = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#080C14"/><svg x="${(width - size) / 2}" y="${(height - size) / 2}" width="${size}" height="${size}" viewBox="0 0 864 864">${defs}<g transform="translate(176 176)">${mark}</g></svg></svg>`;
       await render(file, width, height, splash);
     }
     await page.close();

@@ -33,17 +33,6 @@
   overflow:hidden;
   z-index:1;
 }
-.hero-backdrop{
-  position:absolute;
-  inset:0;
-  background:radial-gradient(ellipse 80% 70% at 50% 40%,
-    var(--hero-aura, rgba(124,58,237,0.35)) 0%,
-    rgba(124,58,237,0.08) 50%,
-    transparent 100%);
-  transition:background 0.8s ease;
-  pointer-events:none;
-  z-index:0;
-}
 .hero-particles{
   position:absolute;
   inset:0;
@@ -590,7 +579,6 @@
   align-items:center;
   justify-content:center;
   animation:heroFloat 3.5s ease-in-out infinite;
-  filter:drop-shadow(0 0 16px var(--slide-aura, rgba(124,58,237,0.5)));
   transition:filter 0.6s ease;
 }
 .hero-slide-visual svg{
