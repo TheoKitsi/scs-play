@@ -44,12 +44,14 @@
 }
 
 /* ─── Results panel entrance ─── */
-.results-panel{
-  animation:resultsPanelIn .5s var(--ease-bounce);
+@media (prefers-reduced-motion:no-preference){
+  body:not([data-reduced-motion]) .results-panel{
+    animation:resultsPanelIn .2s ease-out;
+  }
 }
 @keyframes resultsPanelIn{
-  0%{opacity:0;transform:scale(.85) translateY(24px)}
-  100%{opacity:1;transform:scale(1) translateY(0)}
+  from{opacity:0}
+  to{opacity:1}
 }
 
 /* ─── PB badge crown animation ─── */
