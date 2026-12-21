@@ -273,36 +273,12 @@
   #game #arenaPhase .arena-phase-meter i { background: CanvasText }
 }
 
-/* Tall handsets have room for a proper instruction line above the board.
-   Keep the compact layout at large text sizes, where controls need the room. */
+/* Keep the rule with its title so the player can read both in one glance. */
 @media (orientation: portrait) and (min-height: 720px) and (max-width: 699px) {
   @container arcade (min-width: 18rem) {
-    #game .hud {
-      padding-block: 10px 0;
-      gap: 0 12px;
-    }
-    #game .hud-instruction { display: contents }
-    #game .hud .mode-indicator {
-      grid-area: 1 / 2 / span 2;
-      align-self: center;
-      font-size: 1.25rem;
-    }
-    #game .hud #modeRuleLabel:not(:empty),
-    #game .hud #modeDetail:not(:empty) {
-      grid-area: 4 / 1 / auto / -1;
-      margin: 0;
-      padding: 10px 0 12px;
-    }
-    #game .hud #modeRuleLabel:not(:empty),
-    #game .hud .memory-readout strong {
-      font: 600 clamp(1.25rem, 5.5vw, 1.55rem)/1.16 var(--font-display);
-      letter-spacing: -.025em;
-      color: var(--text);
-    }
-    #game .hud .hud-scores {
-      padding-block: 7px;
-    }
-    #game .hud-comp-target { grid-row: 5 }
-    #game[data-focus-rule] .hud #modeRuleLabel { border-inline-start: 0 }
+    #game .hud { padding-block: 10px 6px; column-gap: 12px }
+    #game .hud .mode-indicator { font-size: 1.25rem }
+    #game .hud .mode-rule-label, #game .hud .memory-readout strong { font-size: 1rem }
+    #game .hud .hud-scores { padding-block: 6px 4px }
   }
 }

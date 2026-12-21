@@ -92,6 +92,8 @@ try {
     await region.waitFor();
     const actions = ['klassik','beginner','mix',gardenAction];
     assert.deepEqual(await choices.evaluateAll(nodes => nodes.map(el => el.dataset.action)), actions);
+    assert.deepEqual(await choices.locator('.hub-duration').allTextContents(), ['30 s','30 s','30 s','∞']);
+    assert.equal(await choices.locator('.choice-scene').evaluateAll(nodes => new Set(nodes.map(el => el.src)).size),4);
     assert.equal(await region.getByRole('button').count(), 4);
     const names = lang === 'de' ? [/^Farben-Blitz/, /^Formen/, /^Farbe × Form/, /^Lichtgarten/] :
       [/^Color Blitz/, /^Shapes/, /^Color × Shape/, /^Light garden/i];
@@ -162,6 +164,13 @@ try {
   await page.goto(server.baseUrl); await activeTab('play');
   await pick('settings');
   assert.match(await page.locator('#settings.active .btn-back-bottom').innerText(),/Spielen/);
+  await page.locator('#selectCoast').selectOption('night');
+  await page.locator('#settings.active .btn-back-bottom').tap();
+  await page.locator('#hub.active[data-light=night]').waitFor();
+  await page.reload();
+  await page.locator('#hub.active[data-light=night]').waitFor();
+  await pick('settings');
+  await page.locator('#selectCoast').selectOption('auto');
   await page.locator('#btnEngagementReport').tap();
   await page.locator('#btnErPlayNow').tap();
   await page.locator('#hub.active [data-action=play][aria-current]').waitFor();

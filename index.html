@@ -6,20 +6,20 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#162535">
+  <meta name="theme-color" content="#111932">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Wische Farben und Formen ins passende Ziel. Starte deinen Blitz, knacke deine Serie und spiele auch offline.">
+  <meta name="description" content="Entdecke die Küstenstadt in SCS Play: Spiele 11 Arcade-Modi und löse 180 Rätsel im Lichtgarten. Auch offline spielbar.">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
 
   <!-- Open Graph -->
-  <meta property="og:title" content="SCS Play – Swipe · Sort · Score">
-  <meta property="og:description" content="Vier Ziele. Ein Wisch. Wie viele Farben und Formen sortierst du im Blitz?">
+  <meta property="og:title" content="SCS Play – Beyond the Horizon">
+  <meta property="og:description" content="Vom Farben-Blitz an der Strandpromenade bis zum Lichtgarten: 11 Arcade-Modi und 180 Rätsel in einer japanischen Küstenstadt.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://theokitsi.github.io/scs-play/img/install/cover.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SCS Play – Swipe · Sort · Score mit einer laufenden Sortierrunde.">
+  <meta property="og:image:alt" content="SCS Play – Beyond the Horizon: Farben-Blitz vor einer Küstenbahn im Sonnenuntergang.">
   <meta name="twitter:card" content="summary_large_image">
 
   <!-- DNS Prefetch for Firebase -->
@@ -32,7 +32,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="img/icon-192.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/install/icon-180.png">
-  <title>SCS Play</title>
+  <title>SCS Play – Beyond the Horizon</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/prism.css">
   <link rel="stylesheet" href="css/arcade-engine.css">
@@ -91,6 +91,15 @@
     <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/>
     <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/>
   </symbol>
+  <symbol id="icon-garden-home" viewBox="0 0 24 24">
+    <path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="icon-garden-undo" viewBox="0 0 24 24">
+    <path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="icon-garden-target" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></g><circle cx="12" cy="12" r="2" fill="currentColor"/>
+  </symbol>
   <symbol id="icon-close" viewBox="0 0 24 24">
     <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
     <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -123,7 +132,7 @@
     <div class="scs-logo" aria-label="SCS Play">
       <img class="brand-scene" src="img/icon-512.svg" width="512" height="512" alt="">
       <h1 class="brand-name">SCS Play</h1>
-      <div class="logo-subtitle" data-i18n="app_sub">Swipe · Sort · Score</div>
+      <div class="logo-subtitle" data-i18n="app_sub">Beyond the Horizon</div>
     </div>
     <div class="boot-progress">
       <div id="bootProgressFill" class="boot-progress-fill"></div>
@@ -139,7 +148,7 @@
     <div class="auth-brand" aria-label="SCS Play">
       <img class="brand-scene" src="img/icon-512.svg" width="512" height="512" alt="">
       <h1 class="brand-name">SCS Play</h1>
-      <p class="brand-tagline" data-i18n="app_sub">Swipe · Sort · Score</p>
+      <p class="brand-tagline" data-i18n="app_sub">Beyond the Horizon</p>
     </div>
 
     <button id="btnGuest" class="btn btn-primary btn-guest-hero">
@@ -217,7 +226,7 @@
 
       <div class="mode-browser-bar">
         <button id="catalogHub" type="button" class="btn-mode-browser">← SCS Play</button>
-        <span class="mode-position"><span aria-hidden="true">ARCADE · </span><span id="modePosition" aria-hidden="true">01 / 10</span></span>
+        <span class="mode-position"><span aria-hidden="true">ARCADE · </span><span id="modePosition" aria-hidden="true"></span></span>
         <button id="btnAllModes" type="button" class="btn-mode-browser" aria-haspopup="dialog" aria-controls="modePicker">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>
           <span data-i18n="all_modes">Alle Modi</span>
@@ -829,6 +838,16 @@
         <label class="setting-row"><span class="setting-copy"><span data-i18n="settings_depth">Beweglicher Hintergrund</span><small data-i18n="settings_depth_help">Die Bühne folgt leicht deiner Bewegung. Alle Spielziele bleiben fest.</small><small id="depthStatus" role="status"></small></span><input id="toggleDepth" type="checkbox" aria-describedby="depthStatus"></label>
         <label class="setting-row"><span class="setting-copy"><span data-i18n="settings_best_run">Bestlaufvergleich</span><small data-i18n="settings_best_run_help">Optionaler Punktevergleich in Blitz und Marathon. Nur unverlängerte Runden desselben Modus und derselben Dauer.</small></span><input id="toggleBestRun" type="checkbox"></label>
         <label class="setting-row"><span data-i18n="haptics">Haptik</span><input id="toggleHaptics" type="checkbox"></label>
+        <label class="setting-row">
+          <span data-i18n="coast_time">Tageszeit im Menü</span>
+          <select id="selectCoast">
+            <option value="auto" data-i18n="lang_auto">Automatisch</option>
+            <option value="morning" data-i18n="coast_morning">Morgen</option>
+            <option value="day" data-i18n="coast_day">Tag</option>
+            <option value="dusk" data-i18n="coast_dusk">Abend</option>
+            <option value="night" data-i18n="coast_night">Nacht</option>
+          </select>
+        </label>
       </fieldset>
       <fieldset class="setting-group" id="settingsAudio">
         <legend data-i18n="settings_audio">Audio</legend>
@@ -882,8 +901,8 @@
     <div id="avatarIconGrid" class="avatar-grid"></div>
     <h3 class="avatar-section-title" data-i18n="avatar_color">Farbe w&#228;hlen</h3>
     <div id="avatarColorGrid" class="avatar-color-grid"></div>
-    <button id="btnAvatarSave" class="btn btn-primary" style="margin-top:8px;padding:10px 20px;font-size:.85rem" data-i18n="avatar_save">Speichern</button>
     <div class="bottom-back-bar">
+      <button id="btnAvatarSave" class="btn btn-primary" data-i18n="avatar_save">Speichern</button>
       <button class="btn btn-ghost btn-back-bottom" data-i18n="nav_back_home">&#8592; Menü</button>
     </div>
   </div>

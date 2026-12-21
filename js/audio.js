@@ -301,6 +301,7 @@ export class AudioManager {
       case 'launch': body = 164.81; overtone = 329.63; tail = .085; break;
       case 'reflect': body = 1174.66; overtone = 2860; tail = .14; break;
       case 'paint': body = pitch; overtone = pitch * 1.5; tail = .18; break;
+      case 'bloom': body = 880; overtone = 1318.51; tail = .34; break;
       case 'switch': body = 130.81; overtone = 248; tail = .065; break;
       case 'activate': body = pitch * [1, 1.25, 1.5, 2][Math.min(3, depth)]; overtone = body * 2.01; tail = .21; break;
       case 'mismatch': body = 174.61; overtone = 185; tail = .09; break;
@@ -1349,7 +1350,8 @@ export class AudioManager {
   _strikeNote(voice, note, volume) {
     const time = this.ctx.currentTime;
     const {attack, partials} = voices[voice];
-    const bus = voice === 'key' ? this._melodyGain : voice === 'glass' ? this._padGain : this._musicGain;
+    const bus = voice === 'key' || voice === 'pluck' ? this._melodyGain
+      : voice === 'glass' || voice === 'pad' ? this._padGain : this._musicGain;
     for (const [ratio, level, decay] of partials) {
       const osc = this.ctx.createOscillator(), envelope = this.ctx.createGain();
       osc.frequency.value = 440 * 2 ** ((note - 69) / 12) * ratio;

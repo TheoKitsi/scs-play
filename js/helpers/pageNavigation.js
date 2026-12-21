@@ -1,5 +1,5 @@
-// Keep the original controls, reading order and dialog focus traps. When a
-// surface overflows, only its page buttons move the viewport, in discrete steps.
+// Keep the original controls, reading order and dialog focus traps. Each input
+// method moves to the same measured page boundary.
 export function installPageNavigation() {
   const books = new Map();
   const legal = document.body.hasAttribute('data-legal-pages');
@@ -22,6 +22,7 @@ export function installPageNavigation() {
     box.style.removeProperty('--hub-page-height');
     box.style.removeProperty('--page-controls-height');
     book.bar.remove();
+    book.gestures?.abort();
     box.removeEventListener('scroll', book.update);
     books.delete(box);
   }
@@ -68,6 +69,41 @@ export function installPageNavigation() {
     }
     prev.onclick = () => turn(-1);
     next.onclick = () => turn(1);
+    // Restrict gestures to menu lists. The board, horizontal carousel, range
+    // controls and native pickers have their own input handling.
+    if (box.matches(`.hub-scroll,.home-viewport,.mode-picker-content,.pw-map-view,
+        :is(#settings,#avatarSelect,#store,#leaderboard,#achievements,#engagementReport) .screen-content,
+        #shopTabContent,#achList,#scoreList,.er-content,.results-scroll,body[data-legal-pages]`)) {
+      book.gestures = new AbortController();
+      const {signal} = book.gestures;
+      const owns = target => target.closest('[data-page-box]') === box &&
+        !target.closest('select,input,textarea,.page-controls,[contenteditable]');
+      let start = null, lastWheel = -Infinity, wheelDelta = 0;
+      box.addEventListener('touchstart', event => {
+        start = event.touches.length === 1 && owns(event.target) ? event.touches[0] : null;
+      }, {passive:true, signal});
+      box.addEventListener('touchcancel', () => { start = null; }, {passive:true, signal});
+      box.addEventListener('touchend', event => {
+        const from = start;
+        start = null;
+        if (!from || event.touches.length || window.visualViewport?.scale > 1) return;
+        const to = event.changedTouches[0];
+        const dy = from.clientY - to.clientY;
+        if (Math.abs(dy) < 44 || Math.abs(dy) < Math.abs(from.clientX - to.clientX) * 1.4) return;
+        if (event.cancelable) event.preventDefault();
+        turn(Math.sign(dy));
+      }, {passive:false, signal});
+      box.addEventListener('wheel', event => {
+        if (event.ctrlKey || !owns(event.target) || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        if (event.cancelable) event.preventDefault();
+        // A trackpad can send many small deltas, followed by momentum.
+        if (event.timeStamp - lastWheel > 160 || Math.sign(event.deltaY) !== Math.sign(wheelDelta)) wheelDelta = 0;
+        lastWheel = event.timeStamp;
+        const before = Math.abs(wheelDelta);
+        wheelDelta += event.deltaY * (event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? box.clientHeight : 1);
+        if (before < 32 && Math.abs(wheelDelta) >= 32) turn(Math.sign(wheelDelta));
+      }, {passive:false, signal});
+    }
     box.addEventListener('scroll',book.update,{passive:true});
     resize.observe(box);
     books.set(box,book);

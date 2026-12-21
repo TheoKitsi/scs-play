@@ -1,6 +1,7 @@
 import { getLanguage, t } from '../i18n.js';
 import { showScreen, $ } from '../helpers/dom.js';
 import { roundDuration } from '../game/roundRules.js';
+import { CONFIG } from '../config.js';
 import { arenaWorld } from '../renderers/arenaWorld.js';
 import { lastArcade } from '../helpers/lastPlay.js';
 import { PRISM_LEVELS } from '../game/prism/levels.js';
@@ -9,10 +10,34 @@ import app from '../appState.js';
 import { playDock } from '../renderers/playDock.js';
 import { generateAchievements } from '../achievements/AchievementSystem.js';
 
-function gameChoice(action, title, detail, symbol, extraClass = '') {
-  return `<button type="button" class="hub-game-choice${extraClass}" data-action="${action}">
-    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="${symbol}"/></svg>
+// Only wake at the four local boundaries, while the menu is visible.
+let horizonTimer;
+function refreshHorizon() {
+  clearTimeout(horizonTimer);
+  if (app.currentScreen !== 'hub' || document.hidden) return;
+  const chosen = app.save.getSetting('coastTime');
+  if (['morning', 'day', 'dusk', 'night'].includes(chosen)) {
+    $('#hub').dataset.light = chosen;
+    return;
+  }
+  const now = new Date();
+  const next = new Date(now);
+  const [hour, phase] = [[6,'night'], [10,'morning'], [17,'day'], [21,'dusk'], [30,'night']]
+    .find(([hour]) => now.getHours() < hour);
+  $('#hub').dataset.light = phase;
+  next.setHours(hour, 0, 0, 0);
+  horizonTimer = setTimeout(refreshHorizon, next - now);
+}
+window.addEventListener('scs:screenchange', refreshHorizon);
+document.addEventListener('visibilitychange', refreshHorizon);
+
+function gameChoice(action, title, detail, garden = '') {
+  const picture = garden || arenaWorld(action).room;
+  return `<button type="button" class="hub-game-choice${garden ? ' hub-resume' : ''}" data-action="${action}">
+    <img class="choice-scene" alt="" src="${picture}" width="80" height="50">
     <span><strong>${title}</strong><small>${detail}</small></span>
+    ${garden ? `<b class="hub-duration" role="img" aria-label="${getLanguage() === 'de' ? 'Ohne Zeitlimit' : 'No time limit'}">∞</b>` :
+      `<b class="hub-duration">${roundDuration(action,'blitz')} s</b>`}
   </button>`;
 }
 
@@ -24,6 +49,7 @@ export function showPlayHub(section, act, focusAction) {
   const savedIndex = prismResumeIndex(save, progress);
   const levelIndex = savedIndex ?? progress.unlocked;
   const level = PRISM_LEVELS[levelIndex];
+  const gardenArt = `img/scenery/${['seed','mirrors','palace'][level.zone]}.webp`;
   const levelLabel = `${t('level')} ${levelIndex + 1} · ${level.name[de ? 0 : 1]}`;
   const collection = section === 'collection';
   const awards = collection ? generateAchievements() : [];
@@ -43,12 +69,16 @@ export function showPlayHub(section, act, focusAction) {
   }
   const heading = collection
     ? `<div><span class="hub-kicker">SCS PLAY</span><h1>${say('Sammlung','Collection')}</h1></div>`
-    : `<div class="hub-wordmark"><img src="img/icon-192.svg" width="48" height="48" alt=""><h1>SCS <em>Play</em></h1></div>`;
+    : `<div class="hub-wordmark"><h1>SCS <em>Play</em></h1>
+      <span aria-hidden="true">${t('app_sub')}</span></div>`;
   const icon = id => `<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-${id}"/></svg>`;
   const archiveLink = (action, name, info, glyph) =>
     `<button type="button" class="hub-entry" data-action="${action}">${icon(glyph)}<span><strong>${name}</strong><small>${info}</small></span><span class="hub-next" aria-hidden="true">↗</span></button>`;
   const root = $('#hub');
-  root.innerHTML = `<div class="hub-shell"><div class="hub-scroll">${collection ? '' : '<div class="hub-intro">'}<header>${heading}
+  root.dataset.section = section;
+  root.style.setProperty('--garden-scene', `url("${new URL(gardenArt, document.baseURI).href}")`);
+  root.innerHTML = `<div class="coast-wind" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="hub-shell"><div class="hub-scroll">${collection ? '' : '<div class="hub-intro">'}<header>${heading}
     <button class="hub-settings" type="button" data-action="settings" aria-label="${t('settings')}">${icon('sliders')}<span>${t('settings')}</span></button></header>
     ${collection ? `<button type="button" class="hub-record" data-action="${collectionMap ? 'map' : 'garden'}">
       <span class="hub-kicker">${gardenName}</span>
@@ -66,16 +96,17 @@ export function showPlayHub(section, act, focusAction) {
       ${archiveLink('looks',say('Aussehen','Appearance'),say('Designs und Ausrüstung','Themes and equipment'),'eye')}</div>` :
     `<section class="hub-game-list" aria-labelledby="hubGameHeading">
       <h2 id="hubGameHeading">${t('hub_game_selection')}</h2>
-      ${gameChoice('klassik', t('hub_color_blitz'), t('task_klassik'), 'M14 2 4 14h7l-1 8 10-13h-7z')}
-      ${gameChoice('beginner', t('mode_beginner'), t('task_beginner'), 'M12 3 22 20H2z')}
-      ${gameChoice('mix', t('mode_mix'), t('task_mix'), 'M3 3h10v10H3z M17 10a6 6 0 1 1-7 7')}
-      ${gameChoice(gardenAction, gardenName, gardenFinished ? t('hub_campaign_complete') : levelLabel,
-        'M12 21v-6C6 15 3 11 3 6c5 0 9 3 9 9 0-7 3-12 9-12 0 7-3 12-9 12', ' hub-resume')}
-    </section></div>
+      ${gameChoice('klassik', t('hub_color_blitz'), t('task_klassik'))}
+      ${gameChoice('beginner', t('mode_beginner'), t('task_beginner'))}
+      ${gameChoice('mix', t('mode_mix'), t('task_mix'))}
+      ${gameChoice(gardenAction, gardenName, gardenFinished ? t('hub_campaign_complete') : levelLabel, gardenArt)}
+    </section>
+    <button type="button" class="hub-catalog" data-action="catalog" aria-haspopup="dialog" aria-controls="modePicker">
+      ${t('all_modes')} (${CONFIG.MODE_ORDER.length}) <span aria-hidden="true">→</span>
+    </button></div>
      <div class="hub-secondary">
       ${last ? archiveLink('replay', `${t('hub_replay')}: ${t('mode_'+last.mode)}`, t('play_'+last.type), 'play') : ''}
-      <div class="hub-caption"><h2>${t('hub_more_modes')}</h2>
-      <button type="button" data-action="catalog" aria-haspopup="dialog" aria-controls="modePicker">${t('all_modes')} →</button></div>
+       <div class="hub-caption"><h2>${t('hub_more_modes')}</h2></div>
       <div class="hub-shelf">${['memo','mathe'].map(mode => `<button type="button" class="hub-row" data-action="${mode}">
         <img class="hub-cover" alt="" src="${arenaWorld(mode).room}" width="512" height="384">
         <span class="hub-mode"><strong>${t('mode_'+mode)}</strong><small>${t('task_'+mode)}</small></span>

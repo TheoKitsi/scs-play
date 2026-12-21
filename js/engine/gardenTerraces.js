@@ -51,7 +51,44 @@ function terrace(ctx, x, y, radius, depth, material) {
   ctx.restore();
 }
 
+// Paint the water once into the terrain. Keep the centre quiet for the beam.
+function pond(ctx, zone) {
+  ctx.save();
+  const reflection = ctx.createLinearGradient(0, 226, 0, 560);
+  reflection.addColorStop(0, '#29436400');
+  reflection.addColorStop(.58, ['#22556e68','#3d507068','#63455b68'][zone]);
+  reflection.addColorStop(1, '#101f39aa');
+  ctx.fillStyle = reflection;
+  ctx.fillRect(0,226,420,334);
+  for (let i=0; i<114; i++) {
+    const x = (137*i + i*i*7) % 421, y = 247 + (59*i) % 311;
+    ctx.fillStyle = i % 4 ? '#b9ebfc13' : '#fddfac22';
+    ctx.fillRect(x,y,4 + i%17, i%3 ? .85 : 1.4);
+  }
+  for (const [x,y,size] of [[37,317,.58],[374,387,.82],[25,466,1],[336,538,.74],[94,546,.54]]) {
+    ctx.save(); ctx.translate(x,y); ctx.scale(size,size);
+    ctx.strokeStyle = '#b1e6e54d';
+    for (const r of [45,55]) {
+      ctx.beginPath(); ctx.ellipse(0,0,r,r*.21,0,.2,Math.PI*1.78); ctx.stroke();
+    }
+    for (const [dx,dy,r] of [[-21,-9,16],[22,-6,19],[0,2,23]]) {
+      ctx.fillStyle = finish(ctx,dx,dy-9,dx,dy+8,['#709888','#275665','#1d384b']);
+      ctx.beginPath(); ctx.moveTo(dx,dy);
+      ctx.ellipse(dx,dy,r,r*.39,-.07,1.3,Math.PI*2+.88); ctx.fill();
+    }
+    for (let i=-2; i<=2; i++) {
+      ctx.fillStyle = ['#e69baf','#c4c6fd','#f9b37c'][zone];
+      ctx.beginPath(); ctx.ellipse(i*4,-9+Math.abs(i)*2,3.8,9,i*.56,0,Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle = '#ffe4ad';
+    ctx.beginPath(); ctx.ellipse(0,-5,4,2,0,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export function drawGardenTerraces(ctx, level) {
+  pond(ctx,level.zone);
   const material = materials[level.zone];
   if (level.zone === 0) terrace(ctx, 327, 139, 34, 20, material);
   const opening = level.id === 'first-light';

@@ -1,6 +1,16 @@
-# SCS Play
+# SCS Play – Beyond the Horizon
 
-**Swipe · Sort · Score.** SCS Play is a mobile-first offline game for Web/PWA and Capacitor Android. Start a 30-second Colors or Shapes Blitz, or try **Color × Shape**: the four targets stay put while the matching rule changes. Each has its own personal best. **Prism Worlds**, a separate garden with 180 untimed light puzzles, is available from Play and via shared puzzle links.
+SCS Play is a mobile-first offline game for Web/PWA and Capacitor Android. Start a 30-second Colors or Shapes Blitz, or try **Color × Shape**: the four targets stay put while the matching rule changes. Each has its own personal best. **Prism Worlds**, a separate garden with 180 untimed light puzzles, is available from Play and via shared puzzle links.
+
+## Exploring the coast
+
+The Play and Collection screens share a coastal railway illustration. Settings → Display lets players choose morning, daytime, sunset or night. Automatic follows local time at 06:00, 10:00, 17:00 and 21:00. The picture changes only in the menu. Small falling petals are limited to high-quality devices with motion enabled.
+
+Play lists three timed sorting games and the untimed garden, followed by a direct link to all eleven arcade modes. On compact screens the page buttons, vertical swipes and a mouse wheel move between the same page boundaries. The same gestures work on the mode list, arcade details, campaign map, settings, avatar picker, shop, records, achievements, activity report, round details and legal pages when paginated. Swipe horizontally on the arcade preview to change modes.
+
+Each mode has a location illustration shared by the catalog, pre-round briefing, playfield, pause and score ticket. Three garden illustrations follow the selected region. The game uses the checked-in WebP files in `img/scenery/`. To redraw all 18 plates, run `python scripts/paint-coast.py` with NumPy and Pillow (WebP support required). This is an offline art tool. The six looping arrangements and live synth read `js/musicScore.js`; `npm run music:generate` renders the MP3s.
+
+After redrawing the scenery, run `npm run materials:generate` to composite the regional skylines onto the three puzzle boards, `npm run brand:generate` for the icons and feature graphic, then `npm run install:refresh` for the install previews.
 
 ## In-game details
 
@@ -10,11 +20,15 @@ The Prism puzzles each have a bilingual objective and mechanism-specific fitting
 
 ## Prism Worlds
 
-Arcade plays above an original coastal skyline. The three Prism chapters use a mountain lake, a cool glazed gallery and a brass solar pavilion. Seven offline WebP plates and cover renders live in `img/scenery/`. To reproduce them, run `python scripts/bake-scenery.py` with NumPy and Pillow installed (artist tooling only). Android and web builds use the checked-in images; they do not need Python. Gloss and grazing highlights on the live target meshes use the existing material pass.
+The three regions share the 180 puzzles across ten chapters. The map shows restored islands against a sky palace. Individual regions use the lakeside shrine, mirror gardens and sun palace. Android and web builds use checked-in images and do not need Python.
 
 First launch opens **Play**, with four rows to choose from: Color Blitz, Shapes, Color × Shape and Light Garden. The first sorting move takes place in the arena. **Worlds** opens the campaign map; **Collection** holds records, achievements, appearance and settings. **All modes** opens the complete catalog, also available at `?view=arcade`. The installed app has separate shortcuts for Play, the garden and Collection.
 
-A short upward drag from the launcher aims and fires on release. Tap-to-aim, a launch button, named targets and keyboard controls are also available. The first chain opens a persistent moonflower; the second puzzle bends light around a stone. **Colour blitz** starts a round directly; **Menu** returns to Play. Undo and retry are free.
+On Android, garden levels and all eleven Arcade modes hide the system bars. Returning to the map or main menu restores them. In the garden, tap **?** for the objective, hint, sound and **Colour blitz** shortcut. The crosshair opens named targets and the predicted path. Both panels open over the board without moving the launcher.
+
+A short upward drag from the launcher aims and fires on release. Tap-to-aim, a launch button and keyboard controls are also available. The first chain opens a persistent moonflower; the second puzzle bends light around a stone. The home icon returns to Play. Undo and retry are free.
+
+Drag back to the starting point or release outside the board to cancel. A glowing ring previews each crystal that would awaken. Every campaign puzzle has one optional **star blossom**: pass the pulse through the flower and earn three stars in the same attempt. The flower turns gold when aligned and shows a check mark after contact. In the first garden, aim at the top-left crystal. On the map, ✿ marks collected blossoms. Older saves keep their stars and unlocks, with an empty blossom collection.
 
 The Light Garden row starts or resumes the campaign, or opens the map after completion. Only the introductory puzzle clears with one straight default shot. Later clues are opt-in. In **Light weaver**, the accessible direct route and the one-pulse optical route both win, but earn different efficiency ratings. Mirror flashes, ring tones and switch contacts follow the actual simulation. Earned garden shutters open visibly on the map.
 

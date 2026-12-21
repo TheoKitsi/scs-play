@@ -42,8 +42,16 @@ try {
     observer.observe(container, { subtree: true, attributes: true, attributeFilter: ['style'] });
     await nextFrame(); await nextFrame(); await nextFrame();
     observer.disconnect();
-    particles.forEach(p => p.animation.finish());
-    await new Promise(resolve => setTimeout(resolve, 50));
+    // finish() queues a browser event. Under load the next rendering update
+    // can arrive after a 50 ms timer. Check recycling at event delivery.
+    await Promise.all(particles.map(({animation}) => new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Missing particle finish event')), 2000);
+      animation.addEventListener('finish', () => {
+        clearTimeout(timeout);
+        resolve();
+      }, {once:true});
+      animation.finish();
+    })));
     const recycled = fx._activeParticles.length === 0 && fx._particlePool.length === 16;
 
     fx.startAmbient();

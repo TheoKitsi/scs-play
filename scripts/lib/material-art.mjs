@@ -1,7 +1,7 @@
 /* Authored conservatory / precision-instrument artwork. This entire function
    runs in the build-time browser, never in the game. Texture grain, relief,
    directional lighting, leaves and crystal facets are baked into WebP. */
-export function drawMaterialArt({ kind, zone = 0, mode = 'klassik' }) {
+export async function drawMaterialArt({ kind, zone = 0, mode = 'klassik', scene }) {
   const canvas = document.createElement('canvas');
   canvas.width = kind === 'island' ? 7 * 512 : kind === 'crystals' ? 1280 : kind === 'deck' ? 768 : 840;
   canvas.height = kind === 'island' ? 384 : kind === 'crystals' ? 192 : kind === 'deck' ? 1024 : 1120;
@@ -234,6 +234,26 @@ export function drawMaterialArt({ kind, zone = 0, mode = 'klassik' }) {
       }
     }
     ctx.putImageData(image, 0, 0);
+    // Keep the terraces and light path clear. Fade the regional skyline into
+    // the valley, with detail concentrated along the upper edge of the board.
+    const skyline = new Image();
+    skyline.src = scene;
+    await skyline.decode();
+    const inset = document.createElement('canvas');
+    inset.width = canvas.width;
+    inset.height = Math.round(canvas.width * skyline.height / skyline.width);
+    const sky = inset.getContext('2d');
+    sky.drawImage(skyline, 0, 0, inset.width, inset.height);
+    sky.globalCompositeOperation = 'destination-in';
+    const haze = sky.createLinearGradient(0, 0, 0, inset.height);
+    haze.addColorStop(0, '#fff');
+    haze.addColorStop(.55, '#ffffffcf');
+    haze.addColorStop(1, '#ffffff00');
+    sky.fillStyle = haze;
+    sky.fillRect(0, 0, inset.width, inset.height);
+    ctx.drawImage(inset, 0, 0, 420, inset.height / 2);
+    ctx.fillStyle = linear(0, 0, 0, 560, [[0,'#13224a44'], [.29,'#14204caa'], [.73,'#151c44bb'], [1,'#0c173ebb']]);
+    ctx.fillRect(0, 0, 420, 560);
     if (zone !== 0) {
       // A low translucent optical bench seats the four existing 3D rails.
       round(17, 26, 386, 512, 38, '#17253144');

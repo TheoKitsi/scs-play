@@ -7,6 +7,57 @@ const cross = (a, b) => a.x * b.y - a.y * b.x;
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
 const point = (a, d, t) => ({ x: a.x + d.x * t, y: a.y + d.y * t });
 
+// Keep the collectible clear of raised beds, shutters and the launcher. In
+// crowded gardens use another lane. It never participates in collisions.
+const bloomLanes = new Map([
+  ['first-light',2], ['prism-garden',3], ['turnpike',3], ['slant-window',2],
+  ['cuttings',3], ['silver-shutter',4], ['trestle-arch',8], ['bramble-bow',4],
+  ['weir-crest',7], ['reed-filter',4], ['spool-hall',9],
+]);
+function placeBloom(state) {
+  const {level} = state;
+  const start = level.launch, node = level.nodes[bloomLanes.get(level.id) ?? 0];
+  if (!node) return null;
+  function space({x,y}) {
+    return Math.min(Math.hypot(x-start.x,y-start.y)-46,
+      level.zone === 0 ? Math.hypot(x-327,y-119)-57 : Infinity,
+      ...level.nodes.map(n => Math.hypot(n.x-x,n.y-y) - (n.kind === 'mirror' ? 64 : 38)),
+      ...[...level.walls,...level.gates].map(w =>
+        Math.hypot(Math.max(w.x-x,0,x-w.x-w.width),Math.max(w.y-y,0,y-w.y-w.height)) - 22));
+  }
+  function clearest(a,b) {
+    const vector = sub(b,a);
+    let best = -Infinity, position;
+    for (const t of [.6,.5,.7,.4,.3]) {
+      const p = point(a,vector,t), clearance = space(p);
+      if (clearance > best) { best = clearance; position = p; }
+    }
+    return position;
+  }
+  // Place the flower beyond a mirror where possible so it marks a destination
+  // without pointing out which angle to use at the launcher.
+  if (node.kind === 'mirror') {
+    const reflected = tracePulse(state,node)?.segments[1];
+    if (reflected) {
+      const p = clearest(reflected.start,reflected.end);
+      if (space(p) > 0) return p;
+    }
+  }
+  return clearest(start,node);
+}
+
+// Project onto finite, traversed segments. A wall in front of the flower
+// blocks collection and a reflected path can earn it on the return trip.
+function bloomTime(segments, bloom) {
+  if (!bloom) return null;
+  for (const segment of segments) {
+    const v = sub(segment.end,segment.start), d = sub(bloom,segment.start);
+    const t = Math.max(0, Math.min(1, (v.x*d.x+v.y*d.y)/(segment.length**2)));
+    if (Math.hypot(v.x*t-d.x, v.y*t-d.y) <= 11) return (segment.distance+t*segment.length)/SPEED;
+  }
+  return null;
+}
+
 function raySegment(origin, direction, a, b) {
   const v = sub(b, a), delta = sub(a, origin), den = cross(direction, v);
   if (Math.abs(den) < 1e-8) return Infinity;
@@ -112,15 +163,18 @@ export function tracePulse(state, aim, color = state.color) {
     origin = point(end, direction, EPS * 2);
   }
   const duration = Math.max(distance / SPEED, ...events.map(event => event.at)) + 0.18;
-  return { segments, events: events.sort((a, b) => a.at - b.at), duration };
+  return { segments, events: events.sort((a, b) => a.at - b.at), duration,
+    bloomAt:state.bloomLit ? null : bloomTime(segments,state.bloom) };
 }
 
 export class PrismSimulation {
   constructor(level) {
     this.level = level;
+    this.bloomLit = false;
     this.nodes = level.nodes.map(node => ({ ...node, active: false }));
     this.gates = level.gates.map(g => ({ ...g, open: false }));
     this.color = level.colors[0];
+    this.bloom = placeBloom(this);
     this.aim = { x: 210, y: 120 };
     this.shots = 0;
     this.phase = 'ready';
@@ -139,7 +193,7 @@ export class PrismSimulation {
     const path = tracePulse(this, aim);
     if (!path) return false;
     this.aim = { x: aim.x, y: aim.y };
-    this.history.push({ nodes: this.nodes.map(n => ({ ...n })), gates: this.gates.map(g => ({ ...g })), shots: this.shots, color: this.color, aim: this.aim });
+    this.history.push({ nodes: this.nodes.map(n => ({ ...n })), gates: this.gates.map(g => ({ ...g })), shots: this.shots, color: this.color, aim: this.aim, bloomLit:this.bloomLit });
     this.shots++;
     this.phase = 'flying';
     this.flight = { ...path, elapsed: 0, nextEvent: 0 };
@@ -150,6 +204,10 @@ export class PrismSimulation {
     if (this.phase !== 'flying' || !Number.isFinite(seconds) || seconds <= 0) return [];
     const f = this.flight, emitted = [];
     f.elapsed += seconds;
+    if (!this.bloomLit && f.bloomAt !== null && f.elapsed >= f.bloomAt) {
+      this.bloomLit = true;
+      emitted.push({kind:'bloom', ...this.bloom, at:f.bloomAt});
+    }
     while (f.nextEvent < f.events.length && f.events[f.nextEvent].at <= f.elapsed) {
       const event = f.events[f.nextEvent++];
       const node = this.nodes.find(n => n.id === event.id);
@@ -177,6 +235,7 @@ export class PrismSimulation {
   }
 
   get stars() { return this.phase === 'won' ? Math.max(1, 3 - Math.max(0, this.shots - this.level.par)) : 0; }
+  get earnedBloom() { return this.bloomLit && this.stars === 3; }
 
   // Only ready positions are resumable. An interrupted pulse returns to its
   // pre-shot position, including its full undo stack, without spending a shot.
@@ -203,7 +262,7 @@ export class PrismSimulation {
   }
 
   snapshot() {
-    return { level: this.level.id, phase: this.phase, color: this.color, shots: this.shots, stars: this.stars,
+    return { level: this.level.id, phase: this.phase, color: this.color, shots: this.shots, stars: this.stars, bloomLit:this.bloomLit,
       nodes: this.nodes.map(n => ({ ...n })), gates: this.gates.map(g => ({ ...g })), canUndo: this.history.length > 0 && this.phase !== 'flying' && this.phase !== 'won' };
   }
 }

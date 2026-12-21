@@ -96,7 +96,10 @@ async function checkLargeTextAndUndo(browser, name) {
       await page.locator('#pwArena .pw-loading').waitFor({ state: 'detached' });
       assert.match(await page.locator('#pwStatus').innerText(), locale === 'de' ? /Zieh.*Ziel wählen.*Impuls auslösen/ : /Drag.*Choose a target.*Launch pulse/);
       assert.equal(await page.locator('.pw-hint').evaluate(el => el.open), false);
+      assert.equal(await page.locator('.pw-goal').isVisible(),false);
+      await page.locator('.pw-info>summary').click();
       assert.match(await page.locator('.pw-goal:visible').innerText(), locale === 'de' ? /Drei Sterne mit einem Impuls/ : /Three stars with one pulse/);
+      await page.locator('.pw-info [data-pw-close]').click();
       await page.evaluate(async () => { document.documentElement.style.fontSize = '32px'; await document.fonts.ready; });
       // Check painted line fragments: absence of horizontal overflow alone
       // would also pass when a word splits into three tiny lines.
@@ -119,7 +122,12 @@ async function checkLargeTextAndUndo(browser, name) {
       }
       const undo = page.locator('#pwUndo');
       await page.locator('.pw-tools').scrollIntoViewIfNeeded();
-      await intact('#pwUndo, #pwRestart');
+      for (const id of ['#pwUndo','#pwRestart','#pwFire','.pw-info>summary','.pw-targets>summary']) {
+        const key = page.locator(id);
+        assert.ok(await key.getAttribute('aria-label'));
+        const r = await key.boundingBox();
+        assert.ok(r.width >= 44 && r.height >= 44 && r.x>=0 && r.x+r.width<=320 && r.y+r.height<=640,`${id} fits at 200%`);
+      }
       for (let turn = 0; turn < 6; turn++) await page.locator('#pwLeft').click();
       await page.locator('#pwFire').click();
       await page.locator('#pwUndo[aria-disabled=false]').waitFor();
@@ -194,6 +202,8 @@ async function checkTurns(page) {
   assert.match(await page.locator('#pwForecast').innerText(), /Kristall 2.*Mint/);
   await page.locator('#pwTargetFire').press('Enter');
   await page.waitForSelector('#pwUndo[aria-disabled=false]');
+  assert.equal(await page.locator('.pw-targets').evaluate(el=>el.open),false);
+  await picker.press('Enter');
   assert.equal(await page.locator('#pwCrystals').innerText(), '2/4');
   assert.deepEqual(await targetOrder(), ['b','a','c','d'], 'Awakened targets retain their names and slots');
   assert.match(await target('a').innerText(), /Kristall 2.*Mint/);
@@ -364,10 +374,12 @@ try {
         assert.ok(await campaignCanvas.evaluate(el => el === document.querySelector('#pwArena canvas')), 'Next level reuses the active renderer');
         if (index === 10) {
           const hint = page.locator('.pw-hint');
+          await page.locator('.pw-info>summary').press('Enter');
           assert.equal(await hint.locator('.pw-tip').isVisible(), false, 'Late puzzle does not disclose its route by default');
           await hint.locator('summary').press('Enter');
           assert.equal(await hint.locator('.pw-tip').isVisible(), true);
           await hint.locator('summary').press('Enter');
+          await page.keyboard.press('Escape');
         }
         if (index === 2) {
           const before = await page.evaluate(() => __SCS_QA__.prismRendererState());

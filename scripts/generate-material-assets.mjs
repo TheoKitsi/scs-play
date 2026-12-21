@@ -1,6 +1,6 @@
 /* Reproducible offline artwork, using the already installed browser as a
    rasterizer. No downloaded art, AI service or runtime generation. */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { drawMaterialArt } from './lib/material-art.mjs';
@@ -19,6 +19,11 @@ try {
   await writeFile(resolve(MATERIAL_ASSETS.finishes), finish);
   console.log(`${MATERIAL_ASSETS.finishes}: 512×128 straight RGBA data, ${(finish.length / 1024).toFixed(1)} KiB`);
   for (const { file, ...art } of jobs) {
+    if (art.kind === 'garden') {
+      const name = ['seed', 'mirrors', 'palace'][art.zone];
+      const scene = await readFile(resolve(`img/scenery/${name}.webp`));
+      art.scene = `data:image/webp;base64,${scene.toString('base64')}`;
+    }
     const result = await page.evaluate(drawMaterialArt, art);
     const bytes = Buffer.from(result.data.split(',')[1], 'base64');
     await writeFile(resolve(file), bytes);

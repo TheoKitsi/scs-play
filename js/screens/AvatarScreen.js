@@ -50,6 +50,7 @@ function photoStatus(state = '', key = '') {
 
 function selectIconPreview(icon, ci) {
   uploadGeneration++;
+  $('#avatarFileInput').value = '';
   photoStatus();
   renderAvatarPreview(icon, ci);
 }
@@ -137,7 +138,6 @@ function setupAvatarUpload() {
   const avatar = save.getAvatar();
   if (removeBtn) removeBtn.hidden = !avatar.photo;
 
-
   if (fileInput) {
     fileInput.value = '';
     fileInput.setAttribute('aria-describedby', 'avatarUploadStatus');
@@ -152,9 +152,14 @@ function setupAvatarUpload() {
       }
       photoStatus('loading', 'loading');
       try {
-        const base64 = await resizeImageToBase64(file, 128);
+        const base64 = await resizeImageToBase64(file);
         if (generation !== uploadGeneration) return;
-        try { await save.withBatch(() => save.setAvatarPhoto(base64)); }
+        try {
+          // The write queue can outlive the preview or even this screen.
+          await save.withBatch(() => {
+            if (generation === uploadGeneration) return save.setAvatarPhoto(base64);
+          });
+        }
         catch {
           if (generation === uploadGeneration) { photoStatus('storage'); fileInput.value = ''; }
           return;
@@ -177,6 +182,7 @@ function setupAvatarUpload() {
   if (removeBtn) {
     removeBtn.onclick = async () => {
       const generation = ++uploadGeneration;
+      photoStatus('loading', 'loading');
       try { await save.withBatch(() => save.removeAvatarPhoto()); }
       catch { if (generation === uploadGeneration) photoStatus('storage'); return; }
       if (generation !== uploadGeneration) return;
@@ -203,17 +209,30 @@ export function showAvatarSelect() {
 
 export function bindAvatarSave(showHome) {
   const { save } = app;
-  $('#btnAvatarSave')?.addEventListener('click', async () => {
+  $('#btnAvatarSave')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    if (button.disabled) return;
+    const generation = ++uploadGeneration;
+    button.disabled = true;
     const icon = $('.avatar-grid-item.selected')?.dataset.icon || 'circle';
     const ci = parseInt($('.avatar-color-item.selected')?.dataset.ci || '0');
+    const keepPhoto = showingPhoto;
     try {
       await save.withBatch(async () => {
-        if (!showingPhoto && save.getAvatar().photo) await save.removeAvatarPhoto();
+        if (!keepPhoto && save.getAvatar().photo) await save.removeAvatarPhoto();
         await save.setAvatar(icon, ci);
       });
-    } catch { photoStatus('storage'); $('#avatarUploadStatus').scrollIntoView({ block: 'nearest' }); return; }
+    } catch {
+      if (generation === uploadGeneration) {
+        photoStatus('storage');
+        $('#avatarUploadStatus').scrollIntoView({ block: 'nearest' });
+      }
+      return;
+    } finally {
+      if (generation === uploadGeneration) button.disabled = false;
+    }
     app.engagement?.trackAvatarChange();
     updateAvatarDisplay();
-    showHome();
+    if (generation === uploadGeneration && app.currentScreen === 'avatarSelect') showHome();
   });
 }

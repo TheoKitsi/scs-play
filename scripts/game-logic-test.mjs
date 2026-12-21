@@ -693,6 +693,13 @@ input._onMouseLeave();
 assert.equal(input._active,false);
 assert.equal(classes.size,0,'Leaving the mouse surface cancels the gesture and its preview');
 
+const interrupted = new SwipeHandler(inputElement);
+interrupted._start({touches:[arenaFinger]});
+interrupted._onResize();
+interrupted._end({changedTouches:[arenaFinger]});
+interrupted._start({clientX:30,clientY:30});
+assert.equal(interrupted._active,false,'A synthetic mouse press after a cancelled tap cannot restart it without sourceCapabilities');
+
 input.mode = 'ultra';
 assert.equal(input._classify(100, -47), 'ene', 'Ultra ENE must match its visible right-edge slot');
 assert.equal(input._classify(47, -100), 'ur', 'Ultra upper-right must match its visible inner slot');

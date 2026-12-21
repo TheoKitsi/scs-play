@@ -18,6 +18,8 @@ try {
     // reliably resolve the feature illustration's external <use>).
     const svg = readFileSync(path.resolve('img', source), 'utf8')
       .replace('href="icon-512.svg#brand-mark"', '')
+      .replace('href="scenery/coast.webp"', () =>
+        `href="data:image/webp;base64,${readFileSync('img/scenery/coast.webp').toString('base64')}"`)
       .replaceAll(/url\("\.\.\/fonts\/([\w-]+\.woff2)"\)/g, (_, file) =>
         `url("data:font/woff2;base64,${readFileSync(path.join('fonts', file)).toString('base64')}")`);
     await page.setContent(`<style>html,body{margin:0}svg{display:block;width:100vw;height:100vh}</style>${svg}`);
@@ -31,6 +33,7 @@ try {
         instance.replaceWith(art);
       }, master);
     }
+    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.resolve('img', output), omitBackground: true });
     await page.close();
   }

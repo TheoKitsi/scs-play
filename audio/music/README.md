@@ -6,12 +6,12 @@ tempos and instrument partials in `js/musicScore.js`.
 
 | Track | BPM | Use |
 |---|---:|---|
-| menu | 76 | E–G–D on plucked keys; occasional wood and glass |
-| blitz | 116 | Sorting and reflex rounds; a dry two-beat pulse |
-| classic | 88 | Deliberate play and practice |
-| endless | 80 | Sparse memory and endurance rounds |
-| competition | 126 | An extra wood accent between the main beats |
-| garden | 64 | Slow glass notes and space for optical contacts |
+| menu | 76 | Seaside refrain on keys, plucked offbeats and a slow pad |
+| blitz | 116 | Sorting and reflex rounds; arpeggios over a syncopated bass |
+| classic | 88 | Half-density lead for deliberate play and practice |
+| endless | 80 | Sparse alternating notes for memory and endurance rounds |
+| competition | 126 | Plucked lead with a wood accent between the main beats |
+| garden | 64 | Slow glass melody and a sustained two-part harmony |
 
 Music and effects have separate volume controls. A memory watch phase ducks
 the accompaniment; a committed arcade flow phase can add offbeat wood strikes.

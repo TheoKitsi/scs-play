@@ -115,6 +115,22 @@ for (const [index, level] of PRISM_LEVELS.entries()) {
   assert.equal(sim.phase, 'won', `${level.id} has a real authored solution: ${JSON.stringify(sim.snapshot())}`);
   assert.equal(sim.shots, level.par, `${level.id}: par matches solution`);
   assert.equal(sim.stars, 3);
+  if (index === 0) {
+    assert.equal(sim.earnedBloom, false, 'A straight opening shot leaves a precision goal');
+    const precise = new PrismSimulation(level);
+    const path = tracePulse(precise,level.nodes[2]);
+    assert.ok(path.bloomAt > 0);
+    assert.equal(precise.bloomLit,false);
+    precise.fire(level.nodes[2]);
+    precise.step(path.bloomAt / 2);
+    assert.equal(precise.bloomLit,false,'Only the traversed path collects a blossom');
+    resolve(precise);
+    assert.equal(precise.earnedBloom,true);
+    assert.equal(await savePrismWin(save,precise),true);
+  } else {
+    assert.equal(sim.earnedBloom,true,`${level.id}: blossom reachable using named targets at par`);
+    assert.equal(signals.filter(e => e.kind === 'bloom').length,1);
+  }
   assert.equal(sim.undo(), false, 'Settled success is immutable');
   assert.equal(await savePrismWin(save, sim), true);
   const first = JSON.stringify(save.data);
@@ -132,15 +148,16 @@ for (const [index, level] of PRISM_LEVELS.entries()) {
       }
       assert.notEqual(latched.phase, 'won', `${level.id}: the closed gate actually interrupts the solution`);
     }
-    // Both touch rounding and a slightly imprecise tap must leave a viable route.
-    for (const [dx, dy] of [[-2,-2], [-2,2], [2,-2], [2,2]]) {
-      const touch = new PrismSimulation(level);
-      for (const action of PRISM_SOLUTIONS[index]) {
-        if (action.color) touch.selectColor(action.color);
-        assert.ok(touch.fire({x: action.x + dx, y: action.y + dy})); resolve(touch);
-      }
-      assert.equal(touch.stars, 3, `${level.id}: touch tolerance ${dx},${dy}`);
+  }
+  // Both touch rounding and a slightly imprecise tap must leave a viable route.
+  for (const dx of [-2,0,2]) for (const dy of [-2,0,2]) {
+    const touch = new PrismSimulation(level);
+    for (const action of index === 0 ? [level.nodes[2]] : PRISM_SOLUTIONS[index]) {
+      if (action.color) touch.selectColor(action.color);
+      assert.ok(touch.fire({x: action.x + dx, y: action.y + dy})); resolve(touch);
     }
+    assert.equal(touch.stars, 3, `${level.id}: touch tolerance ${dx},${dy}`);
+    assert.equal(touch.earnedBloom,true,`${level.id}: blossom tolerance ${dx},${dy}`);
   }
   for (const extra of [1, 2]) {
     const retry = new PrismSimulation(level);
@@ -152,11 +169,13 @@ for (const [index, level] of PRISM_LEVELS.entries()) {
       assert.ok(retry.fire(action)); resolve(retry);
     }
     assert.equal(retry.stars, 3 - extra, `${level.id}: shot budget and star thresholds`);
+    assert.equal(retry.earnedBloom,false);
   }
   console.log(`PASS ${String(index + 1).padStart(2, '0')} ${level.id}: ${sim.shots} pulse(s), 3 stars`);
 }
 assert.equal(prismProgress(save.data).completed, PRISM_LEVELS.length);
 assert.equal(prismProgress(save.data).stars, PRISM_LEVELS.length * 3);
+assert.equal(prismProgress(save.data).blooms.length, PRISM_LEVELS.length, 'Replays keep earlier blossoms');
 const { prism: _prism, ...legacy } = save.data;
 assert.equal(JSON.stringify(legacy), original, 'Arcade progress, currency and awards survive unchanged');
 
@@ -216,6 +235,7 @@ for (const [i, level] of PRISM_LEVELS.entries()) {
     assert.deepEqual(restored.aim, sim.aim);
   }
   assert.equal(restored.undo(), false);
+  assert.equal(restored.bloomLit, false, 'Undo restores the unlit blossom');
 }
 const firstLevel = PRISM_LEVELS[0];
 const valid = new PrismSimulation(firstLevel).checkpoint();
@@ -238,6 +258,7 @@ const migrated = prismProgress(fullLegacy);
 assert.deepEqual(migrated.levels, fullLegacy.prism.levels);
 assert.equal(migrated.completed, 18);
 assert.equal(migrated.stars, 54);
+assert.deepEqual(migrated.blooms, [], 'Legacy scores are retained independently of the new collection');
 assert.equal(PRISM_LEVELS[migrated.unlocked].id, 'dew-ladder', 'The completed original campaign opens garden 19');
 const disk = new Map(), guest = { isGuest: true };
 globalThis.localStorage = {

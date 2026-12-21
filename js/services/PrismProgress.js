@@ -11,9 +11,11 @@ export function prismProgress(data) {
       levels[level.id] = { stars: item.stars, bestShots: item.bestShots };
     }
   }
+  const blooms = [...new Set(Array.isArray(source.blooms) ? source.blooms : [])]
+    .filter(id => typeof id === 'string' && levels[id]?.stars === 3);
   let unlocked = 0;
   while (unlocked < PRISM_LEVELS.length - 1 && levels[PRISM_LEVELS[unlocked].id]) unlocked++;
-  return { version: 1, levels, unlocked, stars: Object.values(levels).reduce((sum, item) => sum + item.stars, 0),
+  return { version: 1, levels, blooms, unlocked, stars: Object.values(levels).reduce((sum, item) => sum + item.stars, 0),
     completed: Object.keys(levels).length };
 }
 
@@ -28,7 +30,9 @@ export async function savePrismWin(save, simulation) {
       stars: Math.max(previous?.stars || 0, simulation.stars),
       bestShots: Math.min(previous?.bestShots || Infinity, simulation.shots),
     };
-    save.data.prism = { version: 1, levels: progress.levels };
+    const {levels, blooms} = progress;
+    if (simulation.earnedBloom && !blooms.includes(simulation.level.id)) blooms.push(simulation.level.id);
+    save.data.prism = { version: 1, levels, blooms };
   });
   return true;
 }

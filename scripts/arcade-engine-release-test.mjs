@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { chromium, firefox, webkit } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
 import { MATERIAL_ASSETS } from '../js/engine/materialAssets.js';
+import { arenaWorld } from '../js/renderers/arenaWorld.js';
 import { publicModes } from './lib/arcade-modes.mjs';
 
 const modes = process.env.SCS_ARCADE_MODES?.split(',') || publicModes;
@@ -17,7 +18,7 @@ const base = process.env.SCS_BASE || server.baseUrl;
 const receipts = [];
 await mkdir(out, { recursive: true });
 
-// The preview still uses the authored deck image; the playfield has no bitmap.
+// The preview uses the deck image. The live scene sits behind the engine.
 async function checkDeck(page, file) {
   const finish = await page.evaluate(async file => {
     const image = new Image();
@@ -118,7 +119,15 @@ try {
           assert.ok(renderer.pixels <= 1024 * 1536);
           assert.equal(renderer.material, true);
           assert.equal(renderer.materialFile, null);
-          assert.match(await page.locator('.arcade-engine-layer').evaluate(el => getComputedStyle(el).backgroundImage), /^radial-gradient\(/);
+          const scenery = await page.locator('.arcade-engine-layer').evaluate(el => getComputedStyle(el).backgroundImage);
+          const tall = await page.evaluate(() => matchMedia('(max-aspect-ratio:3/4)').matches);
+          const sorting = ['klassik','beginner','mix'].includes(mode);
+          assert.match(scenery, tall || sorting ? /^linear-gradient\(/ : /^radial-gradient\(/);
+          if (tall) {
+            const size = await page.locator('.arcade-engine-layer').evaluate(el => getComputedStyle(el).backgroundSize);
+            assert.match(size, /auto 74%$/, `${mode}: phone landscape keeps more of the illustration in view`);
+          }
+          assert.ok(scenery.includes(`/${arenaWorld(mode).room}`), `${mode}: location matches the catalog`);
           assert.equal(await page.locator('#game').getAttribute('data-arena-material'), mode);
           if (!hasStations) {
             assert.equal(renderer.solid, null, 'No mesh or material pass behind standalone stimuli');
