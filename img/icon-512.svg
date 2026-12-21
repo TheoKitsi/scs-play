@@ -2,11 +2,14 @@
   <title>SCS Play</title>
   <defs>
     <linearGradient id="glass-field" x1="0" y1="0" x2=".73" y2="1">
-      <stop stop-color="#33445C"/><stop offset=".52" stop-color="#1B283D"/><stop offset="1" stop-color="#0D1726"/>
+      <stop stop-color="#425BB7"/><stop offset=".53" stop-color="#252858"/><stop offset="1" stop-color="#101732"/>
     </linearGradient>
     <radialGradient id="glass-light" cx=".44" cy=".35" r=".61">
       <stop stop-color="#A2BCE4" stop-opacity=".16"/><stop offset="1" stop-color="#A2BCE4" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="sunset" gradientUnits="userSpaceOnUse" x1="256" y1="56" x2="256" y2="444">
+      <stop stop-color="#4853B8"/><stop offset=".34" stop-color="#FB8FAB"/><stop offset=".55" stop-color="#FFD187"/><stop offset=".57" stop-color="#E785A2"/><stop offset="1" stop-color="#273269"/>
+    </linearGradient>
     <linearGradient id="crown" gradientUnits="userSpaceOnUse" x1="222" y1="142" x2="299" y2="226">
       <stop stop-color="#E9EBFF"/><stop offset=".4" stop-color="#AFBAF5"/><stop offset="1" stop-color="#7392D0"/>
     </linearGradient>
@@ -38,7 +41,14 @@
   <rect width="512" height="512" fill="url(#glass-field)"/>
   <rect width="512" height="512" fill="url(#glass-light)"/>
   <g id="brand-mark">
-    <!-- Each shard has one continuous silhouette. The gap is transparent at every size. -->
+    <!-- A tiny coast at sunset. Only the silhouettes carry over to monochrome. -->
+    <path fill="#12183A" d="M256 49a207 207 0 1 1 0 414 207 207 0 0 1 0-414Z"/>
+    <path fill="url(#sunset)" d="M256 60a196 196 0 1 1 0 392 196 196 0 0 1 0-392Z"/>
+    <path fill="#FFEEB7" d="M260 165a78 78 0 1 1 0 156 78 78 0 0 1 0-156Z"/>
+    <path fill="#78518F" d="M61 253l41-42 81 49 37-19 76 37 78-49 14 9 44-44 19 61-1 16H62Z"/>
+    <path fill="#35346E" d="M60 249l23-9 68 35 26-9 62 19 50-7 46 2 54-22 24 6 39-22-2 43H62Z"/>
+    <path fill="#FFF6C6" d="M88 188h131l-46 6H89Zm226 15h121l-1 5h-77ZM96 297h126l-45 6h-67Zm195 12h126l-19 6h-91ZM197 325h126l-60 6Z"/>
+    <path fill="#151D47" d="m282 57 60 183-155 58 13-84ZM346 231l-43 105-80 120-32-166ZM150 107a44 44 0 1 1 0 88 44 44 0 0 1 0-88ZM340 110h44q19 0 19 19v44q0 19-19 19h-44q-19 0-19-19v-44q0-19 19-19ZM149 318l54 93H95Zm214-6 19 39 42 7-30 30 6 42-37-20-39 20 9-43-31-30 43-6Z"/>
     <path data-ink="true" fill="url(#crown)" d="m280 77 51 157-131 48 9-66z"/>
     <path fill="url(#crown-side)" d="m280 77 51 157-63-18z"/>
     <path fill="url(#cleavage)" d="m200 282 68-66 63 18z"/>
@@ -49,5 +59,6 @@
     <path data-ink="true" fill="url(#blue-glass)" d="M343 119h39q12 0 12 12v40q0 12-12 12h-39q-12 0-12-12v-40q0-12 12-12z"/>
     <path data-ink="true" fill="url(#green-glass)" d="m147 340q2-4 4 0l34 59q2 3-2 3h-66q-4 0-2-3z"/>
     <path data-ink="true" fill="url(#amber-glass)" d="m363 333 13 27 29 4-21 21 4 28-25-13-26 13 5-28-21-21 29-4z"/>
+    <path fill="#FFFADE" d="m214 85 6 20 17 6-17 5-6 21-5-21-19-5 19-6ZM387 179l5 14 14 5-14 4-5 14-4-14-14-4 14-5ZM158 310l6 18 17 5-17 4-6 18-5-18-17-4 17-5Z"/>
   </g>
 </svg>

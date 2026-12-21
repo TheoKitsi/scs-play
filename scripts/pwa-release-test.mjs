@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { startStaticServer } from './lib/static-server.mjs';
 import { MATERIAL_FILES } from '../js/engine/materialAssets.js';
+import { CONFIG } from '../js/config.js';
+import { arenaWorld } from '../js/renderers/arenaWorld.js';
 
 const EXTERNAL_BASE = process.env.SCS_BASE || '';
 
@@ -162,7 +164,9 @@ async function run() {
     const art = await page.evaluate(async files => Promise.all(files.map(async src => {
       const image = new Image(); image.src = src; await image.decode();
       return { src, width: image.naturalWidth, height: image.naturalHeight };
-    })), [...MATERIAL_FILES,...['archive','calculus','optics','seed'].map(name=>`img/scenery/${name}.webp`)]);
+    })), [...MATERIAL_FILES, ...CONFIG.MODE_ORDER.map(mode => arenaWorld(mode).room),
+      ...['coast','coast-day','coast-night','coast-morning','seed','mirrors','palace'].map(name=>`img/scenery/${name}.webp`)]);
+    assert.equal(new Set(art.map(image => image.src)).size, art.length, 'Every arcade mode has a distinct location');
     assert.ok(art.every(image => image.width > 0 && image.height > 0), 'All original materials and restoration atlases decode offline before their first use');
     console.log(`PASS all ${art.length} material and studio assets decoded offline`);
     for (const track of state.tracks) {
@@ -218,7 +222,8 @@ async function run() {
         await page.goto(new URL(`${file}?lang=${lang}`, base).href, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(language => document.documentElement.lang === language && document.querySelector(`article[lang="${language}"]:not([hidden])`), lang);
         assert.equal(await page.locator('article:not([hidden]) h1').count(), 1, 'Offline legal navigation must not fall back to the game');
-        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'rgb(12, 18, 29)');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'rgb(17, 25, 50)');
+        assert.match(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundImage), /\/img\/scenery\/coast\.webp/);
       }
     }
     console.log('PASS offline bilingual legal documents and their own stylesheet/script');

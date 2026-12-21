@@ -113,6 +113,9 @@ export function showSettings(fromPause, showHome, showPausedGame) {
   $('#toggleColorblind').checked = save.getSetting('colorblind');
   $('#toggleMotion').checked     = save.getSetting('reducedMotion');
   $('#toggleDepth').checked      = Boolean(save.getSetting('arenaDepth'));
+  const coast = $('#selectCoast');
+  coast.value = save.getSetting('coastTime');
+  if (!coast.value) coast.value = 'auto';
   $('#toggleBestRun').checked    = Boolean(save.getSetting('bestRunGhost'));
   $('#toggleHaptics').checked    = save.getSetting('haptics');
   $('#toggleSound').checked      = save.getSetting('sound');
@@ -241,6 +244,7 @@ export function bindSettings(showHome) {
 
   bind('#toggleColorblind', 'colorblind', v => { app.colorblind = v; });
   bind('#toggleBestRun', 'bestRunGhost');
+  bind('#selectCoast', 'coastTime');
   bind('#toggleMotion', 'reducedMotion', v => {
     applyMotionPreference(v);
     app.effects?.setReduced(v);

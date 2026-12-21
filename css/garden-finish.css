@@ -208,13 +208,4 @@
   .pw-status {min-height:1.4em; margin:4px 0 8px}
 }
 body[data-reduced-motion] #prism *,body[data-reduced-motion] #prism *::before {transition:none!important; animation:none!important; scroll-behavior:auto}
-/* On a short handset keep the launcher on screen while the instrument
-   panel changes page. Opening target lists must not move the ray. */
-@media(orientation:portrait) and (max-width:699px){
-  #prism[data-pw-view=game] .pw-shell{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px}
-  #prism[data-pw-view=game] .pw-play-view{container-type:size;min-height:0;width:100%;padding:0}
-  #prism[data-pw-view=game] .pw-play-layout{height:100%;display:grid;grid-template:min(60%,126cqw) minmax(0,1fr) / minmax(0,1fr);gap:4px;justify-items:center}
-  #prism[data-pw-view=game] .pw-arena{min-width:0;width:min(94.5%,45cqh)}
-  #prism[data-pw-view=game] .pw-console{min-height:0;height:100%;display:block;overflow-y:auto}
-}
 #prism[data-page-box]{justify-content:flex-start}

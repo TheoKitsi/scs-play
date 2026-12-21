@@ -1,7 +1,7 @@
 {
-  "name": "SCS Play — Swipe Sort Score",
+  "name": "SCS Play – Beyond the Horizon",
   "short_name": "SCS Play",
-  "description": "Sortiere Farben und Formen im Blitz und schlage deine beste Serie. Auch offline spielbar.",
+  "description": "Entdecke die Küstenstadt mit 11 Arcade-Modi und 180 Rätseln im Lichtgarten. Auch offline spielbar.",
   "shortcuts": [
     { "name": "Farben und Formen spielen", "short_name": "Sortieren", "url": "./index.html?view=play" },
     { "name": "Lichtgarten weiterspielen", "short_name": "Lichtgarten", "url": "./index.html?view=garden" },
@@ -11,8 +11,8 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "portrait",
-  "theme_color": "#162535",
-  "background_color": "#162535",
+  "theme_color": "#111932",
+  "background_color": "#111932",
   "scope": "./",
   "categories": ["games", "entertainment"],
   "lang": "de",

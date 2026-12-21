@@ -25,7 +25,6 @@ import app                   from '../appState.js';
 
 /* ═══════ Hero Carousel State ═══════ */
 let carouselIdx = 0;            // current index into MODE_ORDER
-let carouselTouchX = null;      // touch start X for swipe
 let carouselAnimating = false;  // prevent double-swipe
 const SWIPE_THRESHOLD = 40;     // px minimum for swipe
 
@@ -140,7 +139,7 @@ export function openModePicker(onCancel) {
     <h3 id="picker-${group.key}">${t(group.key)} <span>${String(group.modes.length).padStart(2,'0')}</span></h3><div class="mode-picker-grid">${group.modes.map(mode => {
       const unlocked = app.save.isModeUnlocked(mode);
       return `<button type="button" class="mode-choice${unlocked ? '' : ' mode-choice--locked'}" data-mode-choice="${mode}" aria-pressed="${mode === selected}">
-         <span class="catalog-cover">${getModeSVG(mode)}</span>
+         <span class="catalog-cover"><img alt="" src="${arenaWorld(mode).room}" decoding="async">${getModeSVG(mode)}</span>
         <span class="mode-choice-name">${t(`mode_${mode}`)}</span>
         <span class="mode-choice-task">${t(`task_${mode}`)}</span>
         <span class="mode-choice-meta">${unlocked ? t(`world_${arenaWorld(mode).id}`) : `${icon('lock')}${t('mode_locked', { n: getUnlockLevel(mode) })}`}</span>
@@ -291,6 +290,7 @@ function positionSlides() {
   const world = arenaWorld(currentMode);
   const home = $('#home');
   home.dataset.worldFamily = world.family;
+  home.style.setProperty('--catalog-photo', `url("${new URL(world.room, document.baseURI).href}")`);
   setText('#modePosition', `${String(carouselIdx + 1).padStart(2, '0')} / ${total}`);
   const currentSlide = slides[carouselIdx];
   const status = $('#heroCarouselStatus');
@@ -388,21 +388,25 @@ function initCarouselListeners() {
     }
   });
 
-  // Touch/swipe on slider
+  // Leave vertical gestures to the page and multi-touch to browser zoom.
   const slider = $('#heroSlider');
   if (slider) {
+    let start = null;
     slider.addEventListener('touchstart', (e) => {
-      carouselTouchX = e.touches[0].clientX;
+      start = e.touches.length === 1 ? e.touches[0] : null;
     }, { passive: true });
-
+    slider.addEventListener('touchcancel', () => { start = null; }, { passive: true });
     slider.addEventListener('touchend', (e) => {
-      if (carouselTouchX === null) return;
-      const dx = e.changedTouches[0].clientX - carouselTouchX;
-      carouselTouchX = null;
-      if (Math.abs(dx) > SWIPE_THRESHOLD) {
+      const from = start;
+      start = null;
+      if (!from || e.touches.length || window.visualViewport?.scale > 1) return;
+      const dx = e.changedTouches[0].clientX - from.clientX;
+      const dy = e.changedTouches[0].clientY - from.clientY;
+      if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) >= Math.abs(dy) * 1.4) {
+        if (e.cancelable) e.preventDefault();
         navigateCarousel(dx < 0 ? 1 : -1);
       }
-    }, { passive: true });
+    }, { passive: false });
 
   }
 
@@ -592,7 +596,9 @@ function updateDailyCard() {
       title.before(topic);
     }
     const daily = app.game.constructor.dailyConfig();
-    dailyCard.dataset.catalogFamily = arenaWorld(daily.mode).family;
+    const world = arenaWorld(daily.mode);
+    dailyCard.dataset.catalogFamily = world.family;
+    dailyCard.style.setProperty('--catalog-photo', `url("${new URL(world.room, document.baseURI).href}")`);
     topic.textContent = `${t(`mode_${daily.mode}`)} · ${t(`play_${daily.playType}`)}`;
     for (const el of [dailyBtn, dailyReward]) el?.removeAttribute('data-i18n');
     if (dailyBtn) dailyBtn.disabled = hasDailyPlayed;

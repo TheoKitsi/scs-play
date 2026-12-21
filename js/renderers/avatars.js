@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════
    SCS Play — Avatar SVG Renderer
-   Generates inline SVG for 16 avatar icons
+   Generates inline SVG for avatar icons
    + helper to render avatar as HTML (SVG or photo).
    ═══════════════════════════════════════ */
 import { CONFIG } from '../config.js';
@@ -18,6 +18,25 @@ export function avatarSVG(icon, color, size = 40) {
   let inner = '';
 
   switch (icon) {
+    case 'sakura':
+      inner = `<g transform="scale(${s/40})" fill="${color}">${Array.from({length:5}, (_, i) =>
+        `<path transform="rotate(${72*i} 20 20)" d="M20 21Q8 10 16 2L20 6 24 2Q32 10 20 21Z"/>`).join('')}
+        <circle cx="20" cy="20" r="4" fill="#ffdf95"/></g>`;
+      break;
+    case 'shrine':
+      inner = `<g transform="scale(${s/40})"><path fill="${color}" d="M1 4Q20 9 39 4L36 11H4ZM5 15H35V19H5ZM9 10H14L12 36H6ZM26 10H31L34 36H28Z"/>
+        <path fill="#ffdb9b" d="M18 10H22V18H18ZM5 32H13V35H5ZM27 32H35V35H27Z"/></g>`;
+      break;
+    case 'peak':
+      inner = `<g transform="scale(${s/40})"><circle cx="30" cy="10" r="7" fill="#ffc48b"/>
+        <path fill="${color}" d="M1 30L18 5 39 30ZM6 32H34L29 35H10Z"/>
+        <path fill="#fff6ea" d="M18 5L27 16 19 14 15 18 11 16Z"/></g>`;
+      break;
+    case 'lantern':
+      inner = `<g transform="scale(${s/40})"><path fill="#ffdb9b" d="M13 1H27V8H13ZM13 27H27V32H13ZM18 32H22V39H18Z"/>
+        <rect x="7" y="5" width="26" height="24" rx="9" fill="${color}"/>
+        <path stroke="#fff4e5" stroke-width="2" opacity=".8" d="M9 12H31M9 17H31M9 22H31"/></g>`;
+      break;
     case 'circle':
       inner = `<circle cx="${h}" cy="${h}" r="${r}" fill="${color}"/>`;
       break;

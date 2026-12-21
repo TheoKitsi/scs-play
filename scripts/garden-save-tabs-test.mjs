@@ -110,6 +110,7 @@ try {
   await a.locator('#pwNext:enabled').waitFor({ timeout: 5000 });
   const expected = { stars: 3, bestShots: 1 };
   assert.deepEqual(await levels(a), { 'first-light': expected, resonance: expected });
+  assert.deepEqual(await a.evaluate(() => JSON.parse(localStorage.getItem('scs_save:guest')).prism.blooms), ['resonance']);
   for (const page of [a, b]) {
     await page.reload();
     assert.match(await page.locator('.hub-record').innerText(), /6 \/ \d+ Sterne/);

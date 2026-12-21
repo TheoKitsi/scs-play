@@ -70,7 +70,9 @@ async function check(mode, lang, width, height) {
     if (await page.locator('#modeInstructionOverlay.active').count()) await page.locator('#btnStartAfterInstruction').click();
     await page.waitForFunction(mode => mode === 'sequenz' ? document.querySelector('#resonanceStage[data-phase=recall]') :
       __SCS_QA__.gameState()?.stimulusAge > 150, mode);
-    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 150)));
+    // The test runner must send pauseAt back across the browser connection
+    // before this instant. Leave headroom for rendering the first frame.
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 500)));
     await page.evaluate(async () => {
       const { default: app } = await import('/js/appState.js');
       globalThis.inputLog = [];
@@ -136,7 +138,73 @@ async function check(mode, lang, width, height) {
         await expectInput([['answer', dir]], () => page.keyboard.press(key), `focused pad, ${key}`);
       }
     }
+    const send = (type, point) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints:point ? [point] : []});
+    if (width === 360) {
+      const start = await center('#centerPlatform');
+      const left = await center(pad('ul')), right = await center(pad('ur'));
+      const r = await page.locator(pad('ur')).boundingBox();
+      const edge = {x:right.x, y:r.y + r.height + 5};
+      const preview = page.locator('#game .corner-shape.drag-over');
+      await expectInput([], async () => {
+        await send('touchStart', start);
+        await send('touchMove', left);
+        assert.equal(await preview.getAttribute('data-dir'), 'ul');
+        await send('touchMove', right);
+        assert.equal(await preview.getAttribute('data-dir'), 'ur');
+        assert.deepEqual(await preview.boundingBox(), r, 'The highlighted key stays put');
+        await send('touchMove', edge);
+        assert.equal(await preview.count(), mode === 'fokus' ? 0 : 1, 'Only a held key tolerates lift jitter; Focus stays directional');
+        await send('touchMove', offset(edge, 0, 10));
+        assert.equal(await preview.count(), 0);
+        await send('touchCancel');
+      }, 'adjust, move clear, cancel');
+      await expectInput([], async () => {
+        await send('touchStart', start);
+        await send('touchMove', right);
+        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await send('touchEnd');
+        assert.equal(await preview.count(), 0);
+      }, 'resizing while dragging cancels');
+      await expectInput([], () => stroke(start,{x:width+15,y:left.y}), 'lifting beyond the screen cancels');
+      if (mode !== 'fokus') {
+        await expectInput([['answer','ur']], async () => {
+          await send('touchStart', start);
+          await send('touchMove', right);
+          await send('touchMove', edge);
+          await send('touchEnd');
+        }, 'sliding 5px off a selected pad still uses that pad');
+      }
+    }
     if (mode === 'klassik') {
+      const start = await center('#centerPlatform');
+      const left = await center(pad('ul')), right = await center(pad('ur'));
+      await expectInput([['reject', null]], () => stroke(start, offset(start, 0, -55)), 'straight between two targets');
+      await expectInput([], async () => {
+        await send('touchStart', start);
+        await send('touchMove', left);
+        assert.equal(await page.locator('.corner-shape.drag-over').getAttribute('data-dir'), 'ul');
+        await send('touchMove', offset(start, -21, -18));
+        await send('touchEnd');
+      }, 'pulling the piece back to the middle cancels a drag');
+      await expectInput([['answer','ur']], async () => {
+        await send('touchStart', start);
+        await send('touchMove', left);
+        await send('touchMove', right);
+        await send('touchEnd');
+      }, 'changing the target before release answers only the final one');
+      await expectInput([], async () => {
+        await send('touchStart', start);
+        await send('touchMove', right);
+        await send('touchCancel');
+      }, 'a system-cancelled touch leaves no answer');
+      assert.equal(await page.locator('.drag-over').count(),0);
+      await expectInput([], async () => {
+        await page.mouse.move(start.x,start.y);
+        await page.mouse.down();
+        await page.mouse.move(left.x,left.y);
+        await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+        await page.mouse.up();
+      }, 'releasing after a focus loss cannot answer');
       await page.locator('#btnPause').tap();
       await page.locator('#btnResume').focus();
       await expectInput([], () => page.keyboard.press('KeyQ'), 'paused');

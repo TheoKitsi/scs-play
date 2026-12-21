@@ -16,6 +16,7 @@ if (out) mkdirSync(out, { recursive: true });
 const reports = [];
 const modes = process.env.SCS_ARENA_MODES?.split(',') || publicModes;
 const smallPhone = { width: 320, height: 568 };
+const tallPhone = { width: 411, height: 891 };
 
 async function checkMixSwitch(page, touch) {
   const pads = page.locator('#game .corner-shape:visible');
@@ -395,6 +396,12 @@ try {
               }
               const phone = viewport.width === 360;
               if (phone) {
+                await page.setViewportSize(tallPhone);
+                await page.clock.runFor(64);
+                await checkTask(page, mode, view.phase);
+                const head = await page.locator('#game .hud').boundingBox();
+                assert.ok(head.height < tallPhone.height * .18, `${mode}: compact phone header, got ${head.height}px`);
+                await capture('task');
                 await page.setViewportSize(smallPhone);
                 await page.waitForFunction(height => document.querySelector('#game').clientHeight === height, smallPhone.height, { polling: 30, timeout: 3000 });
                 await checkTask(page, mode, view.phase);
@@ -403,7 +410,7 @@ try {
               }
               await page.emulateMedia({ reducedMotion: 'reduce' });
               await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
-              for (const size of phone ? [viewport, smallPhone] : [viewport]) {
+              for (const size of phone ? [viewport, tallPhone, smallPhone] : [viewport]) {
                 if (phone) await page.setViewportSize(size);
                 await page.waitForFunction(height => document.querySelector('#game').clientHeight === height, size.height, { polling: 30, timeout: 3000 });
                 // Resize clears the canvas before its coalesced measurement

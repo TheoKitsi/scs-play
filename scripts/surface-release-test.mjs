@@ -134,18 +134,45 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
         await home();
 
         await page.locator('#homeAvatar').click(); await shot('16-avatar');
+        for (const icon of ['shrine', 'peak', 'lantern', 'sakura']) {
+          await page.locator(`.avatar-grid-item[data-icon="${icon}"]`).click();
+          assert.equal(await page.locator('#avatarPreviewSvg svg path').count() > 0, true);
+          assert.doesNotMatch(await page.locator('#avatarPreviewCaption strong').innerText(),/avatar_icon_/);
+        }
         const image = await page.evaluate(() => {
           const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
           const ctx = canvas.getContext('2d'); ctx.fillStyle = '#7C3AED'; ctx.fillRect(0, 0, 64, 64); ctx.fillStyle = '#C4CEDD'; ctx.fillRect(12, 12, 40, 40);
           return canvas.toDataURL().split(',')[1];
         });
-        await page.locator('#avatarFileInput').setInputFiles({ name: 'review.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+        const photo = { name: 'review.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') };
+        if (view.name === 'phone') {
+          // A previous write can hold the queue past the user's next selection.
+          await page.evaluate(async () => {
+            const { default: { save } } = await import('/js/appState.js');
+            await save._writes;
+            save._writes = new Promise(resolve => { window.releaseAvatarQueue = resolve; });
+            window.avatarQueue = save._writes;
+          });
+          await page.locator('#avatarFileInput').setInputFiles(photo);
+          await page.waitForFunction(async () => (await import('/js/appState.js')).default.save._writes !== window.avatarQueue);
+          await page.locator('.avatar-grid-item[data-icon="sakura"]').click();
+          const stored = await page.evaluate(async () => {
+            const { default: { save } } = await import('/js/appState.js');
+            window.releaseAvatarQueue();
+            await save._writes;
+            return Boolean(save.getAvatar().photo);
+          });
+          assert.equal(stored, false, 'A superseded upload must not store the image after choosing an icon');
+        }
+        await page.locator('#avatarFileInput').setInputFiles(photo);
         await page.locator('#btnAvatarRemovePhoto').waitFor({ state: 'visible' }); await shot('17-avatar-photo');
         await page.locator('#btnAvatarRemovePhoto').click();
         assert.equal(await appState(async () => (await import('/js/appState.js')).default.save.getAvatar().photo), undefined);
         await page.locator('#avatarFileInput').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('invalid image data') });
         await page.waitForFunction(() => document.querySelector('#avatarUploadStatus').textContent.includes('lesbare'));
         await shot('17-avatar-error'); await page.locator('#btnAvatarSave').click();
+        await page.locator('#home.active').waitFor();
+        assert.equal(await appState(async () => (await import('/js/appState.js')).default.save.getAvatar().icon), 'sakura');
 
         await page.locator('#btnSettings').click(); await shot('18-settings');
         await page.locator('#toggleDepth').check();
@@ -204,6 +231,18 @@ export async function runSurfaceReview({ out = process.env.SCS_REVIEW_OUT || '',
           await page.mouse.down();
           await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2, { steps: 6 });
           await page.mouse.up();
+        } else if (view.name === 'small') {
+          const center = await page.locator('#tutTryCenter').boundingBox();
+          const key = await answer.boundingBox();
+          const x = center.x + center.width/2, y = center.y + center.height/2;
+          const dx = key.x + key.width/2 - x, dy = key.y + key.height/2 - y;
+          const scale = 30 / Math.hypot(dx, dy);
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x + dx*scale, y + dy*scale);
+          await page.mouse.up();
+          assert.equal(await page.locator('#tutTryFeedback').innerText(), await appState(async () => (await import('/js/i18n.js')).t('correct')),
+            'A short flick towards the marked key follows the tutorial layout');
         } else {
           await answer.focus();
           await page.keyboard.press('Enter');

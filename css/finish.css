@@ -6,5 +6,7 @@
 @import url('./round-finish.css');
 @import url('./system-finish.css');
 @import url('./navigation-finish.css');
+@import url('./coast.css');
+@import url('./garden-play.css');
 
 .launch-notice{position:fixed;z-index:90;inset:max(12px,env(safe-area-inset-top)) auto auto 50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:9px 16px;border:1px solid var(--outline);border-radius:18px;background:var(--surface);color:var(--text);font:550 .9rem/1.4 var(--font-display);text-align:center;pointer-events:none}

@@ -2,11 +2,11 @@
 :root {
   color-scheme: dark;
   font: 100%/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
-  background: radial-gradient(ellipse at 32% 0%, #202c41, #0c121d 58%) fixed #0c121d;
+  background: linear-gradient(#111932cf,#111932f5) fixed,url("../img/scenery/coast.webp") center/cover fixed #111932;
   color: #f4f7fc;
-  --surface: #172131;
-  --line: #384354;
-  --link: #c4e7e4;
+  --surface: #171f3b;
+  --line: #424a70;
+  --link: #ffdb9b;
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -27,7 +27,7 @@ a { color: var(--link); text-underline-offset: .2em; text-decoration-thickness: 
 header a, footer a, summary { min-height: 44px; padding-block: .5rem }
 header a, footer a { display: inline-flex; align-items: center; font-weight: 600; font-size: .9rem }
 nav a { padding-inline: .7rem; border-radius: .65rem; text-decoration: none }
-nav a[aria-current] { background: #c4e7e4; color: #162536; text-decoration: underline; text-underline-offset: .22em }
+nav a[aria-current] { background: var(--link); color: #162536; text-decoration: underline; text-underline-offset: .22em }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px }
 main { margin-block: .4rem; padding:clamp(16px,4vw,36px); border:1px solid var(--line); border-radius:20px; background:linear-gradient(150deg,#1d293b,var(--surface) 17rem); box-shadow:inset 0 1px #ffffff12,0 8px 26px #0002 }
 .imprint { margin:0 0 .8rem; color:var(--link); font-size:.8rem; font-weight:650; letter-spacing:.06em }

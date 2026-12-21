@@ -1,0 +1,292 @@
+/* Sunset railway. The sky and signs are separate from all live answer faces. */
+#hub {
+  --night:#111932;
+  --peach:#ffdb9b;
+  --coast:url("../img/scenery/coast.webp");
+  background:linear-gradient(180deg,transparent 26%,#11193255 37%,var(--night) 49%),
+    var(--coast) center top / max(100%,68svh) auto no-repeat var(--night);
+}
+#hub .hub-shell {--text:#fff8ee;--text-dim:#d1dbf7;--outline:#ffffff26;color:var(--text)}
+#hub[data-light=morning] {--coast:url("../img/scenery/coast-morning.webp")}
+#hub[data-light=day] {--coast:url("../img/scenery/coast-day.webp")}
+#hub[data-light=night] {--coast:url("../img/scenery/coast-night.webp")}
+.coast-wind {position:absolute;inset:0;pointer-events:none;overflow:hidden}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  body[data-perf-mode=high]:not([data-reduced-motion]) #hub.active .coast-wind i {
+    position:absolute;left:var(--start,13%);top:-14px;width:10px;height:6px;border-radius:90% 15%;
+    background:#ffdfed;animation:coast-petal 13s linear var(--delay,0s) infinite;
+  }
+  .coast-wind i:nth-child(2) {--start:36%;--delay:-4s}
+  .coast-wind i:nth-child(3) {--start:5%;--delay:-9s}
+}
+@keyframes coast-petal {
+  0% {transform:translate(0,0) rotate(30deg);opacity:0}
+  20% {opacity:.85}
+  55% {transform:translate(9vw,22svh) rotate(220deg)}
+  100% {transform:translate(26vw,42svh) rotate(390deg);opacity:0}
+}
+.hub-wordmark {position:relative;transform:rotate(-5deg) skew(-7deg);margin:4px 0 0 4px;isolation:isolate}
+.hub-wordmark h1 {
+  font:900 clamp(2.1rem,10vw,3.8rem)/1 Outfit,sans-serif;letter-spacing:-.06em;
+  color:#fffbee;-webkit-text-stroke:.13em #16204a;paint-order:stroke fill;
+  text-shadow:0 .09em #16204a,0 .13em #f67482,0 .17em #16204a;
+}
+.hub-wordmark em {font-style:normal;color:var(--peach)}
+.hub-wordmark::after {
+  content:"";position:absolute;left:96%;top:-9%;width:13%;aspect-ratio:1;
+  background:#fff4ab;clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%);
+}
+.hub-wordmark>span {
+  display:block;margin-top:.85em;background:#16204a;color:#fff4da;text-align:center;
+  padding:.28em .8em;letter-spacing:.18em;text-transform:uppercase;
+  font:700 clamp(.55rem,2.4vw,.77rem)/1.2 var(--font-display);
+}
+#hub .hub-settings {
+  background:var(--night);color:var(--text);border:1px solid #fff9;
+  box-shadow:0 3px #14244b;align-self:start;
+}
+#hub .hub-settings:hover {color:var(--peach)}
+.hub-shell header {align-items:start;padding-top:5px}
+.hub-intro header {min-height:clamp(78px,calc(45svh - 155px),310px)}
+.hub-game-list,.hub-secondary,.hub-index {
+  background:linear-gradient(145deg,#293561f5,#131d3afc 78%);
+  border:1px solid #aebfe669;box-shadow:0 5px 0 #090f26, inset 0 2px #ffffff12;
+  border-radius:20px 6px;padding:12px 14px;
+}
+.hub-game-list h2,.hub-caption h2 {
+  color:var(--peach);font:700 .82rem/1.35 var(--font-display);letter-spacing:.13em;
+  text-transform:uppercase;margin:0;
+}
+.hub-game-list,.hub-secondary {container:choices / inline-size}
+.hub-game-list h2 {margin-bottom:3px;text-transform:none;font-size:1rem;letter-spacing:.025em}
+.hub-game-list h2::before,.hub-caption h2::before {
+  content:"";display:inline-block;width:12px;height:12px;background:currentColor;margin-right:7px;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+}
+.hub-game-choice {padding:8px 0;position:relative;min-height:clamp(58px,9svh,78px)}
+.hub-game-choice+.hub-game-choice {box-shadow:inset 0 1px var(--outline)}
+.choice-scene,.hub-cover {
+  width:100%;height:auto;aspect-ratio:1.55;object-fit:cover;
+  border-radius:10px 3px;border:1px solid #fff6;box-shadow:0 2px #0f1730;
+}
+.hub-cover {width:clamp(48px,17vw,80px)}
+.hub-game-choice strong,.hub-mode strong {font:700 clamp(1.05rem,4.7vw,1.3rem)/1.14 Outfit,sans-serif}
+.hub-game-choice small,.hub-mode small {font:400 .85rem/1.24 Outfit,sans-serif;color:var(--text-dim)}
+.hub-game-choice:hover strong,.hub-row:hover strong,.hub-entry:hover strong {color:var(--peach)}
+.hub-duration {
+  display:grid;place-items:center;min-width:42px;padding:4px;border-radius:6px;white-space:nowrap;
+  color:#ace9ff;background:#152346;font-size:.79rem;letter-spacing:0;
+}
+.hub-resume .hub-duration {color:#b4ffdc;font-size:1.2rem;line-height:1}
+.hub-shell .hub-catalog {
+  display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:46px;
+  padding:6px 12px;border:1px solid #fff6c4;border-radius:12px 4px;
+  background:linear-gradient(165deg,#ffe6ab 35%,#ffb17e 100%) #ffb17e;color:#18203f;
+  font:750 1rem/1.2 Outfit,sans-serif;box-shadow:0 4px #b95057,0 6px #101633;
+}
+.hub-catalog span {font:700 1.4rem/1 var(--font-display)}
+.hub-catalog:is(:hover,:focus-visible) {background:#fff1b1}
+.hub-catalog:active {transform:translateY(2px)}
+.hub-secondary {margin-top:12px}
+.hub-caption {margin:6px 0}
+.hub-row,.hub-entry {min-height:60px;padding-block:9px}
+.hub-entry:last-child {border:0}
+.hub-entry>svg,.hub-next {color:var(--peach)}
+.hub-record {border-radius:20px 6px;border:1px solid #ffe6bf88}
+#hub[data-section=collection] header>div {padding:9px 14px;background:var(--night);border-radius:14px 5px}
+#hub .hub-chapters {background:var(--night)}
+#hub .hub-chapters button {color:var(--peach)}
+.play-dock,#home .menu-dock {
+  padding:4px;gap:4px;border:1px solid #ffffff47;border-radius:17px 6px;
+  background:#111932;color:#fff8ee;box-shadow:0 4px #090f26;
+}
+.menu-dock button,#prism .menu-dock button {color:#d1dbf7}
+.play-dock button[aria-current],#prism .play-dock button[aria-current] {
+  border-radius:12px 4px;background:#30375c;color:#ffdd9e;
+}
+.play-dock [aria-current] span {text-decoration:none}
+@media(max-width:799px) {
+  .hub-intro {padding-bottom:10px}
+  .hub-intro header {flex:1}
+  .hub-scroll[data-page-box] .hub-secondary {margin:0;min-height:calc(var(--hub-page-height) - 1px)}
+  #hub .hub-scroll[data-page-box] .hub-intro {min-height:calc(var(--hub-page-height) - 10px)}
+}
+@media(max-height:650px) and (max-width:799px) {
+  .hub-intro header {min-height:clamp(46px,calc(100svh - 472px),150px);margin-bottom:4px}
+  .hub-game-list {padding:8px 10px;margin-bottom:9px}
+  .hub-game-choice {padding-block:6px;gap:8px;min-height:56px}
+  .hub-game-choice small {font-size:.79rem}
+  .hub-game-choice .choice-scene {max-height:43px}
+}
+@media(min-width:800px) {
+  #hub {
+    background:linear-gradient(90deg,transparent 44%,#10173b55),var(--coast) center/cover var(--night);
+  }
+  #hub .hub-shell {position:relative;width:min(100%,1480px);padding:clamp(12px,4vh,58px) clamp(22px,5vw,80px) 6px}
+  #hub[data-section=play] .hub-shell {grid-template-columns:1fr clamp(380px,39vw,510px)}
+  #hub[data-section=play] .hub-scroll {grid-column:2;display:block;padding:4px 6px 12px}
+  #hub[data-section=play] .hub-scroll[data-page-box] {padding-bottom:0}
+  #hub[data-section=play] .hub-intro {display:block}
+  #hub[data-section=play] header {
+    position:absolute;left:5%;top:7%;width:40%;min-height:0;flex-direction:column;gap:25px
+  }
+  .hub-wordmark h1 {font-size:min(7.8vw,7.8rem,19svh,124px);white-space:nowrap}
+  .hub-wordmark>span {font-size:min(1.5vw,1.45rem,3.8svh,24px)}
+  #hub[data-section=play] .hub-settings {width:auto;height:auto;max-width:100%;overflow-wrap:anywhere;padding:4px 14px;gap:8px;border-radius:16px 5px}
+  #hub[data-section=play] .hub-settings span {display:inline}
+  #hub[data-section=play] .play-dock {grid-column:2;align-self:end}
+  #hub[data-section=collection] .hub-scroll {width:min(100%,980px);margin:auto;align-content:safe center}
+  .hub-game-list,.hub-secondary,.hub-index {padding:16px 20px}
+  .hub-game-choice {gap:16px;min-height:clamp(66px,8.5svh,86px)}
+  .hub-secondary {margin-top:17px}
+  .hub-secondary .hub-caption {margin-top:0}
+  .hub-secondary .hub-row {min-height:60px}
+  .hub-secondary .hub-cover {width:64px}
+  .hub-scroll>.page-controls {border-radius:10px 4px;background:#111932}
+}
+@media(min-width:800px) and (max-height:820px) {
+  #hub .hub-shell {padding-block:10px 0}
+  .hub-secondary,.hub-game-list {padding:10px 14px}
+  .hub-secondary .hub-row,.hub-secondary .hub-entry {min-height:50px;padding-block:6px}
+  .hub-game-choice {padding-block:6px;min-height:60px}
+}
+@container choices (max-width:14rem) {
+  .hub-game-choice {grid-template-columns:minmax(0,1fr) auto}
+  .choice-scene,.hub-cover {display:none}
+  .hub-row {flex-wrap:wrap}
+}
+@media(max-width:799px) {
+  .hub-wordmark h1 {font-size:min(14vw,clamp(2.1rem,10vw,3.8rem))}
+  .hub-wordmark>span {font-size:min(3vw,clamp(.55rem,2.4vw,.77rem))}
+}
+
+/* Illustrated locations follow the selected mode and the actual campaign region. */
+#boot,#tutorial,#auth,#settings,#store,#avatarSelect,#leaderboard,#achievements,#engagementReport,#results {
+  background:linear-gradient(#111932c9,#111932f5 75%),url("../img/scenery/coast.webp") center/cover #111932;
+}
+#boot {background-image:linear-gradient(#11193280,#111932de),url("../img/scenery/coast.webp")}
+#auth .auth-brand {background-image:linear-gradient(0deg,#152235 0%,#152235d9 22%,#14223222 67%),url("../img/scenery/coast.webp")}
+#tutorial .tut-visual {background:linear-gradient(#11193299,#111932cc),url("../img/scenery/optics.webp") center/cover}
+#store .screen-header,#avatarSelect .avatar-preview,#wheelOverlay .wheel-panel {
+  background:linear-gradient(95deg,#111932f5 12%,#111932e6 63%,#1119328c),url("../img/scenery/festival.webp") center/cover #111932;
+  border-radius:17px 5px;
+}
+#store .screen-header {padding-inline:10px}
+#avatarSelect .avatar-preview {
+  background-image:linear-gradient(95deg,#111932ed 45%,#11193277),url("../img/scenery/coast-morning.webp");
+}
+#avatarSelect .screen-content {padding-block-end:0;scroll-padding-bottom:calc(5rem + var(--page-controls-height,0px))}
+#avatarSelect .bottom-back-bar {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));
+  gap:6px;position:sticky;bottom:var(--page-controls-height,0px);z-index:15;
+  background:var(--bg);padding:8px 0 max(8px,var(--bottom-inset));margin:0;
+}
+#avatarSelect .bottom-back-bar button {
+  padding:8px;min-width:0;min-height:44px;font-size:.9rem;white-space:normal;overflow-wrap:anywhere;line-height:1.2;
+}
+@media(max-height:22rem) {
+  #avatarSelect .bottom-back-bar {position:static}
+}
+#wheelOverlay .wheel-panel {
+  background-image:linear-gradient(#111932b8,#111932ec 32%,#111932fa 85%),url("../img/scenery/festival.webp");
+}
+#settings .setting-group,#appDialog .app-dialog-panel,#modePicker .mode-picker-panel,
+#avatarSelect .avatar-grid-item,#store .shop-tab {border-radius:15px 5px}
+#settings .setting-group legend,#settings .settings-nav [aria-current=true] {color:#ffdb9b}
+#game #pauseOverlay {background:linear-gradient(#0b1331bd,#0b1331ed),var(--arcade-room) center/cover #111932}
+/* Equipped themes keep their own action colors. */
+body:not([class*="theme-"]) :is(#home #btnPlay:enabled,#game #pauseOverlay .btn-primary,#results #resPhase3 .btn-primary,#avatarSelect #btnAvatarSave) {
+  background:linear-gradient(165deg,#ffe6ab 35%,#ffb17e) #ffdb9b;
+  color:#18203f;border:1px solid #fff6c4;border-radius:12px 4px;box-shadow:0 3px #b95057;
+}
+#home .hero-slider {
+  border-radius:20px 6px;
+  background:linear-gradient(90deg,#141c39 3%,#141c39d9 68%,#141c3920 95%),var(--catalog-photo) center/cover #141c39;
+}
+#home .today-actions .wheel-card {--catalog-photo:url("../img/scenery/festival.webp")}
+#home .hero-slide-kicker {color:#ffdb9b}
+#modePicker .mode-picker-panel {
+  background:linear-gradient(#111932cf,#111932f7 23%),url("../img/scenery/coast-night.webp") center top/cover #111932;
+}
+#modePicker .mode-choice {border-radius:4px 14px}
+#modePicker .mode-choice:hover {background-color:#ffffff12}
+.catalog-cover {border-radius:10px 3px}
+.catalog-cover>img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#modePicker .catalog-cover .mode-preview {position:relative;filter:drop-shadow(0 2px 3px #101736)}
+#modePicker .mode-choice[aria-pressed=true] {background:var(--card);border-radius:4px 14px}
+#game :is(.arcade-engine-layer,.arena-scenery) {
+  background:radial-gradient(ellipse at center,#111932eb 8%,#111932cc 59%,#11193288),
+    var(--arcade-room) center/cover var(--surface);
+}
+/* The sorting pieces have no key backing. Bound the brightest pixel behind
+   them independently of the scene and keep labels on opaque HUD surfaces. */
+#game:is([data-arena-mode=beginner],[data-arena-mode=klassik],[data-arena-mode=mix]) :is(.arcade-engine-layer,.arena-scenery) {
+  background-image:linear-gradient(#080e23d9,#080e23e6),var(--arcade-room);
+}
+#game .hud {
+  background:linear-gradient(100deg,#111932f5 36%,#111932db 77%,#101630ed),
+    var(--arcade-room) center 35%/cover var(--bg);
+}
+#game .hud .btn-pause {background:#ffffff10;border-radius:50%;box-shadow:inset 0 1px #ffffff30}
+#game .hud .hud-scores {box-shadow:inset 0 1px #bad2ff36}
+#game .hud-instruction .mode-rule-label {color:var(--text)}
+body:not([class*="theme-"]) #game:not(:has(#gameNotice.visible[data-kind=rule])) .hud :is(.memory-readout strong,#modeRuleLabel[data-focus-cue]) {color:#ffdc9b}
+/* Fade each landscape into the sky and foreground on tall screens. A
+   full-height crop loses most of the scene and magnifies busy details. */
+@media(orientation:portrait) and (max-aspect-ratio:3/4) and (forced-colors:none) {
+  #game[data-arena-mode] :is(.arcade-engine-layer,.arena-scenery) {
+    background:
+      linear-gradient(#101a33 18%,#101a33c9 33%,#0a132acc 54%,#101a33bd 72%,#101a33 88%),
+      var(--arcade-room) center 60% / auto 74% no-repeat #101a33;
+  }
+  #game[data-mode-world=sort] :is(.arcade-engine-layer,.arena-scenery) {
+    background-image:linear-gradient(#101a33 18%,#080e23d9 33%,#080e23e6 55%,#080e23d9 74%,#101a33 88%),var(--arcade-room);
+  }
+}
+#results .results-content .results-panel {background:var(--bg);border-radius:18px 5px}
+#results .ticket-scene {width:80%}
+#results .score-ticket::before {background:linear-gradient(90deg,#141c39 11%,#141c39e8 43%,#141c3920)}
+#prism[data-pw-view=map] {
+  background:linear-gradient(#101a33d4,#101a33f5),url("../img/scenery/seed.webp") center/cover #101a33;
+}
+#prism .pw-atlas {
+  background:linear-gradient(#29235724,#10213c99),url("../img/scenery/palace.webp") center/cover #252550;
+  border:1px solid #ffd9a469;box-shadow:0 4px #0c1935;
+}
+#prism .pw-atlas>.pw-islands {filter:drop-shadow(0 5px 4px #12184188)}
+[data-pw-zone="0"],#prism[data-pw-region="0"] {--region-art:url("../img/scenery/seed.webp")}
+[data-pw-zone="1"],#prism[data-pw-region="1"] {--region-art:url("../img/scenery/mirrors.webp")}
+[data-pw-zone="2"],#prism[data-pw-region="2"] {--region-art:url("../img/scenery/palace.webp")}
+#prism[data-pw-view=game] {background:linear-gradient(#101a33bb,#101a33ef),var(--region-art) center/cover #101a33}
+.pw-region-heading,.pw-result-art {
+  border-radius:14px 5px;
+  background:linear-gradient(90deg,#101a3350,#101a33ec 28%,#101a33dc 78%,#101a3380),var(--region-art) center/cover;
+}
+.pw-region-heading.pw-return {background-image:linear-gradient(90deg,#101a33ee 60%,#101a3377),var(--region-art)}
+.pw-result-art {background-image:linear-gradient(#101a3333,#101a3399),var(--region-art)}
+#prism .pw-world-caption {flex-wrap:wrap;row-gap:6px}
+#prism .pw-aim-controls .pw-secondary {background:#233451;box-shadow:inset 0 0 0 1px #accee04d;border-radius:14px}
+#prism .pw-aim-controls .pw-secondary:hover {background:#324965}
+#prism .pw-aim-controls .pw-primary {justify-content:center;gap:12px}
+#prism .pw-art-count {background:#13203bdf;padding:3px}
+#prism .pw-goal {padding-inline:5px}
+#prism .pw-blossom {color:#ffc7d9}
+#prism .pw-efficiency .pw-blossom {display:block;margin-top:5px;font-weight:650}
+#prism .pw-goal .pw-blossom {font-size:.8rem;line-height:1.4}
+#pwArena canvas {cursor:crosshair}
+#pwArena canvas[data-aiming=cancel] {cursor:no-drop}
+@media(forced-colors:none) {
+  #game .corner-shape.drag-over:not(.sequenz-flash):not(:focus-visible) {
+    outline:none;
+    box-shadow:0 0 16px 3px #ffe4a3ab,0 0 32px 7px #ffb55955!important;
+  }
+}
+@media(forced-colors:active) {
+  #hub,.hub-game-list,.hub-secondary,.hub-index,.pw-atlas,#game :is(.arcade-engine-layer,.arena-scenery),
+  #home .hero-slider,#modePicker .mode-picker-panel {
+    background:Canvas;
+  }
+  .choice-scene,.catalog-cover>img,.hub-wordmark::after {display:none}
+  .hub-game-choice {grid-template-columns:minmax(0,1fr) auto}
+  .hub-wordmark h1 {-webkit-text-stroke:0;text-shadow:none}
+}

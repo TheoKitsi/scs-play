@@ -1,0 +1,141 @@
+/* One framed play surface. Only the optional help and target sheets scroll. */
+#prism[data-pw-view=game] {
+  overflow:clip;
+  background:linear-gradient(#0e1932f5,#16213add 38%,#101b33f7),var(--region-art) center/cover #101a33;
+}
+#prism[data-pw-view=game] .pw-shell {
+  display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;
+  width:100%;height:100%;max-width:none;min-height:0;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) max(4px,var(--bottom-inset)) env(safe-area-inset-left);
+}
+#prism[data-pw-view=game] .pw-header {
+  width:min(100%,920px);margin:0 auto;padding:3px 6px;gap:4px;border:0;
+}
+#prism[data-pw-view=game] .pw-header .pw-icon-button {
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+  border-radius:50%;font-size:22px;
+}
+#prism[data-pw-view=game] #pwPause {background:#ffffff19}
+#prism .pw-header .pw-level-heading h1 {
+  font:600 clamp(16px,1.15rem,26px)/1.15 var(--font-display);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#prism[data-pw-view=game] .pw-header .pw-level-heading .pw-eyebrow {font-size:clamp(10px,.65rem,14px)}
+#prism .pw-play-view {min-height:0;width:100%;max-width:none;container-type:normal;padding:0}
+#prism .pw-play-layout {
+  position:relative;display:grid;height:100%;gap:0;
+  grid-template:"stats" auto "stage" minmax(0,1fr) "controls" auto / minmax(0,1fr);
+  align-items:stretch;justify-items:center;
+}
+#prism .pw-stage {
+  grid-area:stage;display:grid;width:100%;place-items:center;min-height:0;container-type:size;overflow:clip;
+}
+#prism .pw-stage .pw-arena {
+  min-width:0;width:min(100cqw,75cqh,600px);aspect-ratio:3/4;border-radius:0;
+  box-shadow:none;
+}
+/* Extend the canopy and the water into the unused space on tall screens.
+   The interactive board and the simulated ray stay in the same 3:4 frame. */
+#prism[data-pw-region="0"] {--canopy:url("../img/materials/prism-garden.webp")}
+#prism[data-pw-region="1"] {--canopy:url("../img/materials/prism-mirrors.webp")}
+#prism[data-pw-region="2"] {--canopy:url("../img/materials/prism-sun.webp")}
+@container (aspect-ratio < 3/4) {
+  #prism .pw-stage .pw-arena {overflow:visible}
+  #prism .pw-stage .pw-arena::before,#prism .pw-stage .pw-arena::after {
+    content:"";position:absolute;inset-inline:0;height:calc(50cqh - 66.66667cqw);
+    pointer-events:none;
+  }
+  #prism .pw-stage .pw-arena::before {
+    bottom:100%;transform:scaleY(-1);
+    background:linear-gradient(transparent,#101d39 min(98%,8cqw)),var(--canopy) top/100% auto no-repeat;
+  }
+  #prism .pw-stage .pw-arena::after {
+    top:100%;background:linear-gradient(#17263f,#111d36);
+  }
+}
+#prism .pw-access {
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;
+  padding:0;margin:0;overflow:hidden;white-space:nowrap;
+}
+#prism .pw-stats {
+  grid-area:stats;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  width:min(100%,560px);margin:0;padding:3px 14px 6px;gap:6px;
+}
+#prism .pw-stats>div {display:flex;flex-direction:row;align-items:center;justify-content:start;padding:0;gap:7px}
+#prism .pw-stats>div:last-child {justify-content:end}
+#prism .pw-stats strong,#prism #pwAimReadout {font:600 clamp(14px,.95rem,20px)/1.25 var(--font-display);font-variant-numeric:tabular-nums}
+#prism #pwAimReadout {color:var(--pw-mint);min-width:0;order:0}
+#prism #pwCrystalSeals {flex-wrap:wrap;gap:2px;max-width:68px}
+#prism #pwCrystalSeals i {width:10px;height:11px;font-size:12px;line-height:11px}
+#prism .pw-charge {gap:2px;flex-wrap:wrap;max-width:58px}
+#prism .pw-charge i {width:6px;height:11px;transform:skewX(-12deg)}
+#prism .pw-console {
+  grid-area:controls;container-type:normal;display:grid;grid-template-rows:auto auto;
+  align-content:center;align-self:center;gap:4px;width:min(100%,540px);
+  height:auto;overflow:visible;padding:4px 6px;box-sizing:border-box;
+}
+#prism .pw-tools {
+  display:flex;flex-wrap:nowrap;gap:0;justify-content:space-around;align-items:center;
+  margin:0;padding:0;min-width:0;
+}
+#prism .pw-tools>.pw-text-button,#prism .pw-panel>summary,#prism .pw-colors button {
+  display:grid;place-items:center;width:44px;height:44px;min-height:44px;flex-shrink:0;
+  background:transparent;border:0;border-radius:14px;list-style:none;padding:0;
+  font:600 21px/1 var(--font-display);color:#e2eef6;
+}
+#prism .pw-panel {margin:0;padding:0}
+#prism .pw-panel>summary::-webkit-details-marker {display:none}
+#prism .pw-panel[open]>summary,#prism .pw-panel>summary:hover,#prism .pw-tools>.pw-text-button:hover {background:#304463}
+#prism .pw-glyph {width:21px;height:21px}
+#prism .pw-colors {gap:0;flex-wrap:nowrap;margin:0}
+#prism .pw-colors button {color:var(--energy)}
+#prism .pw-colors button[aria-pressed=true] {outline:2px solid currentColor;outline-offset:-4px;background:#1a293e}
+#prism .pw-aim-controls {grid-template-columns:clamp(46px,16vw,76px) minmax(0,1fr) clamp(46px,16vw,76px);gap:8px}
+#prism .pw-aim-controls button {height:clamp(48px,6.6svh,62px);padding:0;font:600 clamp(16px,1.12rem,23px)/1 var(--font-display)}
+#prism .pw-aim-controls .pw-secondary {font:400 32px/1 system-ui}
+#prism .pw-aim-controls .pw-primary {box-shadow:inset 0 2px #ffffff77,inset 0 -4px #0f394738}
+#prism .pw-aim-controls .pw-primary>span {margin:0;font-size:19px}
+#prism .pw-panel .pw-flyout {
+  position:absolute;grid-area:stage;inset:auto 0 0;margin:auto;z-index:10;
+  width:min(100%,520px);max-height:100%;overflow:auto;overscroll-behavior:contain;
+  padding:0 14px 12px;background:#121e35fa;border:1px solid #536682;
+  border-radius:20px 20px 6px 6px;box-shadow:0 -8px 36px #080f2655;
+  color:var(--pw-text);font-size:.92rem;line-height:1.45;overflow-wrap:anywhere;
+}
+#prism .pw-flyout header {
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+  gap:4px;background:#121e35;padding-block:4px;
+}
+#prism .pw-flyout p {margin:6px 0 12px}
+#prism .pw-flyout .pw-target-picker button {background:#233451}
+#prism .pw-flyout .pw-help-tools {margin-bottom:0}
+#prism .pw-flyout #pwTargetFire {width:100%}
+#prism #pwTurnError {position:absolute;grid-area:stage;bottom:0;left:0;right:0;z-index:9;background:#311d28;color:#fff4ec;margin:0;padding:6px}
+@media(orientation:landscape) and (min-width:480px) {
+  #prism .pw-play-layout {
+    grid-template:"stage stats" 1fr "stage controls" 1fr / minmax(0,1fr) clamp(216px,35vw,400px);
+    max-width:1100px;margin:auto;
+  }
+  #prism .pw-stats {align-self:end}
+  #prism .pw-stage .pw-arena {border-radius:16px;box-shadow:0 10px 24px #08102655}
+  #prism .pw-console {align-self:start}
+  #prism .pw-tools {flex-wrap:wrap}
+  #prism .pw-tools .pw-colors {order:-1;flex-basis:100%;justify-content:center}
+  #prism .pw-aim-controls {grid-template-columns:44px minmax(0,1fr) 44px;gap:5px}
+  #prism .pw-aim-controls .pw-primary {gap:4px;font-size:16px}
+  #prism .pw-flyout {inset-block:0}
+}
+@media(orientation:portrait) {
+  #prism[data-pw-view=game] {background:linear-gradient(#101d39 12%,#1d334d 66%,#111d36 86%)}
+}
+@media(orientation:portrait) and (max-height:700px) {
+  #prism[data-pw-view=game] .pw-header {padding-block:0}
+  #prism .pw-stats {padding-block:0 2px}
+  #prism .pw-console {padding-block:0;gap:0}
+  #prism .pw-aim-controls button {height:44px;min-height:44px}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  #prism .pw-play-layout {grid-template-rows:auto minmax(0,1fr);align-content:center}
+  #prism .pw-console {align-self:center}
+  #prism .pw-stats {align-self:center}
+}

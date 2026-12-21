@@ -24,7 +24,7 @@ for (const source of [foreground, monochrome]) {
 const images = [
   { file: 'img/store-icon-512.png', width: 512, height: 512, scale: 1, x: 0, y: 0 },
   { file: 'img/install/icon-180.png', width: 180, height: 180, scale: 180 / 512, x: 0, y: 0 },
-  { file: 'img/feature-graphic-1024x500.png', width: 1024, height: 500, scale: 1.06, x: 477, y: -24 },
+  { file: 'img/feature-graphic-1024x500.png', width: 1024, height: 500, scale: .85, x: 553, y: 32 },
 ];
 for (const [density, size] of [['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144], ['xxxhdpi', 192]]) {
   for (const name of ['ic_launcher', 'ic_launcher_round']) images.push({ file: `${res}/mipmap-${density}/${name}.png`, width: size, height: size, scale: size / 512, x: 0, y: 0 });

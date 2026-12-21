@@ -1,12 +1,14 @@
-# SCS Play — Swipe · Sort · Score
+# SCS Play – Beyond the Horizon
 
 ## Kurzbeschreibung (max. 80 Zeichen)
-Wische Farben und Formen ins Ziel. Wie lang hält deine Serie im Blitz?
+11 Arcade-Modi und 180 Lichträtsel in einer japanischen Küstenstadt.
 
 ## Short description (max. 80 characters)
-Swipe colors and shapes into place. How long can you keep your Blitz streak?
+11 arcade modes and 180 light puzzles in a Japanese seaside town.
 
 ## Beschreibung (DE)
+
+Die Küstenbahn fährt am Meer entlang. Am Strand beginnt der Farben-Blitz, im Kunstatelier zählt die Form und beim Sommerfest testest du dein Gedächtnis. Der Himmel im Menü wechselt mit deiner Ortszeit. In den Einstellungen kannst du deinen Lieblingsmoment festhalten.
 
 Wähle auf der Startseite Farben-Blitz, Formen, Farbe × Form oder Lichtgarten. In den Sortierrunden siehst du vier Ziele und einen Spielstein. Wische ihn zur passenden Farbe oder Form – oder tippe das Ziel direkt an. Ein Treffer, ein kurzer Klang, schon kommt der nächste Stein. Im Blitz startest du mit 30 Sekunden. Nach der Runde siehst du deine Treffer und deine beste Serie. Lust auf einen zweiten Versuch? Tippe auf „Nochmal“.
 
@@ -19,6 +21,8 @@ Im Arcade-Katalog warten außerdem Expert, Mathe, Wissen, Memo, Sequenz, Stroop,
 Offline spielbar, ohne Konto. Bestleistungen und Gartenfortschritt bleiben auf deinem Gerät. Mit Tastatursteuerung, Farbenblind-Modus und reduzierter Bewegung. Kostenlos, ohne Werbung und ohne Echtgeldkäufe.
 
 ## Description (EN)
+
+The coastal train rolls past the sea. Play Color Blitz on the beach, match shapes in the art studio and test your memory at the summer festival. The sky in the menu follows your local time. Pick your favorite time of day in Settings to keep that view.
 
 Choose Color Blitz, Shapes, Color × Shape or Light Garden from the Play screen. In a sorting round, you see four targets and one piece. Swipe it toward the matching color or shape, or tap the target. A hit, a short sound, and the next piece is ready. Blitz starts with 30 seconds. At the end, see how many pieces you sorted and how long you kept your best streak. Tap **Again** to go straight back in.
 

@@ -7,6 +7,7 @@ import { t }                       from '../i18n.js';
 import { $, $$, showScreen } from '../helpers/dom.js';
 import app                          from '../appState.js';
 import { CONFIG } from '../config.js';
+import { aimAtDeck, diagonalDirection } from '../input.js';
 import { shapeSVG } from '../renderers/shapes.js';
 import { icon } from '../renderers/icons.js';
 
@@ -44,7 +45,7 @@ export function showTutorial() {
 }
 
 /* ─── Interactive swipe demo (step 2) ─── */
-let _tryStartX = 0, _tryStartY = 0, _tryActive = false;
+let _tryStartX = 0, _tryStartY = 0, _tryPointer = null;
 const SWIPE_DIST = CONFIG.SWIPE_MIN_DISTANCE;
 
 function _bindTrySwipe() {
@@ -59,17 +60,17 @@ function _bindTrySwipe() {
   });
 
   area.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0 || _step !== 1) return;
+    if (!e.isPrimary || e.button !== 0 || _step !== 1 || _tryPointer !== null) return;
     _tryStartX = e.clientX;
     _tryStartY = e.clientY;
-    _tryActive = true;
+    _tryPointer = e.pointerId;
     area.setPointerCapture(e.pointerId);
     const center = $('#tutTryCenter');
     if (center) center.style.transform = 'translate(-50%,-50%) scale(1.1)';
   });
 
   area.addEventListener('pointermove', (e) => {
-    if (!_tryActive || !e.isPrimary) return;
+    if (e.pointerId !== _tryPointer) return;
     const dx = e.clientX - _tryStartX;
     const dy = e.clientY - _tryStartY;
     const center = $('#tutTryCenter');
@@ -81,8 +82,8 @@ function _bindTrySwipe() {
   });
 
   area.addEventListener('pointerup', (e) => {
-    if (!_tryActive || !e.isPrimary) return;
-    _tryActive = false;
+    if (e.pointerId !== _tryPointer) return;
+    _tryPointer = null;
     const center = $('#tutTryCenter');
     if (center) center.style.transform = 'translate(-50%,-50%)';
 
@@ -99,25 +100,22 @@ function _bindTrySwipe() {
     }
     if (dist < SWIPE_DIST) return;
 
-    /* Determine swipe direction (4 diagonal) */
-    const isUp = dy < 0;
-    const isLeft = dx < 0;
-    let dir;
-    if (isUp && isLeft)  dir = 'ul';
-    else if (isUp)       dir = 'ur';
-    else if (isLeft)     dir = 'dl';
-    else                 dir = 'dr';
-
-    const correct = dir === 'ul'; // red is top-left
-    _showTryFeedback(correct, dir);
+    const targets = [...area.querySelectorAll('[data-tutorial-dir]')].map(el =>
+      ({dir:el.dataset.tutorialDir, rect:el.getBoundingClientRect()}));
+    const rect = center.getBoundingClientRect();
+    const below = targets.every(t => t.rect.top > rect.top + rect.height / 2);
+    const dir = below ? aimAtDeck(targets, _tryStartX, _tryStartY, dx, dy) : diagonalDirection(dx, dy);
+    if (dir) _showTryFeedback(dir === 'ul', dir);
   });
 
-  area.addEventListener('pointercancel', e => {
-    if (!e.isPrimary) return;
-    _tryActive = false;
+  const cancel = e => {
+    if (e.pointerId !== _tryPointer) return;
+    _tryPointer = null;
     const center = $('#tutTryCenter');
     if (center) center.style.transform = 'translate(-50%,-50%)';
-  });
+  };
+  area.addEventListener('pointercancel', cancel);
+  area.addEventListener('lostpointercapture', cancel);
 }
 
 function _showTryFeedback(correct, dir) {
@@ -161,6 +159,8 @@ function _showTryFeedback(correct, dir) {
 }
 
 function renderStep() {
+  _tryPointer = null;
+  $('#tutTryCenter').style.removeProperty('transform');
   clearTimeout(_advanceTimer);
   clearTimeout(_feedbackTimer);
   $('#tutTryHint').style.visibility = '';

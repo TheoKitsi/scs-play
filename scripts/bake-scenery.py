@@ -1,10 +1,10 @@
-"""Bake the four studio still lifes. Authoring only; requires NumPy and Pillow."""
+"""Bake the legacy studio studies separately from the active coastal illustrations."""
 from pathlib import Path
 import math
 import numpy as np
 from PIL import Image
 
-OUT = Path(__file__).resolve().parents[1] / "img" / "scenery"
+OUT = Path(__file__).resolve().parents[1] / "img" / "studio-studies"
 # Pigment, table colour, table height (world units).
 MATERIALS = {
     "optics": ([.74, .16, .032], [.25, .071, .115], -1.23),

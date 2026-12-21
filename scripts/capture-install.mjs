@@ -43,15 +43,18 @@ try {
   }
   const cover = await page.evaluate(async frame => {
     const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=630;
-    const g=canvas.getContext('2d'), img=new Image();img.src='img/scenery/optics.webp';await img.decode();
-    g.drawImage(img,0,0,1200,630);
-    const shade=g.createLinearGradient(0,0,1200,310);shade.addColorStop(0,'#142232');shade.addColorStop(.50,'#172334f0');shade.addColorStop(1,'#17233417');g.fillStyle=shade;g.fillRect(0,0,1200,630);
+    const g=canvas.getContext('2d'), img=new Image();img.src='img/scenery/coast.webp';await img.decode();
+    g.drawImage(img,0,-60,1200,750);
+    const shade=g.createLinearGradient(0,0,1200,310);shade.addColorStop(0,'#111932ee');shade.addColorStop(.50,'#16204a77');shade.addColorStop(1,'#17233417');g.fillStyle=shade;g.fillRect(0,0,1200,630);
     const arena=new Image();arena.src=`data:image/webp;base64,${frame}`;await arena.decode();
     g.save();g.beginPath();g.roundRect(805,27,324,576,24);g.clip();g.drawImage(arena,805,27,324,576);g.restore();
-    g.fillStyle='#a4e1d9';g.font='600 30px Outfit,sans-serif';g.fillText('SWIPE · SORT · SCORE',64,142);
-    await document.fonts.load('600 112px "Space Grotesk"');
-    g.fillStyle='#fff3ed';g.font='600 112px "Space Grotesk",sans-serif';g.fillText('SCS Play',58,298);
-    g.fillStyle='#a4e1d9';g.fillRect(66,355,70,3);g.font='38px Outfit,sans-serif';g.fillText('Farben und Formen im Blitz',64,429);
+    await document.fonts.load('900 130px Outfit');
+    g.rotate(-.07);g.font='900 130px Outfit,sans-serif';g.lineJoin='round';
+    g.strokeStyle='#16204a';g.lineWidth=16;g.strokeText('SCS Play',55,272);
+    g.fillStyle='#fff3ed';g.fillText('SCS ',55,272);
+    g.fillStyle='#ffdb9b';g.fillText('Play',55+g.measureText('SCS ').width,272);
+    g.fillStyle='#16204a';g.fillRect(63,305,525,66);
+    g.fillStyle='#fff4da';g.font='600 34px Outfit,sans-serif';g.textAlign='center';g.fillText('BEYOND THE HORIZON',326,350);
     return canvas.toDataURL('image/jpeg',.88).split(',')[1];
   },colorBoardFrame);
   await writeFile(`${dir}/cover.jpg`,Buffer.from(cover,'base64'));

@@ -1,8 +1,4 @@
-﻿/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-   SCS Play â€” Production Build Script
-   Bundles + minifies JS & CSS, copies to docs/
-   Usage: node scripts/build-prod.mjs
-   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
+﻿// npm run build:prod bundles the application and offline assets in docs/.
 import { mkdirSync, rmSync, existsSync, readdirSync, statSync,
          copyFileSync, readFileSync, writeFileSync } from 'fs';
 import { resolve, dirname } from 'path';
@@ -18,7 +14,7 @@ const out  = resolve(root, 'docs');
 if (existsSync(out)) rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-// â”€â”€ 1. Bundle JS â”€â”€
+// Bundle JavaScript.
 const jsResult = await esbuild.build({
   entryPoints: { 'app.bundle': resolve(root, 'js/app.js'), legal: resolve(root, 'js/legal.js') },
   bundle: true,
@@ -36,7 +32,7 @@ const jsResult = await esbuild.build({
   metafile: true,
 });
 
-// â”€â”€ 2. Bundle CSS â”€â”€
+// Bundle CSS.
 const cssResult = await esbuild.build({
   entryPoints: [resolve(root, 'css/style.css')],
   bundle: true,
@@ -46,7 +42,7 @@ const cssResult = await esbuild.build({
   assetNames: '../fonts/[name]',
   metafile: true,
 });
-await esbuild.build({ entryPoints: [resolve(root, 'css/legal.css')], bundle:true, minify: true, outfile: resolve(out, 'css/legal.css') });
+await esbuild.build({ entryPoints: [resolve(root, 'css/legal.css')], bundle:true, external:['../img/*'], minify: true, outfile: resolve(out, 'css/legal.css') });
 await esbuild.build({ entryPoints: [resolve(root, 'css/prism.css')], minify: true, outfile: resolve(out, 'css/prism.css') });
 await esbuild.build({ entryPoints: [resolve(root, 'css/arcade-engine.css')], minify: true, outfile: resolve(out, 'css/arcade-engine.css') });
 await esbuild.build({ entryPoints: [resolve(root, 'css/play-hub.css')], minify: true, outfile: resolve(out, 'css/play-hub.css') });
@@ -61,7 +57,7 @@ writeFileSync(resolve(out, 'licenses/third-party-MIT.txt'), [
   ['Capacitor Share', '@capacitor/share/LICENSE'],
 ].map(([name, file]) => `${name}\n\n${readFileSync(resolve(root, 'node_modules', file), 'utf8')}\n`).join('\n'));
 
-// â”€â”€ 3. Copy static assets â”€â”€
+// Copy static assets.
 const offlineStaticFiles = [
   './index.html',
   './privacy-policy.html',
@@ -98,7 +94,7 @@ for (const file of [
   copyFileSync(resolve(root, file), dest);
 }
 
-// â”€â”€ 4. Rewrite index.html to use bundled files â”€â”€
+// Point the HTML entry at the bundled files.
 let html = readFileSync(resolve(out, 'index.html'), 'utf8');
 // Fetch the entry graph together instead of waiting for app.bundle to finish
 // before discovering its static chunks. Lazy routes are still demand-loaded.
@@ -126,7 +122,7 @@ html = html.replace(
 );
 writeFileSync(resolve(out, 'index.html'), html);
 
-// â”€â”€ 5. Rewrite sw.js to cache bundles instead of individual modules â”€â”€
+// Cache the production bundles and their dependencies.
 let sw = readFileSync(resolve(out, 'sw.js'), 'utf8');
 function outputFiles(result, extension) {
   return Object.keys(result.metafile.outputs).filter(path => path.endsWith(extension))
@@ -149,7 +145,7 @@ const bundledAssets = [
 sw = sw.replace(/const ASSETS\s*=\s*\[[\s\S]*?\];/, `const ASSETS = ${JSON.stringify(bundledAssets, null, 2)};`);
 writeFileSync(resolve(out, 'sw.js'), sw);
 
-// â”€â”€ 5. Report sizes â”€â”€
+// Report sizes and enforce production budgets.
 const jsSize = [...initialOutputs].reduce((sum, path) => sum + (jsOutputs[path]?.bytes || 0), 0);
 const mainJsSize = statSync(resolve(out, 'js/app.bundle.js')).size;
 const cssSize = statSync(resolve(out, 'css/style.bundle.css')).size;
@@ -166,14 +162,9 @@ if (totalJsSize > 2600 * 1024 || prismCssSize > 20 * 1024 || arcadeCssSize > 12 
   throw new Error('Engine/offline budget exceeded (2600 KB total JS, 20 KB Prism CSS, 12 KB arcade engine CSS, 16 MB precache)');
 }
 
-console.log(`âœ“ JS  initial: ${(jsSize / 1024).toFixed(1)} KB (main ${(mainJsSize / 1024).toFixed(1)} KB, minified)`);
-console.log(`âœ“ CSS bundled: ${(cssSize / 1024).toFixed(1)} KB (minified)`);
+console.log(`Initial JS: ${(jsSize / 1024).toFixed(1)} KB (main ${(mainJsSize / 1024).toFixed(1)} KB, minified)`);
+console.log(`Bundled CSS: ${(cssSize / 1024).toFixed(1)} KB (minified)`);
 
-/* â”€â”€ 6. Bundle Budget Gate â”€â”€
-   Hard caps so a regression in JS/CSS size fails the build
-   instead of silently shipping bloat. Override via env vars
-   SCS_JS_BUDGET_KB / SCS_CSS_BUDGET_KB if a controlled raise
-   is needed. */
 const jsBudgetKB  = Number(process.env.SCS_JS_BUDGET_KB)  || 480;
 const cssBudgetKB = Number(process.env.SCS_CSS_BUDGET_KB) || 255;
 const jsKB  = jsSize  / 1024;
@@ -182,10 +173,10 @@ const overruns = [];
 if (jsKB  > jsBudgetKB)  overruns.push(`JS  ${jsKB.toFixed(1)} KB > budget ${jsBudgetKB} KB`);
 if (cssKB > cssBudgetKB) overruns.push(`CSS ${cssKB.toFixed(1)} KB > budget ${cssBudgetKB} KB`);
 if (overruns.length) {
-  console.error('\nâœ— Bundle budget exceeded:');
+  console.error('\nBundle budget exceeded:');
   for (const line of overruns) console.error('  - ' + line);
   console.error('  Either trim code or raise the budget via SCS_JS_BUDGET_KB / SCS_CSS_BUDGET_KB.');
   process.exit(1);
 }
 
-console.log('âœ“ Production build complete â†’ docs/');
+console.log('Production build complete: docs/');

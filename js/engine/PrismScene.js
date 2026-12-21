@@ -7,6 +7,7 @@ import { createStudioMaterial, preloadStudioMaterial } from './studioMaterial.js
 import { prismArchitecture } from './studioArchitecture.js';
 import { paintTwilight, paintFlower } from './twilightGarden.js';
 import { drawGardenTerraces } from './gardenTerraces.js';
+import { bindPrismGesture } from './prismGesture.js';
 
 const ink = 0x101d31;
 const colorOf = key => PRISM_COLORS[key]?.hex || 0x78efc0;
@@ -69,6 +70,7 @@ class PrismScene extends Phaser.Scene {
     this.staticSolids = prismArchitecture(this.simulation.level);
     this.launchSymbol = this.add.graphics().setDepth(5);
     this.guide = this.add.graphics().setDepth(5);
+    this.starFlower = this.add.graphics().setDepth(5);
     this.pulse = this.add.graphics().setDepth(6);
     this.effects = this.add.graphics().setDepth(7);
     this.contactMark = this.add.graphics().setDepth(7);
@@ -94,42 +96,7 @@ class PrismScene extends Phaser.Scene {
     }, 4, 'garden');
     this.drawObjects();
     this.drawGuide();
-    let origin = null;
-    this.input.on('pointerdown', pointer => {
-      if (origin || this.frozen || this.simulation.phase !== 'ready') return;
-      origin = { x: pointer.x, y: pointer.y, id: pointer.id };
-      const point = pointer.positionToCamera(this.cameras.main);
-      origin.thumb = Math.hypot(point.x - this.simulation.level.launch.x, point.y - this.simulation.level.launch.y) < 45;
-      origin.point = point;
-      if (!origin.thumb) this.setAim(point);
-    });
-    const aimGesture = pointer => {
-      const p = pointer.positionToCamera(this.cameras.main);
-      if (!origin.thumb) { this.setAim(p); return; }
-      const dx = p.x - origin.point.x, dy = p.y - origin.point.y;
-      if (dy >= -4) return;
-      // Project a short thumb stroke onto the same ray as a full-board drag.
-      const launch = this.simulation.level.launch;
-      const k = Math.min(180 / -dy, 176 / Math.max(1, Math.abs(dx)));
-      this.setAim({ x: launch.x + dx * k, y: launch.y + dy * k });
-    };
-    this.input.on('pointermove', pointer => {
-      if (origin?.id === pointer.id && pointer.isDown) aimGesture(pointer);
-    });
-    this.input.on('pointerup', pointer => {
-      if (origin?.id !== pointer.id) return;
-      const scale = this.cameras.main.zoom;
-      if ((!origin.thumb || pointer.y < origin.y - 4 * scale) &&
-          Math.hypot(pointer.x - origin.x, pointer.y - origin.y) / scale >= 14) {
-        // Fast flicks can end between two move samples.
-        aimGesture(pointer);
-        this.fire();
-      }
-      origin = null;
-    });
-    this.input.on('gameout', () => { origin = null; });
-    this.cancelPointer = () => { origin = null; };
-    this.game.canvas.addEventListener('pointercancel', this.cancelPointer);
+    this.gesture = bindPrismGesture(this.game.canvas, this);
     this.game.canvas.addEventListener('webglcontextlost', this.callbacks.contextLost);
     let firstFrame = true;
     this.onRendered = () => {
@@ -154,7 +121,7 @@ class PrismScene extends Phaser.Scene {
     const detach = () => {
       this.events.off('shutdown', detach);
       this.events.off('destroy', detach);
-      this.game.canvas.removeEventListener('pointercancel', this.cancelPointer);
+      this.gesture.dispose();
       this.game.canvas.removeEventListener('webglcontextlost', this.callbacks.contextLost);
       this.game.canvas.removeEventListener('webglcontextrestored', restored);
       this.game.events.off(Phaser.Core.Events.POST_RENDER, this.onRendered);
@@ -348,18 +315,55 @@ class PrismScene extends Phaser.Scene {
   }
 
   rotateAim(degrees) {
+    if (this.gesture?.active) return;
     const start = this.simulation.level.launch;
     const aim = this.simulation.aim;
     const angle = Phaser.Math.Clamp(Math.atan2(aim.x - start.x, start.y - aim.y) + degrees * Math.PI / 180, -1.25, 1.25);
     this.setAim({ x: start.x + Math.sin(angle) * 170, y: start.y - Math.cos(angle) * 170 });
   }
 
+  drawStarFlower(aligned) {
+    const g = this.starFlower.clear(), { bloom, bloomLit } = this.simulation;
+    if (!bloom) return;
+    const { x, y } = bloom;
+    const lit = aligned || bloomLit;
+    g.fillStyle(lit ? 0xffc686 : 0xff91ba, lit ? .24 : .13);
+    g.fillCircle(x, y, lit ? 23 : 19);
+    g.fillStyle(0x301c3d, .95); g.fillCircle(x, y, 14);
+    g.lineStyle(lit ? 2.5 : 1.4, lit ? 0xffedac : 0xffb4c9);
+    g.strokeCircle(x, y, lit ? 16 : 14);
+    g.save();
+    g.translateCanvas(x, y);
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle(lit ? 0xfff1cc : 0xffafc9);
+      g.fillEllipse(0, -7, 7, 11);
+      g.fillStyle(lit ? 0xffac65 : 0xed759b);
+      g.fillTriangle(-2.5, -8, 2.5, -8, 0, -2);
+      if (lit) symbol(g, 0, -20, 'mint', 3.2, 0xfff2b9);
+      g.rotateCanvas(Math.PI * .4);
+    }
+    g.restore();
+    g.fillStyle(0xffeb93); g.fillCircle(x, y, 4);
+    if (bloomLit) {
+      g.fillStyle(ink); g.fillCircle(x, y, 9);
+      g.lineStyle(2.5, 0xfff2b9);
+      g.lineBetween(x-5,y,x-1,y+4); g.lineBetween(x-1,y+4,x+6,y-4);
+    }
+  }
+
   drawGuide() {
     const g = this.guide.clear();
-    if (this.simulation.phase !== 'ready') return;
+    if (this.simulation.phase !== 'ready') return this.drawStarFlower(false);
     const path = tracePulse(this.simulation, this.simulation.aim);
     if (!path) return;
-    this.callbacks.aim(this.simulation.aim, path.events[0]);
+    this.drawStarFlower(path.bloomAt !== null);
+    const chain = path.events.filter(event => event.kind === 'activate');
+    this.callbacks.aim(this.simulation.aim, path.events[0], path.bloomAt !== null, chain.length, this.simulation.bloomLit);
+    // Outline only the bases that this exact trajectory would awaken.
+    for (const {x,y,color} of chain) {
+      g.lineStyle(5, ink, .8); g.strokeEllipse(x, y + 18, 46, 22);
+      g.lineStyle(2.5, colorOf(color)); g.strokeEllipse(x, y + 18, 46, 22);
+    }
     // On a short handset keep the coloured core and its rim distinct after scaling.
     const outerWidth = Math.max(5, 4 * this.guideUnitsPerPixel);
     const coreWidth = Math.max(3, 2.4 * this.guideUnitsPerPixel);
@@ -409,7 +413,9 @@ class PrismScene extends Phaser.Scene {
   }
 
   fire() {
-    if (!this.objects || this.frozen || this.simulation.phase !== 'ready') return false;
+    // The gesture releases ownership before firing. A second input must not
+    // launch the saved pre-drag angle when beforeShot takes its checkpoint.
+    if (this.gesture?.active || !this.objects || this.frozen || this.simulation.phase !== 'ready') return false;
     this.callbacks.beforeShot();
     if (!this.simulation.fire(this.simulation.aim)) return false;
     this.clearContact();
@@ -423,6 +429,7 @@ class PrismScene extends Phaser.Scene {
   }
 
   undo() {
+    this.gesture?.cancel();
     if (this.frozen || !this.simulation.undo()) return;
     this.clearContact();
     this.lastRay.clear();
@@ -464,7 +471,7 @@ class PrismScene extends Phaser.Scene {
         for (const event of this.simulation.step(1 / 120)) {
           changed = true;
           if (event.kind === 'miss' || event.kind === 'mismatch') this.markStop(event);
-          if (['activate', 'switch', 'paint', 'reflect'].includes(event.kind) && !this.policy.reduced) {
+          if (['activate', 'switch', 'paint', 'reflect', 'bloom'].includes(event.kind) && !this.policy.reduced) {
             this.impacts.push({ ...event, born: this.clock });
             if (this.impacts.length > this.policy.maxImpacts) this.impacts.shift();
           }
@@ -530,9 +537,16 @@ class PrismScene extends Phaser.Scene {
     this.impacts = this.impacts.filter(p => this.clock - p.born < 0.45);
     for (const p of this.impacts) {
       const progress = (this.clock - p.born) / 0.45;
-      const color = colorOf(p.color);
+      const color = p.kind === 'bloom' ? 0xffdc90 : colorOf(p.color);
       g.lineStyle(2 * (1 - progress), color, (1 - progress) * 0.75);
-      if (p.kind === 'reflect') {
+      if (p.kind === 'bloom') {
+        for (let i = 0; i < 10; i++) {
+          const angle = i * Math.PI / 5 + progress * .45;
+          const r = 17 + (i % 2 ? 25 : 39) * progress;
+          g.fillStyle(i % 2 ? 0xffaac5 : color, 1 - progress);
+          g.fillEllipse(p.x + r*Math.cos(angle), p.y + r*Math.sin(angle) - 12*progress, 5, 9);
+        }
+      } else if (p.kind === 'reflect') {
         const mirror = this.simulation.nodes.find(n => n.id === p.id);
         const slope = mirror.slope === '/' ? -1 : 1;
         const dx = Math.min(32, 6 + progress * 40);
@@ -576,8 +590,8 @@ class PrismScene extends Phaser.Scene {
   }
 
   setPaused(paused) {
+    this.gesture?.cancel();
     this.frozen = paused;
-    this.cancelPointer?.();
     this.accumulator = 0;
     if (paused) this.game?.loop.sleep();
     else this.requestRender();
@@ -648,7 +662,7 @@ export function createPrismArena(parent, level, callbacks, policy, simulation) {
     backgroundColor: '#102236', transparent: false, banner: false,
     render: { antialias: true, roundPixels: false, powerPreference: 'low-power' },
     scale: { mode: Phaser.Scale.NONE },
-    input: { activePointers: 1, keyboard: false, windowEvents: true },
+    input: { mouse: false, touch: false, keyboard: false },
     audio: { noAudio: true }, // The app owns its one audio graph and preferences.
     fps: { target: 60, limit: policy.tier === 'low' ? 30 : 60, smoothStep: false },
     scene: [scene],
@@ -676,11 +690,6 @@ export function createPrismArena(parent, level, callbacks, policy, simulation) {
   };
   const observer = new ResizeObserver(scheduleResize);
   observer.observe(parent);
-  // The console scrolls inside #prism. Phaser caches the canvas bounds, so
-  // refresh them when opening a hint or target picker moves the playfield.
-  const scroller = parent.closest('#prism');
-  const refreshBounds = () => { if (game.isBooted) game.scale.updateBounds(); };
-  scroller?.addEventListener('scroll', refreshBounds, { passive: true });
   window.addEventListener('resize', scheduleResize, { passive: true });
   return { game, get scene() { return scene; }, changeLevel(level, callbacks, policy, simulation) {
     // Keep the canvas and its GPU context through a campaign. The stage lives
@@ -699,7 +708,6 @@ export function createPrismArena(parent, level, callbacks, policy, simulation) {
   }, destroy() {
     if (disposed) return;
     disposed = true; observer.disconnect();
-    scroller?.removeEventListener('scroll', refreshBounds);
     window.removeEventListener('resize', scheduleResize);
     if (resizeFrame) cancelAnimationFrame(resizeFrame);
     scene.endCompletion(false);

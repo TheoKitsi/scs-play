@@ -1,22 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
-  <title>SCS Play – Swipe · Sort · Score</title>
+  <title>SCS Play – Beyond the Horizon</title>
   <defs>
     <style>
-      @font-face { font-family: Outfit; src: url("../fonts/outfit-400.woff2"); font-weight: 400 }
+      @font-face { font-family: Outfit; src: url("../fonts/outfit-900.woff2"); font-weight: 900 }
       @font-face { font-family: Outfit; src: url("../fonts/outfit-600.woff2"); font-weight: 600 }
     </style>
     <linearGradient id="field" x1="0" y1="0" x2=".94" y2=".88">
-      <stop stop-color="#293A52"/><stop offset=".55" stop-color="#1A293E"/><stop offset="1" stop-color="#101A2D"/>
+      <stop stop-color="#151a42" stop-opacity=".45"/><stop offset="1" stop-color="#111932" stop-opacity=".06"/>
     </linearGradient>
     <radialGradient id="light" cx=".72" cy=".35" r=".55">
       <stop stop-color="#B0BBEB" stop-opacity=".24"/><stop offset="1" stop-color="#B0BBEB" stop-opacity="0"/>
     </radialGradient>
   </defs>
+  <rect width="1024" height="500" fill="#263561"/>
+  <image href="scenery/coast.webp" width="1024" height="500" preserveAspectRatio="xMidYMid slice"/>
   <rect width="1024" height="500" fill="url(#field)"/>
   <rect width="1024" height="500" fill="url(#light)"/>
-  <g font-family="Outfit,sans-serif">
-    <text x="81" y="260" font-size="86" letter-spacing="-4" font-weight="600" fill="#F4F7FF">SCS Play</text>
-    <text x="86" y="307" font-size="28" fill="#DAE4F1">Swipe · Sort · Score</text>
+  <g font-family="Outfit,sans-serif" transform="rotate(-5 310 241) skewX(-5)">
+    <text x="96" y="239" font-size="124" letter-spacing="-6" font-weight="900" paint-order="stroke" stroke="#16204a" stroke-width="15" stroke-linejoin="round" fill="#fffbed">SCS <tspan fill="#ffdb9b">Play</tspan></text>
+    <rect x="99" y="269" width="467" height="50" fill="#16204a"/>
+    <text x="332" y="303" text-anchor="middle" font-size="26" letter-spacing="5" font-weight="600" fill="#fff4da">BEYOND THE HORIZON</text>
   </g>
-  <use href="icon-512.svg#brand-mark" transform="translate(477 -24) scale(1.06)"/>
+  <use href="icon-512.svg#brand-mark" transform="translate(553 32) scale(.85)"/>
 </svg>

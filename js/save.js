@@ -102,6 +102,7 @@ function defaults() {
       colorblind: false,
       reducedMotion: false,
       arenaDepth: false,
+      coastTime: 'auto',
       bestRunGhost: false,
       haptics: true,
       sound: true,

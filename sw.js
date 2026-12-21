@@ -1,7 +1,7 @@
 ﻿/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    SCS Play â€” Service Worker
    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
-const CACHE = 'scs-v103';
+const CACHE = 'scs-v108';
 const ASSETS = [
   './index.html',
   './privacy-policy.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/helpers/pageNavigation.js',
   './css/game-detail.css',
   './css/finish.css',
+  './css/coast.css',
   './css/entry-finish.css',
   './css/catalog-finish.css',
   './css/collection-finish.css',
@@ -38,6 +39,20 @@ const ASSETS = [
   './img/scenery/archive.webp',
   './img/scenery/calculus.webp',
   './img/scenery/seed.webp',
+  './img/scenery/coast.webp',
+  './img/scenery/coast-day.webp',
+  './img/scenery/coast-night.webp',
+  './img/scenery/coast-morning.webp',
+  './img/scenery/atelier.webp',
+  './img/scenery/prism.webp',
+  './img/scenery/observatory.webp',
+  './img/scenery/festival.webp',
+  './img/scenery/studio.webp',
+  './img/scenery/neon.webp',
+  './img/scenery/station.webp',
+  './img/scenery/storm.webp',
+  './img/scenery/mirrors.webp',
+  './img/scenery/palace.webp',
   './js/screens/PlayHub.js',
   './js/renderers/playDock.js',
   './js/helpers/lastPlay.js',

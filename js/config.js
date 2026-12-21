@@ -279,7 +279,8 @@ export const CONFIG = {
   AVATAR_ICONS: [
     'circle','star','hexagon','diamond','heart','bolt',
     'crown','shield','flame','leaf','moon','sun',
-    'drop','gem','paw','rocket'
+    'drop','gem','paw','rocket',
+    'sakura','shrine','peak','lantern'
   ],
   AVATAR_COLORS_INDICES: [0, 1, 2, 3, 4, 5, 6, 7],
 

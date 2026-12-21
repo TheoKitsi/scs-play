@@ -22,6 +22,7 @@ const tokenCss = readFileSync(new URL('../css/partials/01-tokens.css', import.me
 const themeCss = readFileSync(new URL('../css/partials/09-extensions.css', import.meta.url), 'utf8');
 const prismCss = readFileSync(new URL('../css/prism.css', import.meta.url), 'utf8');
 const catalogCss = readFileSync(new URL('../css/catalog-finish.css', import.meta.url), 'utf8');
+const coastCss = readFileSync(new URL('../css/coast.css', import.meta.url), 'utf8');
 const legalCss = readFileSync(new URL('../css/legal.css', import.meta.url), 'utf8');
 function cssColor(css, name, fallback) {
   const match = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6}|#[0-9a-f]{3})(?=[;\\s])`, 'i'));
@@ -121,6 +122,13 @@ const LIGHT = {
 // type: 'text' (normal ≥4.5), 'largeText' (≥3), 'ui' (≥3), 'enhanced' (≥7)
 
 const checks = [
+  ...[cssColor(coastCss,'text'),cssColor(coastCss,'text-dim'),cssColor(coastCss,'peach')].map(fg => ({
+    label:`Coast: ${fg} on the brightest panel over white`, fg,
+    bg:compositeRgba('#293561',245/255,'#ffffff'), min:4.5, type:'text'
+  })),
+  {label:'Coast: all modes button',fg:'#18203f',bg:'#ffb17e',min:4.5,type:'text'},
+  {label:'Coast: duration',fg:'#ace9ff',bg:'#152346',min:4.5,type:'text'},
+  {label:'Coast: dock selection',fg:'#ffdd9e',bg:'#30375c',min:4.5,type:'text'},
   // The text column ends before the gradient opens to the unshaded photograph.
   ...[...catalogCss.matchAll(/--catalog-shade:(#[0-9a-f]{6})/gi)].map(([,shade]) => ({
     label:`Catalog caption over white artwork with ${shade} overlay`, fg:cssColor(catalogCss,'catalog-caption'),
@@ -296,6 +304,9 @@ if (!outline) throw new Error('Missing visible outer edge on shape silhouettes')
 // No key backing: the silhouette must read on the field itself, including
 // the brightest endpoint of any equipped theme's matte gradient.
 const fieldStops = [DARK, ...THEMES].flatMap(theme => [theme.surface, compositeRgba(DARK.text, .06, theme.card)]);
+const wash = coastCss.match(/background-image:linear-gradient\((#[a-f0-9]{6})([a-f0-9]{2}),#[a-f0-9]{8}\),var\(--arcade-room\)/i);
+if (!wash) throw new Error('Missing sorting field contrast layer');
+fieldStops.push(compositeRgba(wash[1],parseInt(wash[2],16)/255,'#ffffff'));
 const brightestField = fieldStops.sort((a, b) => luminance(parseHex(b)) - luminance(parseHex(a)))[0];
 checks.push({ label: 'Formen: silhouette edge on the brightest matte field', fg: outline, bg: brightestField, min: 3, type: 'ui' });
 for (const colors of Object.values(targetPalette('beginner'))) {

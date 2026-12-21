@@ -279,6 +279,19 @@ export function initBackButton({ pauseGame, quitGame, showHome, backFromSettings
   }
 }
 
+// One owner for Android system bars, including a direct garden-to-arcade switch.
+let fullscreen = false;
+export async function setGameFullscreen(enabled) {
+  if (fullscreen === enabled || window.Capacitor?.getPlatform?.() !== 'android') return;
+  fullscreen = enabled;
+  try {
+    const { SystemBars } = await import('@capacitor/core');
+    if (enabled !== fullscreen) return;
+    if (enabled) await SystemBars.hide();
+    else await SystemBars.show();
+  } catch { /* Older shells still get the full available viewport. */ }
+}
+
 export function initOrientationListeners(pauseGame) {
   const warning = $('#landscapeWarning');
   if (warning) $('#btnResume')?.before(warning);
@@ -287,7 +300,11 @@ export function initOrientationListeners(pauseGame) {
   };
   if (screen.orientation) screen.orientation.addEventListener('change', update);
   window.addEventListener('resize', update, { passive: true });
-  window.addEventListener('scs:screenchange', update);
+  window.addEventListener('scs:screenchange', ({detail: {id}}) => {
+    // The garden chooses fullscreen per view (map or puzzle).
+    if (id !== 'prism') setGameFullscreen(id === 'game');
+    update();
+  });
 }
 
 export function initGestureNavInset() {
