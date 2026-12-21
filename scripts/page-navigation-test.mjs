@@ -5,21 +5,44 @@ import { startStaticServer } from './lib/static-server.mjs';
 const server = await startStaticServer({root:process.env.SCS_TEST_ROOT || 'docs',port:0});
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,locale:'de-DE'});
+  const context = await browser.newContext({viewport:{width:320,height:568},hasTouch:true,isMobile:true,locale:'de-DE'});
+  const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  context.on('weberror', error => errors.push(error.error().message));
 
   // Use physical hit points: locator.click()/tap() could silently scroll the
   // requested button into view and conceal an unreachable page or control.
-  async function walk(container, required, persistent = []) {
-    const box = page.locator(container);
+  async function walk(container, required, persistent = [], tab = page) {
+    const box = tab.locator(container);
     const bar = box.locator(':scope > .page-controls');
     await bar.waitFor();
+    await bar.evaluate(el => {
+      window.pagerEvents = [];
+      for (const type of ['touchstart','touchend','touchcancel','click']) {
+        el.addEventListener(type, event => {
+          window.pagerEvents.push([type, event.target.getAttribute('aria-label'), Math.round(event.timeStamp)]);
+        }, {capture:true});
+      }
+    });
+    async function turn(point, top, direction) {
+      await tab.touchscreen.tap(point.x,point.y);
+      try {
+        await tab.waitForFunction(([selector,from,step]) =>
+          (document.querySelector(selector).scrollTop - from) * step > 0, [container,top,direction], {timeout:5000});
+      } catch (error) {
+        console.error(container, {point,top,direction}, await box.evaluate(el => ({
+          actual:el.scrollTop, max:el.scrollHeight-el.clientHeight, scale:visualViewport.scale,
+          label:el.querySelector(':scope > .page-controls')?.innerText, events:window.pagerEvents.slice(-6),
+        })));
+        throw error;
+      }
+    }
     const reached = new Set();
     for (let i = 0; i < 80; i++) {
-      // scrollTop changes immediately. Give the sticky controls a painted
-      // frame before sending another physical touch at the same coordinates.
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      // Repeated taps on a sticky button should be distinct gestures, even
+      // when the headless compositor runs much faster than a phone display.
+      if (i) await tab.waitForTimeout(180);
+      await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const state = await box.evaluate((el, selectors) => {
         const point = node => {
           if (!node) return null;
@@ -40,13 +63,11 @@ try {
       state.reached.forEach(item => reached.add(item));
       if (state.done) {
         assert.ok(i > 0 && state.prev);
-        await page.touchscreen.tap(state.prev.x,state.prev.y);
-        await page.waitForFunction(([selector,top]) => document.querySelector(selector).scrollTop < top,[container,state.top]);
+        await turn(state.prev,state.top,-1);
         break;
       }
       assert.ok(state.next,`${container}: next button is hittable`);
-      await page.touchscreen.tap(state.next.x,state.next.y);
-      await page.waitForFunction(([selector,top]) => document.querySelector(selector).scrollTop > top,[container,state.top]);
+      await turn(state.next,state.top,1);
       assert.ok(i < 79,`${container}: finite page count`);
     }
     assert.deepEqual(required.filter(s => !reached.has(s)),[],`${container}: controls reachable by paging alone`);
@@ -107,8 +128,11 @@ try {
   await page.locator('#heroSlider [data-pos=current][data-mode=beginner]').waitFor();
   assert.equal(await home.evaluate(el => el.scrollTop),0,'Horizontal swipe only changes modes');
   assert.equal(await dailyPhoto(),daily,'Browsing another mode keeps the daily location');
-  await page.goto(server.baseUrl+'/privacy-policy.html?lang=en');
-  await walk('body',['h1:lang(en)','footer a']);
+  // Settings opens legal documents in a separate tab. Keep the carousel's
+  // preceding touch sequence and scroll state on the original page.
+  const legal = await context.newPage();
+  await legal.goto(server.baseUrl+'/privacy-policy.html?lang=en');
+  await walk('body',['h1:lang(en)','footer a'],[],legal);
   assert.deepEqual(errors,[]);
   console.log('PASS compact touch and wheel paging, avatar controls, landscape settings at 200%, carousel gestures, daily location and legal footer.');
 } finally {
